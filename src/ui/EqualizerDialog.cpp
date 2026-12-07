@@ -1,6 +1,8 @@
 #include "ui/EqualizerDialog.h"
 
 #include <QDialogButtonBox>
+#include <QFormLayout>
+#include <QFrame>
 #include <QHBoxLayout>
 #include <QPushButton>
 #include <QVBoxLayout>
@@ -16,18 +18,15 @@ EqualizerDialog::EqualizerDialog(const engine::AudioEqualizerSettings& initial,
                                  settings::I18nManager* i18n, QWidget* parent)
     : QDialog(parent), m_i18n(i18n) {
     setWindowTitle(m_i18n->trKey(QStringLiteral("dlg.eq.title")));
-    resize(560, 320);
+    resize(600, 420);
 
     auto* root = new QVBoxLayout(this);
+    root->setContentsMargins(14, 14, 14, 14);
+    root->setSpacing(10);
 
-    auto* topRow = new QHBoxLayout();
     m_enableCheck = new QCheckBox(m_i18n->trKey(QStringLiteral("dlg.eq.enable")), this);
     m_enableCheck->setChecked(initial.enabled);
-    m_normalizeCheck = new QCheckBox(m_i18n->trKey(QStringLiteral("dlg.eq.normalize")), this);
-    m_normalizeCheck->setChecked(initial.normalize);
-    topRow->addWidget(m_enableCheck);
-    topRow->addWidget(m_normalizeCheck);
-    root->addLayout(topRow);
+    root->addWidget(m_enableCheck);
 
     auto* presetRow = new QHBoxLayout();
     presetRow->addWidget(new QLabel(m_i18n->trKey(QStringLiteral("dlg.eq.preset")), this));
@@ -66,18 +65,82 @@ EqualizerDialog::EqualizerDialog(const engine::AudioEqualizerSettings& initial,
     }
     root->addLayout(bandsRow, 1);
 
+    // DSP card: Normalization (dynaudnorm / loudnorm), ReplayGain, and Dynamic Range Compressor
+    auto* dspCard = new QFrame(this);
+    dspCard->setObjectName(QStringLiteral("glassCard"));
+    dspCard->setAttribute(Qt::WA_StyledBackground, true);
+    auto* dspForm = new QFormLayout(dspCard);
+    dspForm->setContentsMargins(12, 10, 12, 10);
+    dspForm->setSpacing(8);
+
+    m_normCombo = new QComboBox(dspCard);
+    m_normCombo->addItem(m_i18n->trKey(QStringLiteral("dlg.eq.norm_off")),
+                         static_cast<int>(engine::AudioNormMode::Off));
+    m_normCombo->addItem(m_i18n->trKey(QStringLiteral("dlg.eq.norm_dynamic")),
+                         static_cast<int>(engine::AudioNormMode::DynamicNorm));
+    m_normCombo->addItem(m_i18n->trKey(QStringLiteral("dlg.eq.norm_loudnorm")),
+                         static_cast<int>(engine::AudioNormMode::LoudnormEbuR128));
+    const engine::AudioNormMode initNorm =
+        (initial.normMode == engine::AudioNormMode::Off && initial.normalize)
+            ? engine::AudioNormMode::DynamicNorm
+            : initial.normMode;
+    m_normCombo->setCurrentIndex(m_normCombo->findData(static_cast<int>(initNorm)));
+    dspForm->addRow(m_i18n->trKey(QStringLiteral("dlg.eq.norm_mode")), m_normCombo);
+
+    m_replayGainCombo = new QComboBox(dspCard);
+    m_replayGainCombo->addItem(m_i18n->trKey(QStringLiteral("dlg.eq.rg_off")),
+                               static_cast<int>(engine::ReplayGainMode::Off));
+    m_replayGainCombo->addItem(m_i18n->trKey(QStringLiteral("dlg.eq.rg_track")),
+                               static_cast<int>(engine::ReplayGainMode::Track));
+    m_replayGainCombo->addItem(m_i18n->trKey(QStringLiteral("dlg.eq.rg_album")),
+                               static_cast<int>(engine::ReplayGainMode::Album));
+    m_replayGainCombo->setCurrentIndex(
+        m_replayGainCombo->findData(static_cast<int>(initial.replayGain)));
+    dspForm->addRow(m_i18n->trKey(QStringLiteral("dlg.eq.replaygain")), m_replayGainCombo);
+
+    auto* compRow = new QHBoxLayout();
+    m_compressorCheck = new QCheckBox(m_i18n->trKey(QStringLiteral("dlg.eq.compressor")), dspCard);
+    m_compressorCheck->setChecked(initial.compressorEnabled);
+    m_compressorSlider = new QSlider(Qt::Horizontal, dspCard);
+    m_compressorSlider->setRange(0, 100);
+    m_compressorSlider->setValue(initial.compressorStrength);
+    m_compressorSlider->setEnabled(initial.compressorEnabled);
+    m_compressorValLbl = new QLabel(QStringLiteral("%1%").arg(initial.compressorStrength), dspCard);
+    m_compressorValLbl->setMinimumWidth(38);
+    m_compressorValLbl->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    compRow->addWidget(m_compressorCheck);
+    compRow->addWidget(m_compressorSlider, 1);
+    compRow->addWidget(m_compressorValLbl);
+    dspForm->addRow(compRow);
+
+    root->addWidget(dspCard);
+
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Close, this);
     buttons->button(QDialogButtonBox::Close)
         ->setText(m_i18n->trKey(QStringLiteral("common.close")));
     root->addWidget(buttons);
 
     connect(m_enableCheck, &QCheckBox::toggled, this, &EqualizerDialog::emitUpdated);
-    connect(m_normalizeCheck, &QCheckBox::toggled, this, &EqualizerDialog::emitUpdated);
+    connect(m_normCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), this,
+            &EqualizerDialog::emitUpdated);
+    connect(m_replayGainCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), this,
+            &EqualizerDialog::emitUpdated);
+    connect(m_compressorCheck, &QCheckBox::toggled, this, [this](bool on) {
+        m_compressorSlider->setEnabled(on);
+        emitUpdated();
+    });
+    connect(m_compressorSlider, &QSlider::valueChanged, this, [this](int val) {
+        m_compressorValLbl->setText(QStringLiteral("%1%").arg(val));
+        emitUpdated();
+    });
     connect(m_presetCombo, QOverload<int>::of(&QComboBox::activated), this,
             &EqualizerDialog::applyPreset);
     connect(resetBtn, &QPushButton::clicked, this, [this]() {
         m_presetCombo->setCurrentIndex(0);
         applyPreset(0);
+        m_normCombo->setCurrentIndex(0);
+        m_replayGainCombo->setCurrentIndex(0);
+        m_compressorCheck->setChecked(false);
     });
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::accept);
 }
@@ -85,7 +148,11 @@ EqualizerDialog::EqualizerDialog(const engine::AudioEqualizerSettings& initial,
 engine::AudioEqualizerSettings EqualizerDialog::settings() const {
     engine::AudioEqualizerSettings s;
     s.enabled = m_enableCheck->isChecked();
-    s.normalize = m_normalizeCheck->isChecked();
+    s.normMode = static_cast<engine::AudioNormMode>(m_normCombo->currentData().toInt());
+    s.normalize = (s.normMode != engine::AudioNormMode::Off);
+    s.replayGain = static_cast<engine::ReplayGainMode>(m_replayGainCombo->currentData().toInt());
+    s.compressorEnabled = m_compressorCheck->isChecked();
+    s.compressorStrength = m_compressorSlider->value();
     for (size_t i = 0; i < 10; ++i) {
         s.bandGainsDb[i] = m_sliders[i]->value() / 10.0;
     }

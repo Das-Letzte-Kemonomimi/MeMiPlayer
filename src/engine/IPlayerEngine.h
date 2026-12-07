@@ -43,6 +43,18 @@ enum class AspectRatio : uint8_t {
     Ratio1_1,
 };
 
+enum class AudioNormMode : uint8_t {
+    Off = 0,
+    DynamicNorm,
+    LoudnormEbuR128,
+};
+
+enum class ReplayGainMode : uint8_t {
+    Off = 0,
+    Track,
+    Album,
+};
+
 enum class EndOfFileStatus : uint8_t {
     Completed = 0,
     Error,
@@ -91,6 +103,10 @@ struct VideoFilterSettings {
 struct AudioEqualizerSettings {
     bool enabled = false;
     bool normalize = false;
+    AudioNormMode normMode = AudioNormMode::Off;
+    ReplayGainMode replayGain = ReplayGainMode::Off;
+    bool compressorEnabled = false;
+    int compressorStrength = 50; // 0 .. 100%
     // 10 ISO bands: 31, 62, 125, 250, 500, 1k, 2k, 4k, 8k, 16k Hz (-12..+12 dB)
     std::array<double, 10> bandGainsDb{0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0};
 };

@@ -60,6 +60,10 @@ class TestSettingsResume : public QObject {
             AudioEqualizerSettings eq;
             eq.enabled = true;
             eq.normalize = true;
+            eq.normMode = AudioNormMode::LoudnormEbuR128;
+            eq.replayGain = ReplayGainMode::Album;
+            eq.compressorEnabled = true;
+            eq.compressorStrength = 75;
             eq.bandGainsDb[0] = 4.5;
             s.setAudioEqualizer(eq);
             s.sync();
@@ -77,6 +81,10 @@ class TestSettingsResume : public QObject {
         QCOMPARE(reloaded.videoFilters().aspectRatio, AspectRatio::Ratio16_9);
         QCOMPARE(reloaded.audioEqualizer().enabled, true);
         QCOMPARE(reloaded.audioEqualizer().normalize, true);
+        QCOMPARE(reloaded.audioEqualizer().normMode, AudioNormMode::LoudnormEbuR128);
+        QCOMPARE(reloaded.audioEqualizer().replayGain, ReplayGainMode::Album);
+        QCOMPARE(reloaded.audioEqualizer().compressorEnabled, true);
+        QCOMPARE(reloaded.audioEqualizer().compressorStrength, 75);
         QCOMPARE(reloaded.audioEqualizer().bandGainsDb[0], 4.5);
     }
 
@@ -225,6 +233,18 @@ class TestSettingsResume : public QObject {
         const QString filter = MpvPlayerEngine::buildEqualizerFilterString(eq);
         QVERIFY(filter.contains(QStringLiteral("equalizer=f=31")));
         QVERIFY(filter.contains(QStringLiteral("dynaudnorm")));
+
+        eq.normMode = AudioNormMode::LoudnormEbuR128;
+        eq.compressorEnabled = true;
+        eq.compressorStrength = 80;
+        const QString richFilter = MpvPlayerEngine::buildEqualizerFilterString(eq);
+        QVERIFY(richFilter.contains(QStringLiteral("@eq:lavfi=")));
+        QVERIFY(richFilter.contains(QStringLiteral("@comp:lavfi=[acompressor=")));
+        QVERIFY(richFilter.contains(QStringLiteral("@norm:lavfi=[loudnorm=")));
+        QCOMPARE(MpvPlayerEngine::replayGainToMpvString(ReplayGainMode::Track),
+                 QStringLiteral("track"));
+        QCOMPARE(MpvPlayerEngine::replayGainToMpvString(ReplayGainMode::Album),
+                 QStringLiteral("album"));
 
         QCOMPARE(MediaConverter::allFormats().size(), 15);
         QCOMPARE(MediaConverter::specFor(ConvertFormat::FlacAudio).extension,

@@ -177,6 +177,21 @@ engine::AudioEqualizerSettings AppSettings::audioEqualizer() const {
     engine::AudioEqualizerSettings eq;
     eq.enabled = m_settings->value(QStringLiteral("audio/eq_enabled"), false).toBool();
     eq.normalize = m_settings->value(QStringLiteral("audio/normalize"), false).toBool();
+    const int nm =
+        m_settings->value(QStringLiteral("audio/norm_mode"), eq.normalize ? 1 : 0).toInt();
+    eq.normMode = (nm >= 0 && nm <= static_cast<int>(engine::AudioNormMode::LoudnormEbuR128))
+                      ? static_cast<engine::AudioNormMode>(nm)
+                      : engine::AudioNormMode::Off;
+    eq.normalize = (eq.normMode != engine::AudioNormMode::Off);
+    const int rg = m_settings->value(QStringLiteral("audio/replaygain"), 0).toInt();
+    eq.replayGain = (rg >= 0 && rg <= static_cast<int>(engine::ReplayGainMode::Album))
+                        ? static_cast<engine::ReplayGainMode>(rg)
+                        : engine::ReplayGainMode::Off;
+    eq.compressorEnabled =
+        m_settings->value(QStringLiteral("audio/compressor_enabled"), false).toBool();
+    eq.compressorStrength =
+        (std::clamp)(m_settings->value(QStringLiteral("audio/compressor_strength"), 50).toInt(), 0,
+                     100);
     for (size_t i = 0; i < eq.bandGainsDb.size(); ++i) {
         eq.bandGainsDb[i] =
             m_settings->value(QStringLiteral("audio/eq_band_%1").arg(i), 0.0).toDouble();
@@ -186,7 +201,13 @@ engine::AudioEqualizerSettings AppSettings::audioEqualizer() const {
 
 void AppSettings::setAudioEqualizer(const engine::AudioEqualizerSettings& eq) {
     m_settings->setValue(QStringLiteral("audio/eq_enabled"), eq.enabled);
-    m_settings->setValue(QStringLiteral("audio/normalize"), eq.normalize);
+    m_settings->setValue(QStringLiteral("audio/normalize"),
+                         eq.normalize || eq.normMode != engine::AudioNormMode::Off);
+    m_settings->setValue(QStringLiteral("audio/norm_mode"), static_cast<int>(eq.normMode));
+    m_settings->setValue(QStringLiteral("audio/replaygain"), static_cast<int>(eq.replayGain));
+    m_settings->setValue(QStringLiteral("audio/compressor_enabled"), eq.compressorEnabled);
+    m_settings->setValue(QStringLiteral("audio/compressor_strength"),
+                         (std::clamp)(eq.compressorStrength, 0, 100));
     for (size_t i = 0; i < eq.bandGainsDb.size(); ++i) {
         m_settings->setValue(QStringLiteral("audio/eq_band_%1").arg(i), eq.bandGainsDb[i]);
     }
