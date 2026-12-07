@@ -135,6 +135,14 @@ if(APPLE)
 endif()
 add_library(MemiPlayer::Core ALIAS memiplayer_core)
 
+qt_add_resources(memiplayer_core "memiplayer_i18n"
+    PREFIX "/i18n"
+    BASE "resources/i18n"
+    FILES
+        resources/i18n/en.json
+        resources/i18n/pl.json
+)
+
 target_include_directories(memiplayer_core PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src>
 )
