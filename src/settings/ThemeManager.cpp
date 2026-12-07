@@ -454,18 +454,82 @@ QString renderStyleSheet(const ThemePalette& p) {
             background-color: {{BTN_BG}};
             border: 1px solid {{BTN_BORDER}};
             border-radius: 10px;
-            padding: 5px 11px;
-            font-size: 12px;
-            font-weight: 600;
-            color: {{TEXT_PRIMARY}};
+            padding: 0px;
+            min-width: 32px;
+            max-width: 32px;
+            min-height: 30px;
+            max-height: 30px;
+            font-size: 14px;
+            font-weight: 700;
+            color: {{TEXT_MUTED}};
         }
         QToolButton#updateBtn:hover {
             border-color: {{ACCENT_END}};
+            color: {{TEXT_PRIMARY}};
+            background-color: {{BTN_HOVER_BG}};
         }
-        QToolButton#updateBtn[updateState="available"], QToolButton#updateBtn[updateState="ready"] {
-            background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #10b981, stop:1 #06b6d4);
+        QToolButton#updateBtn[updateState="available"] {
+            background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #10b981, stop:1 #06b6d4);
             color: #ffffff;
-            border: 1px solid rgba(255, 255, 255, 125);
+            border: 1px solid rgba(167, 243, 208, 220);
+        }
+        QToolButton#updateBtn[updateState="ready"] {
+            background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {{ACCENT_START}}, stop:1 {{ACCENT_MID}});
+            color: #ffffff;
+            border: 1px solid rgba(245, 208, 254, 225);
+        }
+        QFrame#updateOkCard {
+            background-color: rgba(16, 185, 129, 30);
+            border: 1px solid rgba(16, 185, 129, 110);
+            border-radius: 10px;
+        }
+        QFrame#updateErrCard {
+            background-color: rgba(244, 63, 94, 30);
+            border: 1px solid rgba(244, 63, 94, 120);
+            border-radius: 10px;
+        }
+        QFrame#changelogBannerCard {
+            background-color: {{GLASS_CARD_BG}};
+            border: 1px solid {{GLASS_BORDER}};
+            border-left: 3px solid {{ACCENT_MID}};
+            border-radius: 12px;
+        }
+        QLabel#buildMetaLabel {
+            color: {{TEXT_MUTED}};
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 0.7px;
+        }
+        QLabel#buildValueLabel {
+            color: {{TEXT_PRIMARY}};
+            font-size: 13px;
+            font-weight: 700;
+        }
+        QFrame#buildDivider {
+            background-color: {{GLASS_BORDER}};
+            max-height: 1px;
+            min-height: 1px;
+            border: none;
+        }
+        QFrame#buildDividerV {
+            background-color: {{GLASS_BORDER}};
+            max-width: 1px;
+            min-width: 1px;
+            border: none;
+        }
+        QCheckBox#pillSwitch {
+            spacing: 0px;
+        }
+        QCheckBox#pillSwitch::indicator {
+            width: 40px;
+            height: 22px;
+            border-radius: 11px;
+            background-color: {{GROOVE_BG}};
+            border: 1px solid {{GLASS_BORDER}};
+        }
+        QCheckBox#pillSwitch::indicator:checked {
+            background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 {{ACCENT_START}}, stop:1 {{ACCENT_MID}});
+            border: 1px solid rgba(255, 255, 255, 120);
         }
         QLabel#versionBadge {
             background-color: {{BADGE_BG}};
@@ -671,9 +735,9 @@ const QList<ThemeDescriptor>& ThemeManager::availableThemes() {
     static const QList<ThemeDescriptor> kThemes = {
         {ThemePreset::CyberKitsune,
          QStringLiteral("Cyber-Kitsune"),
-         QStringLiteral("Auralune core glassmorphism with cosmic purple, crimson rose & neon cyan"),
          QStringLiteral(
-             "Główny glassmorphism w stylu Auralune: kosmiczny fiolet, róż i neonowy cyjan"),
+             "Signature dark glassmorphism with cosmic purple, crimson rose & neon cyan"),
+         QStringLiteral("Flagowy glassmorphism: kosmiczny fiolet, karmazynowy róż i neonowy cyjan"),
          {QStringLiteral("#150b28"), QStringLiteral("#9333ea"), QStringLiteral("#ec4899"),
           QStringLiteral("#06b6d4")},
          false},

@@ -3,6 +3,7 @@
 #include "settings/ThemeManager.h"
 
 #include <QApplication>
+#include <QDateTime>
 #include <QDesktopServices>
 #include <QEvent>
 #include <QFileDialog>
@@ -13,6 +14,7 @@
 #include <QHeaderView>
 #include <QIcon>
 #include <QKeySequenceEdit>
+#include <QLocale>
 #include <QMouseEvent>
 #include <QScrollArea>
 #include <QStyle>
@@ -474,14 +476,15 @@ QWidget* SettingsDialog::buildAppearancePage() {
         auto* wireFrame = new QFrame(card);
         wireFrame->setFixedHeight(44);
         wireFrame->setStyleSheet(
-            QStringLiteral("background-color: rgba(15, 23, 42, 120); "
-                           "border: 1px solid rgba(148, 163, 184, 55); border-radius: 7px;"));
+            QStringLiteral("background-color: rgba(15, 23, 42, 70); "
+                           "border: 1px solid rgba(148, 163, 184, 70); border-radius: 7px;"));
         auto* wireLay = new QHBoxLayout(wireFrame);
-        wireLay->setContentsMargins(mode == settings::UiLayoutMode::Centered ? 48 : 8, 8,
-                                    mode == settings::UiLayoutMode::Centered ? 48 : 8, 8);
+        wireLay->setContentsMargins(mode == settings::UiLayoutMode::Centered ? 46 : 8, 8,
+                                    mode == settings::UiLayoutMode::Centered ? 46 : 8, 8);
         auto* innerBar = new QFrame(wireFrame);
         innerBar->setStyleSheet(
-            QStringLiteral("background-color: rgba(6, 182, 212, 130); border-radius: 4px;"));
+            QStringLiteral("background-color: rgba(168, 85, 247, 55); "
+                           "border: 1px solid rgba(6, 182, 212, 165); border-radius: 5px;"));
         wireLay->addWidget(innerBar);
         vLay->addWidget(wireFrame);
 
@@ -596,57 +599,137 @@ QWidget* SettingsDialog::buildShortcutsPage() {
 QWidget* SettingsDialog::buildUpdatesPage() {
     auto* page = new QWidget(this);
     auto* lay = new QVBoxLayout(page);
-    lay->setContentsMargins(24, 20, 24, 20);
-    lay->setSpacing(12);
+    lay->setContentsMargins(24, 16, 24, 18);
+    lay->setSpacing(10);
 
-    lay->addWidget(makePageTitleBanner(
-        QStringLiteral("⟳"), m_i18n->trKey(QStringLiteral("dlg.settings.updates")), page));
+    // Top bar: [⟳ Updates] on left + [⟳ Check now] on right
+    auto* headerRow = new QHBoxLayout();
+    headerRow->setSpacing(10);
+    headerRow->addWidget(makePageTitleBanner(QStringLiteral("⟳"),
+                                             m_i18n->trKey(QStringLiteral("dlg.settings.updates")),
+                                             page),
+                         1);
+    m_checkUpdatesBtn = new QPushButton(
+        QStringLiteral("⟳  ") + m_i18n->trKey(QStringLiteral("updates.check_now")), page);
+    m_checkUpdatesBtn->setCursor(Qt::PointingHandCursor);
+    headerRow->addWidget(m_checkUpdatesBtn, 0, Qt::AlignTop);
+    lay->addLayout(headerRow);
+
+    // BUILD section header
+    auto* buildHdr = new QLabel(m_i18n->trKey(QStringLiteral("updates.build_section")), page);
+    buildHdr->setObjectName(QStringLiteral("sidebarSectionHeader"));
+    buildHdr->setStyleSheet(QStringLiteral("padding: 2px 0px;"));
+    lay->addWidget(buildHdr);
 
     const settings::BuildInfo build = m_updater->buildInfo();
 
     auto* buildCard = makeSectionCard(page);
     auto* buildLay = new QVBoxLayout(buildCard);
-    buildLay->setContentsMargins(16, 14, 16, 14);
-    buildLay->setSpacing(10);
+    buildLay->setContentsMargins(0, 0, 0, 0);
+    buildLay->setSpacing(0);
+
+    auto makeDividerH = [buildCard]() {
+        auto* line = new QFrame(buildCard);
+        line->setObjectName(QStringLiteral("buildDivider"));
+        return line;
+    };
+    auto makeDividerV = [buildCard]() {
+        auto* line = new QFrame(buildCard);
+        line->setObjectName(QStringLiteral("buildDividerV"));
+        return line;
+    };
+    auto makeCell = [this, buildCard](const QString& key, const QString& valText, bool mono) {
+        auto* cell = new QWidget(buildCard);
+        auto* cLay = new QVBoxLayout(cell);
+        cLay->setContentsMargins(16, 9, 16, 9);
+        cLay->setSpacing(2);
+        auto* meta = new QLabel(m_i18n->trKey(key), cell);
+        meta->setObjectName(QStringLiteral("buildMetaLabel"));
+        auto* val = new QLabel(valText, cell);
+        val->setObjectName(QStringLiteral("buildValueLabel"));
+        if (mono) {
+            val->setStyleSheet(
+                QStringLiteral("font-family: monospace; font-size: 13px; font-weight: 700;"));
+        }
+        cLay->addWidget(meta);
+        cLay->addWidget(val);
+        return cell;
+    };
 
     auto* infoGrid = new QGridLayout();
-    infoGrid->setHorizontalSpacing(16);
-    infoGrid->setVerticalSpacing(6);
-    infoGrid->addWidget(new QLabel(m_i18n->trKey(QStringLiteral("updates.version")), buildCard), 0,
-                        0);
-    infoGrid->addWidget(new QLabel(QStringLiteral("<b>v%1</b>").arg(build.version), buildCard), 0,
-                        1);
-    infoGrid->addWidget(new QLabel(m_i18n->trKey(QStringLiteral("updates.channel")), buildCard), 0,
-                        2);
-    infoGrid->addWidget(
-        new QLabel(QStringLiteral("<b>%1</b>").arg(channelDisplayName(build.channel, m_i18n)),
-                   buildCard),
-        0, 3);
-    infoGrid->addWidget(new QLabel(m_i18n->trKey(QStringLiteral("updates.commit")), buildCard), 1,
-                        0);
-    infoGrid->addWidget(
-        new QLabel(QStringLiteral("<code>%1</code>").arg(build.commitShort), buildCard), 1, 1);
-    infoGrid->addWidget(
-        new QLabel(m_i18n->trKey(QStringLiteral("updates.install_kind")), buildCard), 1, 2);
-    infoGrid->addWidget(new QLabel(installKindDisplayName(build.installKind, m_i18n), buildCard), 1,
-                        3);
-    buildLay->addLayout(infoGrid);
+    infoGrid->setContentsMargins(0, 0, 0, 0);
+    infoGrid->setSpacing(0);
+    infoGrid->setColumnStretch(0, 1);
+    infoGrid->setColumnStretch(2, 1);
 
-    auto* topCtrlRow = new QHBoxLayout();
-    m_autoUpdateCheck =
-        new QCheckBox(m_i18n->trKey(QStringLiteral("updates.auto_check")), buildCard);
+    infoGrid->addWidget(makeCell(QStringLiteral("updates.col_version"),
+                                 QStringLiteral("v%1").arg(build.version), false),
+                        0, 0);
+    infoGrid->addWidget(makeDividerV(), 0, 1, 3, 1);
+    infoGrid->addWidget(makeCell(QStringLiteral("updates.col_channel"),
+                                 channelDisplayName(build.channel, m_i18n), false),
+                        0, 2);
+    infoGrid->addWidget(makeDividerH(), 1, 0);
+    infoGrid->addWidget(makeDividerH(), 1, 2);
+    infoGrid->addWidget(makeCell(QStringLiteral("updates.col_build"), build.commitShort, true), 2,
+                        0);
+    infoGrid->addWidget(makeCell(QStringLiteral("updates.col_install"),
+                                 installKindDisplayName(build.installKind, m_i18n), false),
+                        2, 2);
+    buildLay->addLayout(infoGrid);
+    buildLay->addWidget(makeDividerH());
+
+    // Bottom auto-check toggle row inside BUILD card
+    auto* autoRow = new QHBoxLayout();
+    autoRow->setContentsMargins(16, 12, 16, 12);
+    autoRow->setSpacing(14);
+    auto* autoTextCol = new QVBoxLayout();
+    autoTextCol->setSpacing(2);
+    auto* autoTitle = new QLabel(m_i18n->trKey(QStringLiteral("updates.auto_title")), buildCard);
+    autoTitle->setStyleSheet(QStringLiteral("font-weight: 700;"));
+    m_autoUpdateDescLbl = new QLabel(buildCard);
+    m_autoUpdateDescLbl->setObjectName(QStringLiteral("mutedSubtitle"));
+    m_autoUpdateDescLbl->setWordWrap(true);
+    autoTextCol->addWidget(autoTitle);
+    autoTextCol->addWidget(m_autoUpdateDescLbl);
+
+    m_autoUpdateCheck = new QCheckBox(buildCard);
+    m_autoUpdateCheck->setObjectName(QStringLiteral("pillSwitch"));
+    m_autoUpdateCheck->setCursor(Qt::PointingHandCursor);
     m_autoUpdateCheck->setChecked(m_appSettings->autoUpdateCheckEnabled());
-    m_checkUpdatesBtn =
-        new QPushButton(m_i18n->trKey(QStringLiteral("updates.check_now")), buildCard);
-    topCtrlRow->addWidget(m_autoUpdateCheck, 1);
-    topCtrlRow->addWidget(m_checkUpdatesBtn);
-    buildLay->addLayout(topCtrlRow);
+
+    autoRow->addLayout(autoTextCol, 1);
+    autoRow->addWidget(m_autoUpdateCheck, 0, Qt::AlignVCenter);
+    buildLay->addLayout(autoRow);
     lay->addWidget(buildCard);
 
-    m_updateStatusLbl = new QLabel(page);
-    m_updateStatusLbl->setWordWrap(true);
-    lay->addWidget(m_updateStatusLbl);
+    // Emerald "latest version" banner card
+    m_updateOkCard = new QFrame(page);
+    m_updateOkCard->setObjectName(QStringLiteral("updateOkCard"));
+    m_updateOkCard->setAttribute(Qt::WA_StyledBackground, true);
+    auto* okLay = new QHBoxLayout(m_updateOkCard);
+    okLay->setContentsMargins(14, 10, 14, 10);
+    okLay->setSpacing(8);
+    m_updateOkLbl =
+        new QLabel(QStringLiteral("✓  ") + m_i18n->trKey(QStringLiteral("updates.up_to_date")),
+                   m_updateOkCard);
+    m_updateOkLbl->setStyleSheet(QStringLiteral("color: #34d399; font-weight: 600;"));
+    okLay->addWidget(m_updateOkLbl);
+    lay->addWidget(m_updateOkCard);
 
+    // Error / checking status banner card
+    m_updateErrCard = new QFrame(page);
+    m_updateErrCard->setObjectName(QStringLiteral("updateErrCard"));
+    m_updateErrCard->setAttribute(Qt::WA_StyledBackground, true);
+    auto* errLay = new QHBoxLayout(m_updateErrCard);
+    errLay->setContentsMargins(14, 10, 14, 10);
+    m_updateStatusLbl = new QLabel(m_updateErrCard);
+    m_updateStatusLbl->setWordWrap(true);
+    errLay->addWidget(m_updateStatusLbl);
+    m_updateErrCard->hide();
+    lay->addWidget(m_updateErrCard);
+
+    // Actionable update available / downloaded card
     m_updateCard = makeSectionCard(page);
     auto* cardLay = new QVBoxLayout(m_updateCard);
     cardLay->setContentsMargins(16, 14, 16, 14);
@@ -690,13 +773,55 @@ QWidget* SettingsDialog::buildUpdatesPage() {
     cardLay->addLayout(updBtnRow);
     lay->addWidget(m_updateCard);
 
-    auto* changelogHdr = new QLabel(m_i18n->trKey(QStringLiteral("updates.changelog_title")), page);
-    changelogHdr->setStyleSheet(QStringLiteral("font-weight: 700; margin-top: 4px;"));
-    lay->addWidget(changelogHdr);
+    // CHANGELOG section header + banner card
+    auto* changelogSec =
+        new QLabel(m_i18n->trKey(QStringLiteral("updates.changelog_section")), page);
+    changelogSec->setObjectName(QStringLiteral("sidebarSectionHeader"));
+    changelogSec->setStyleSheet(QStringLiteral("padding: 4px 0px 0px 0px;"));
+    lay->addWidget(changelogSec);
+
+    auto* clBanner = new QFrame(page);
+    clBanner->setObjectName(QStringLiteral("changelogBannerCard"));
+    clBanner->setAttribute(Qt::WA_StyledBackground, true);
+    auto* clBannerLay = new QHBoxLayout(clBanner);
+    clBannerLay->setContentsMargins(14, 12, 14, 12);
+    clBannerLay->setSpacing(12);
+
+    auto* clIcon = new QLabel(QStringLiteral("✦"), clBanner);
+    clIcon->setFixedSize(32, 32);
+    clIcon->setAlignment(Qt::AlignCenter);
+    clIcon->setStyleSheet(QStringLiteral("background-color: rgba(168, 85, 247, 50); "
+                                         "border: 1px solid rgba(192, 132, 252, 120); "
+                                         "border-radius: 9px; font-size: 14px;"));
+
+    auto* clTextCol = new QVBoxLayout();
+    clTextCol->setSpacing(2);
+    auto* clTitle = new QLabel(m_i18n->trKey(QStringLiteral("updates.changelog_header")), clBanner);
+    clTitle->setStyleSheet(QStringLiteral("font-weight: 700; font-size: 14px;"));
+    auto* clSub = new QLabel(m_i18n->trKey(QStringLiteral("updates.changelog_sub")), clBanner);
+    clSub->setObjectName(QStringLiteral("mutedSubtitle"));
+    clSub->setWordWrap(true);
+    clTextCol->addWidget(clTitle);
+    clTextCol->addWidget(clSub);
+
+    auto* clVerPill = new QLabel(QStringLiteral("v%1").arg(build.version), clBanner);
+    clVerPill->setObjectName(QStringLiteral("versionBadge"));
+
+    clBannerLay->addWidget(clIcon, 0, Qt::AlignVCenter);
+    clBannerLay->addLayout(clTextCol, 1);
+    clBannerLay->addWidget(clVerPill, 0, Qt::AlignVCenter);
+    lay->addWidget(clBanner);
+
+    m_changelogCountLbl = new QLabel(page);
+    m_changelogCountLbl->setObjectName(QStringLiteral("mutedSubtitle"));
+    lay->addWidget(m_changelogCountLbl);
 
     m_changelogView = new QTextBrowser(page);
     m_changelogView->setOpenExternalLinks(true);
-    m_changelogView->setMinimumHeight(140);
+    m_changelogView->setFrameShape(QFrame::NoFrame);
+    m_changelogView->setStyleSheet(
+        QStringLiteral("QTextBrowser { background: transparent; border: none; padding: 0px; }"));
+    m_changelogView->setMinimumHeight(340);
     lay->addWidget(m_changelogView, 1);
 
     connect(m_checkUpdatesBtn, &QPushButton::clicked, this,
@@ -723,17 +848,21 @@ QWidget* SettingsDialog::buildUpdatesPage() {
         m_installUpdateBtn->setText(m_i18n->trKey(QStringLiteral("updates.installing")).arg(pct));
     });
     connect(m_updater, &settings::AppUpdater::checkFailed, this, [this](const QString& err) {
+        m_updateOkCard->hide();
+        m_updateErrCard->show();
         m_updateStatusLbl->setText(QStringLiteral("⚠ %1").arg(err));
     });
     connect(m_updater, &settings::AppUpdater::installFinished, this,
             [this](bool ok, const QString& msg) {
                 if (!ok) {
+                    m_updateOkCard->hide();
+                    m_updateErrCard->show();
                     m_updateStatusLbl->setText(QStringLiteral("⚠ %1").arg(msg));
                 }
                 refreshUpdatesTab();
             });
 
-    return page;
+    return wrapInScrollArea(page, this);
 }
 
 QWidget* SettingsDialog::buildAboutPage() {
@@ -830,6 +959,7 @@ void SettingsDialog::selectThemePreset(settings::ThemePreset preset, bool livePr
     refreshSelectionCards();
     if (livePreview && qApp) {
         settings::ThemeManager::applyTheme(*qApp, m_selectedPreset);
+        populateChangelog();
     }
 }
 
@@ -870,11 +1000,22 @@ void SettingsDialog::refreshUpdatesTab() {
     const bool installed = m_updater->isInstalledReady();
     const auto info = m_updater->latestInfo();
 
+    const qint64 checkedUnix = m_appSettings->lastUpdateCheckUnix();
+    const QString lastCheckedStr =
+        checkedUnix > 0
+            ? QLocale().toString(QDateTime::fromSecsSinceEpoch(checkedUnix), QLocale::ShortFormat)
+            : m_i18n->trKey(QStringLiteral("updates.auto_never"));
+    m_autoUpdateDescLbl->setText(
+        m_i18n->trKey(QStringLiteral("updates.auto_desc")).arg(lastCheckedStr));
+
     m_checkUpdatesBtn->setEnabled(!checking && !installing);
-    m_checkUpdatesBtn->setText(m_i18n->trKey(checking ? QStringLiteral("updates.checking")
+    m_checkUpdatesBtn->setText(QStringLiteral("⟳  ") +
+                               m_i18n->trKey(checking ? QStringLiteral("updates.checking")
                                                       : QStringLiteral("updates.check_now")));
 
     if (installed) {
+        m_updateOkCard->hide();
+        m_updateErrCard->show();
         m_updateStatusLbl->setText(m_i18n->trKey(QStringLiteral("updates.installed_ready")));
         m_updateCard->show();
         m_updateProgress->hide();
@@ -886,6 +1027,8 @@ void SettingsDialog::refreshUpdatesTab() {
     }
 
     if (info && info->available) {
+        m_updateOkCard->hide();
+        m_updateErrCard->hide();
         m_updateStatusLbl->clear();
         m_updateCard->show();
         m_updateTitleLbl->setText(QStringLiteral("%1 %2").arg(
@@ -912,8 +1055,8 @@ void SettingsDialog::refreshUpdatesTab() {
         }
     } else {
         m_updateCard->hide();
-        m_updateStatusLbl->setText(info ? m_i18n->trKey(QStringLiteral("updates.up_to_date"))
-                                        : QString());
+        m_updateErrCard->hide();
+        m_updateOkCard->show();
     }
 }
 
@@ -924,21 +1067,70 @@ void SettingsDialog::populateChangelog() {
                              : QStringLiteral("data/changelog.json");
     const auto entries = settings::AppUpdater::loadChangelog(path, includeDev, m_i18n->language());
 
+    if (m_changelogCountLbl) {
+        m_changelogCountLbl->setText(
+            m_i18n->trKey(QStringLiteral("updates.releases_count")).arg(entries.size()));
+    }
+
+    const bool lightTheme = (m_selectedPreset == settings::ThemePreset::CrystalLight);
+    const QString cardBg = lightTheme ? QStringLiteral("#f8f7ff") : QStringLiteral("#1a1230");
+    const QString cardBorder = lightTheme ? QStringLiteral("#d8b4fe") : QStringLiteral("#3b2a66");
+    const QString titleColor = lightTheme ? QStringLiteral("#1e293b") : QStringLiteral("#f8fafc");
+    const QString bodyColor = lightTheme ? QStringLiteral("#334155") : QStringLiteral("#cbd5e1");
+    const QString mutedColor = lightTheme ? QStringLiteral("#64748b") : QStringLiteral("#94a3b8");
+    const QString verBg = lightTheme ? QStringLiteral("#fce7f3") : QStringLiteral("#3b1538");
+    const QString verColor = lightTheme ? QStringLiteral("#be185d") : QStringLiteral("#f472b6");
+    const QString latBg = lightTheme ? QStringLiteral("#d1fae5") : QStringLiteral("#0d332a");
+    const QString latColor = lightTheme ? QStringLiteral("#047857") : QStringLiteral("#34d399");
+    const QString addedColor = lightTheme ? QStringLiteral("#0284c7") : QStringLiteral("#22d3ee");
+    const QString changedColor = lightTheme ? QStringLiteral("#7c3aed") : QStringLiteral("#c084fc");
+    const QString fixedColor = lightTheme ? QStringLiteral("#059669") : QStringLiteral("#34d399");
+    const QString latestBadge =
+        m_i18n->trKey(QStringLiteral("updates.latest_badge")).toHtmlEscaped();
+
     QString html;
-    for (const auto& entry : entries) {
-        html += QStringLiteral("<p><b>%1</b> — %2 <span style='color:#94a3b8'>(%3)</span></p><ul>")
-                    .arg(entry.version.toHtmlEscaped(), entry.codename.toHtmlEscaped(),
+    for (int i = 0; i < entries.size(); ++i) {
+        const auto& entry = entries.at(i);
+        const QString latestHtml =
+            (i == 0) ? QStringLiteral(" &nbsp;<span style='background-color: %1; color: %2; "
+                                      "font-size: 10px; font-weight: 700;'>&nbsp;%3&nbsp;</span>")
+                           .arg(latBg, latColor, latestBadge)
+                     : QString();
+
+        html += QStringLiteral(
+                    "<table width='100%' cellspacing='0' cellpadding='12' "
+                    "style='background-color: %1; border: 1px solid %2; margin-bottom: 10px;'>"
+                    "<tr><td>"
+                    "<p style='margin: 0px 0px 4px 0px;'>"
+                    "<span style='background-color: %3; color: %4; "
+                    "font-family: monospace; font-weight: 700;'>&nbsp;v%5&nbsp;</span>"
+                    " &nbsp;<b style='color: %6; font-size: 14px;'>\"%7\"</b>%8"
+                    "</p>"
+                    "<p style='margin: 0px 0px 8px 0px; color: %9; font-size: 11px;'>📅 %10</p>")
+                    .arg(cardBg, cardBorder, verBg, verColor, entry.version.toHtmlEscaped(),
+                         titleColor, entry.codename.toHtmlEscaped(), latestHtml, mutedColor,
                          entry.date.toHtmlEscaped());
-        for (const QString& item : entry.added) {
-            html += QStringLiteral("<li>+ %1</li>").arg(item.toHtmlEscaped());
-        }
-        for (const QString& item : entry.changed) {
-            html += QStringLiteral("<li>• %1</li>").arg(item.toHtmlEscaped());
-        }
-        for (const QString& item : entry.fixed) {
-            html += QStringLiteral("<li>✓ %1</li>").arg(item.toHtmlEscaped());
-        }
-        html += QStringLiteral("</ul>");
+
+        auto appendSection = [&html, &bodyColor](const QString& heading, const QString& color,
+                                                 const QStringList& items) {
+            if (items.isEmpty()) {
+                return;
+            }
+            html += QStringLiteral("<p style='color: %1; font-weight: 700; font-size: 12px; "
+                                   "margin: 6px 0px 3px 0px;'>%2</p>"
+                                   "<ul style='margin: 0px 0px 4px 16px; color: %3;'>")
+                        .arg(color, heading, bodyColor);
+            for (const QString& item : items) {
+                html += QStringLiteral("<li style='margin-bottom: 2px;'>%1</li>")
+                            .arg(item.toHtmlEscaped());
+            }
+            html += QStringLiteral("</ul>");
+        };
+
+        appendSection(QStringLiteral("✦ Added"), addedColor, entry.added);
+        appendSection(QStringLiteral("• Changed"), changedColor, entry.changed);
+        appendSection(QStringLiteral("✓ Fixed"), fixedColor, entry.fixed);
+        html += QStringLiteral("</td></tr></table>");
     }
     m_changelogView->setHtml(html);
 }

@@ -12,19 +12,19 @@
         "pl": "Dodano integrację systemową multimediów (MPRIS2 D-Bus na Linuksie, klawisze/WM_APPCOMMAND na Windows, macOS Now Playing), pływający tryb Picture-in-Picture (PiP), gesty myszy i touchpada, pętlę A-B z eksportem klipu przez FFmpeg, zewnętrzne pliki tłumaczeń JSON oraz CI/pakowanie Windows (MSVC + NSIS) i macOS (DMG)."
       },
       {
-        "en": "Redesigned Settings & main player chrome in Auralune glassmorphism style: categorized Settings sidebar, 6 selectable visual theme cards (Cyber-Kitsune, Tokyo Midnight, Sakura Blossom, Retro Synthwave, Lofi Chillroom, Crystal Light), Page Width (Wide/Centered) & App Icon cards, top navigation header pills, glowing transport deck with live DSP/HW badges, and live-filtered Playback Queue.",
-        "pl": "Przebudowano Ustawienia i główne okno w stylu Auralune: kategoryzowany pasek boczny w Ustawieniach, 6 klikalnych kart motywów (Cyber-Kitsune, Tokyo Midnight, Sakura Blossom, Retro Synthwave, Lofi Chillroom, Crystal Light), karty szerokości widoku (Wide/Centered) i stylu ikon, górny pasek nawigacji, panel sterowania ze wskaźnikami DSP/HW oraz wyszukiwarkę w kolejce odtwarzania."
+        "en": "Redesigned Settings & main player chrome in glassmorphism style: categorized Settings sidebar, 6 selectable visual theme cards (Cyber-Kitsune, Tokyo Midnight, Sakura Blossom, Retro Synthwave, Lofi Chillroom, Crystal Light), Page Width (Wide/Centered) & App Icon cards, top navigation header pills, glowing transport deck with live DSP/HW badges, and live-filtered Playback Queue.",
+        "pl": "Przebudowano Ustawienia i główne okno w stylu glassmorphism: kategoryzowany pasek boczny w Ustawieniach, 6 klikalnych kart motywów (Cyber-Kitsune, Tokyo Midnight, Sakura Blossom, Retro Synthwave, Lofi Chillroom, Crystal Light), karty szerokości widoku (Wide/Centered) i stylu ikon, górny pasek nawigacji, panel sterowania ze wskaźnikami DSP/HW oraz wyszukiwarkę w kolejce odtwarzania."
       },
       {
         "en": "Added gapless audio playback (gapless-audio + queue lookahead), dynamic range compressor (acompressor), ReplayGain (Track/Album), EBU R128 loudnorm normalization, HDR-to-SDR tone mapping, video rotation/zoom controls, and playlist drag-and-drop row reordering.",
         "pl": "Dodano odtwarzanie bez przerw (gapless), kompresor dynamiki (acompressor), obsługę ReplayGain (Track/Album), normalizację EBU R128 (loudnorm), mapowanie tonów HDR → SDR, obrót/zoom obrazu oraz zmianę kolejności utworów na playliście metodą drag & drop."
       },
       {
-        "en": "Set English as default UI language, added an Auralune-style header brand/version/DEV badge with selectable Neon Line-Art and Neon Glow icons, enforced mandatory SHA-256 verification in AppUpdater, fixed CTest resource resolution, added frame-preview debouncing, lazy FFT spectrum extraction, and added a formal NOTICE file.",
+        "en": "Set English as default UI language, added a header brand/version/DEV badge with selectable Neon Line-Art and Neon Glow icons, enforced mandatory SHA-256 verification in AppUpdater, fixed CTest resource resolution, added frame-preview debouncing, lazy FFT spectrum extraction, and added a formal NOTICE file.",
         "pl": "Ustawiono język angielski jako domyślny, dodano nagłówek z wersją/znacznikiem DEV oraz wyborem 2 stylów ikon (Neon Line-Art i Neon Glow), wymuszono weryfikację SHA-256 w AppUpdaterze, naprawiono ścieżkę w CTest, dodano debounce podglądu klatek, leniwe ładowanie widma FFT i plik NOTICE."
       },
       {
-        "en": "Added Auralune-style in-app Updates & Changelog button/tab (AppUpdater with SHA-256 + ELF AppImage self-update), dual-channel curl installer (install.sh with FUSE fallback & --uninstall), and fine seek/volume shortcuts (Left/Right ±10s, Shift+Left/Right ±3s, Up/Down ±5% volume).",
+        "en": "Added in-app Updates & Changelog button/tab (AppUpdater with SHA-256 + ELF AppImage self-update), dual-channel curl installer (install.sh with FUSE fallback & --uninstall), and fine seek/volume shortcuts (Left/Right ±10s, Shift+Left/Right ±3s, Up/Down ±5% volume).",
         "pl": "Dodano przycisk i zakładkę Aktualizacje i zmiany (AppUpdater z weryfikacją SHA-256 i samoaktualizacją AppImage), dwukanałowy instalator curl (install.sh z obsługą FUSE i --uninstall) oraz dopracowane skróty (Strzałki ←/→ ±10 s, Shift+←/→ ±3 s, ↑/↓ ±5% głośności)."
       },
       {
@@ -41,6 +41,10 @@
       }
     ],
     "changed": [
+      {
+        "en": "Compact glowing icon-only Updates indicator in the top bar (lights up only when an update is available/ready), redesigned Updates tab with 2x2 BUILD grid, auto-check switch, status banner, and styled Changelog cards.",
+        "pl": "Kompaktowa świecąca ikonka aktualizacji w górnym pasku (podświetla się tylko przy dostępnej aktualizacji), przebudowana zakładka Aktualizacje z siatką 2x2 KOMPILACJA, przełącznikiem auto-sprawdzania i kartami listy zmian."
+      },
       {
         "en": "Expanded libmpv auto-detection for external subtitle/audio tracks, multichannel downmixing, and animated image formats.",
         "pl": "Rozszerzono automatyczne wykrywanie zewnętrznych napisów i ścieżek audio, downmix dźwięku wielokanałowego oraz odtwarzanie animowanych obrazów."
