@@ -143,13 +143,10 @@ AudioSpectrumExtractor::computeFftBands(std::span<const float> samples) {
     for (int b = 0; b < kBandCount; ++b) {
         const float t0 = static_cast<float>(b) / static_cast<float>(kBandCount);
         const float t1 = static_cast<float>(b + 1) / static_cast<float>(kBandCount);
-        const int binStart =
-            (std::clamp)(static_cast<int>(std::pow(static_cast<float>(halfBins), t0)), 1,
-                         halfBins - 1);
-        const int binEnd =
-            (std::clamp)((std::max)(binStart + 1,
-                                    static_cast<int>(std::pow(static_cast<float>(halfBins), t1))),
-                         binStart + 1, halfBins);
+        const int rawStart = static_cast<int>(std::pow(static_cast<float>(halfBins), t0));
+        const int rawEnd = static_cast<int>(std::pow(static_cast<float>(halfBins), t1));
+        const int binStart = (std::clamp)(rawStart, 1, halfBins - 1);
+        const int binEnd = (std::clamp)((std::max)(binStart + 1, rawEnd), binStart + 1, halfBins);
 
         float sum = 0.0f;
         for (int k = binStart; k < binEnd; ++k) {
