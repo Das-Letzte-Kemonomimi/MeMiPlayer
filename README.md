@@ -28,9 +28,9 @@
 
   <br />
 
-  <img src="docs/media/screenshot_visualizer.png" alt="MeMiPlayer Dark Theme with Real-Time 32-Band FFT Audio Visualizer and Playback Queue" width="840" />
+  <img src="docs/media/screenshot_visualizer.png" alt="MeMiPlayer Dark Obsidian Glassmorphism Theme with Real-Time 32-Band FFT Audio Visualizer and Playback Queue" width="840" />
   <br />
-  <sub><b>Dark Theme &amp; Real-Time FFT Visualizer:</b> Hi-Res FLAC playback with 32-band logarithmic FFT spectrum bars, mirrored reflection, playback queue sidebar, seek preview bar, and hardware-accelerated libmpv backend.</sub>
+  <sub><b>Obsidian Glassmorphism UI &amp; Real-Time FFT Visualizer:</b> Frosted translucent panels with purple/cyan ambient glows, Hi-Res FLAC playback with 32-band logarithmic FFT spectrum bars, mirrored reflection, playback queue sidebar, quick convert button, and hardware-accelerated libmpv backend.</sub>
 </div>
 
 ---
@@ -41,12 +41,12 @@
 <table>
   <tr>
     <td align="center" width="50%">
-      <img src="docs/media/screenshot_light_theme.png" alt="MeMiPlayer Light Theme and Playback Queue" width="100%" />
-      <br /><sub><b>Light Theme &amp; Queue Sidebar:</b> Instant live switching between Dark (default) and Light themes with Polish &amp; English localization.</sub>
+      <img src="docs/media/screenshot_light_theme.png" alt="MeMiPlayer Light Glassmorphism Theme and Playback Queue" width="100%" />
+      <br /><sub><b>Light Glassmorphism Theme &amp; Queue:</b> Instant live switching between Obsidian Dark (default) and Frosted Light themes with Polish &amp; English localization.</sub>
     </td>
     <td align="center" width="50%">
-      <img src="docs/media/screenshot_formats.png" alt="Supported Formats & Codecs Inspector showing 536 decoders and 381 containers" width="100%" />
-      <br /><sub><b>Live Format &amp; Codec Inspector:</b> Searchable runtime list of all 536 FFmpeg/libmpv decoders and 381 containers/demuxers under <i>Help → Supported Formats &amp; Codecs</i>.</sub>
+      <img src="docs/media/screenshot_convert.png" alt="Multi-Format Video & Audio Converter Dialog with Quick Preset Chips" width="100%" />
+      <br /><sub><b>15-Format Video &amp; Audio Converter:</b> One-click format chips &amp; presets (MP4 H.264/HEVC, MKV Copy/AV1, WebM VP9, ProRes, GIF, MP3, AAC, FLAC, Opus, OGG, WAV, ALAC) with Fast/Balanced/High quality profiles.</sub>
     </td>
   </tr>
   <tr>
@@ -60,8 +60,12 @@
     </td>
   </tr>
   <tr>
-    <td align="center" colspan="2">
-      <img src="docs/media/screenshot_settings.png" alt="Settings, Hardware Acceleration, and Shortcuts Dialog" width="62%" />
+    <td align="center" width="50%">
+      <img src="docs/media/screenshot_formats.png" alt="Supported Formats & Codecs Inspector" width="100%" />
+      <br /><sub><b>Live Format &amp; Codec Inspector:</b> Searchable runtime list of every FFmpeg/libmpv decoder and container/demuxer under <i>Help → Supported Formats &amp; Codecs</i>.</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/media/screenshot_settings.png" alt="Settings, Hardware Acceleration, and Shortcuts Dialog" width="100%" />
       <br /><sub><b>Engine &amp; Shortcut Settings:</b> Hardware decoding selection (DXVA2 / D3D11VA / VAAPI / VDPAU / VideoToolbox / NVDEC), resume memory, and customizable hotkeys.</sub>
     </td>
   </tr>
@@ -91,7 +95,7 @@ curl -fsSL https://raw.githubusercontent.com/Das-Letzte-Kemonomimi/MeMiPlayer/de
 - **Audio & Video DSP**: 10-band graphic equalizer + dynamic volume normalization, surround multichannel downmix, brightness/contrast/saturation/deinterlacing/aspect ratio filters, and PNG screenshots.
 - **Subtitles & Sync**: Auto-loading external subtitles (`sub-auto=all`), track switcher, font family/size/color customization, plus subtitle & audio delay offsets.
 - **Playlists & Queue**: Read/write **M3U, M3U8, PLS, XSPF** and read **CUE, ASX, WPL**; queue reordering, Play Next, shuffle, repeat (Off / All / One), drag & drop, CLI flags, and `.desktop` MIME associations.
-- **Stage 2 Extras**: Real-time 32-band FFT audio visualizer, network & YouTube streaming via `yt-dlp`, FFmpeg stream recorder/converter dialog, configurable keyboard shortcuts, Dark/Light themes, and Polish/English UI (`I18nManager`).
+- **Stage 2 Extras**: Real-time 32-band FFT audio visualizer, glassmorphism Dark/Light UI, network & YouTube streaming via `yt-dlp`, quick 15-format FFmpeg Video/Audio converter (`MP4 H.264/HEVC`, `MKV Copy/AV1`, `WebM VP9`, `ProRes`, `GIF`, `MP3`, `AAC`, `FLAC`, `Opus`, `OGG`, `WAV`, `ALAC`) with quality presets, configurable keyboard shortcuts, and Polish/English UI (`I18nManager`).
 - **Window Modes**: Fullscreen with auto-hiding HUD controls, Always-on-Top, and compact Mini-Player mode.
 
 ---
