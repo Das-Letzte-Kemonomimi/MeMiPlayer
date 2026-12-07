@@ -322,7 +322,7 @@ const QHash<QString, QString>& I18nManager::englishTable() {
         {QStringLiteral("dlg.convert.start"), QStringLiteral("Start")},
         {QStringLiteral("dlg.convert.cancel"), QStringLiteral("Cancel Job")},
         {QStringLiteral("dlg.settings.title"), QStringLiteral("MeMiPlayer Settings")},
-        {QStringLiteral("dlg.settings.general"), QStringLiteral("General & Engine")},
+        {QStringLiteral("dlg.settings.general"), QStringLiteral("General && Engine")},
         {QStringLiteral("dlg.settings.shortcuts"), QStringLiteral("Keyboard Shortcuts")},
         {QStringLiteral("dlg.settings.hwdec"), QStringLiteral("Hardware Acceleration:")},
         {QStringLiteral("dlg.settings.resume"), QStringLiteral("Remember playback position")},

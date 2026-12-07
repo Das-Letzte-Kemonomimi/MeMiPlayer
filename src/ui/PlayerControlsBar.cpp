@@ -24,7 +24,6 @@ PlayerControlsBar::PlayerControlsBar(settings::I18nManager* i18n, QWidget* paren
     m_timeLabel = new QLabel(QStringLiteral("00:00 / 00:00"), this);
     m_timeLabel->setMinimumWidth(110);
     m_timeLabel->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-    m_timeLabel->setStyleSheet(QStringLiteral("font-variant-numeric: tabular-nums;"));
 
     seekRow->addWidget(m_seekSlider, 1);
     seekRow->addWidget(m_timeLabel);
