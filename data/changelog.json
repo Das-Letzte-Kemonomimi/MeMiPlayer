@@ -8,6 +8,10 @@
     "isLatest": false,
     "added": [
       {
+        "en": "Added gapless audio playback (gapless-audio + queue lookahead), dynamic range compressor (acompressor), ReplayGain (Track/Album), EBU R128 loudnorm normalization, HDR-to-SDR tone mapping, video rotation/zoom controls, and playlist drag-and-drop row reordering.",
+        "pl": "Dodano odtwarzanie bez przerw (gapless), kompresor dynamiki (acompressor), obsługę ReplayGain (Track/Album), normalizację EBU R128 (loudnorm), mapowanie tonów HDR → SDR, obrót/zoom obrazu oraz zmianę kolejności utworów na playliście metodą drag & drop."
+      },
+      {
         "en": "Set English as default UI language, added an Auralune-style header brand/version/DEV badge with selectable Neon Line-Art and Neon Glow icons, enforced mandatory SHA-256 verification in AppUpdater, fixed CTest resource resolution, added frame-preview debouncing, lazy FFT spectrum extraction, and added a formal NOTICE file.",
         "pl": "Ustawiono język angielski jako domyślny, dodano nagłówek z wersją/znacznikiem DEV oraz wyborem 2 stylów ikon (Neon Line-Art i Neon Glow), wymuszono weryfikację SHA-256 w AppUpdaterze, naprawiono ścieżkę w CTest, dodano debounce podglądu klatek, leniwe ładowanie widma FFT i plik NOTICE."
       },

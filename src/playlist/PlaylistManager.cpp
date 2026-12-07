@@ -11,7 +11,12 @@
 namespace memi::playlist {
 
 PlaylistManager::PlaylistManager(QObject* parent)
-    : QObject(parent), m_model(new PlaylistModel(this)) {}
+    : QObject(parent), m_model(new PlaylistModel(this)) {
+    connect(m_model, &PlaylistModel::itemsReordered, this, [this]() {
+        rebuildShuffleOrder();
+        emit playlistModified();
+    });
+}
 
 QStringList PlaylistManager::supportedMediaExtensions() {
     return {

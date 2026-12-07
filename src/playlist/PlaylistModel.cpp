@@ -1,9 +1,12 @@
 #include "playlist/PlaylistModel.h"
 
+#include <QDataStream>
 #include <QFont>
+#include <QIODevice>
 
 #include <algorithm>
 #include <cmath>
+#include <memory>
 
 namespace memi::playlist {
 
@@ -47,6 +50,73 @@ QVariant PlaylistModel::data(const QModelIndex& index, int role) const {
     default:
         return {};
     }
+}
+
+namespace {
+constexpr const char* kPlaylistRowMime = "application/x-memiplayer-playlist-row";
+} // namespace
+
+Qt::ItemFlags PlaylistModel::flags(const QModelIndex& index) const {
+    const Qt::ItemFlags base = QAbstractListModel::flags(index);
+    if (index.isValid()) {
+        return base | Qt::ItemIsDragEnabled;
+    }
+    return base | Qt::ItemIsDropEnabled;
+}
+
+Qt::DropActions PlaylistModel::supportedDropActions() const {
+    return Qt::MoveAction;
+}
+
+QStringList PlaylistModel::mimeTypes() const {
+    return {QString::fromLatin1(kPlaylistRowMime)};
+}
+
+QMimeData* PlaylistModel::mimeData(const QModelIndexList& indexes) const {
+    auto mime = std::make_unique<QMimeData>();
+    if (indexes.isEmpty()) {
+        return mime.release();
+    }
+    QByteArray encoded;
+    QDataStream stream(&encoded, QIODevice::WriteOnly);
+    stream << indexes.first().row();
+    mime->setData(QString::fromLatin1(kPlaylistRowMime), encoded);
+    return mime.release();
+}
+
+bool PlaylistModel::dropMimeData(const QMimeData* data, Qt::DropAction action, int row, int column,
+                                 const QModelIndex& parent) {
+    Q_UNUSED(column);
+    if (action == Qt::IgnoreAction) {
+        return true;
+    }
+    const QString mimeType = QString::fromLatin1(kPlaylistRowMime);
+    if (!data || !data->hasFormat(mimeType) || action != Qt::MoveAction) {
+        return false;
+    }
+
+    QByteArray encoded = data->data(mimeType);
+    QDataStream stream(&encoded, QIODevice::ReadOnly);
+    int fromRow = -1;
+    stream >> fromRow;
+    if (stream.status() != QDataStream::Ok || fromRow < 0 || fromRow >= m_items.size()) {
+        return false;
+    }
+
+    int targetRow = row;
+    if (targetRow < 0) {
+        targetRow = parent.isValid() ? parent.row() : static_cast<int>(m_items.size());
+    }
+    if (targetRow > fromRow) {
+        --targetRow;
+    }
+    targetRow = (std::clamp)(targetRow, 0, static_cast<int>(m_items.size()) - 1);
+
+    if (moveItem(fromRow, targetRow)) {
+        emit itemsReordered();
+    }
+    // Move is already committed via beginMoveRows/endMoveRows; avoid Qt calling removeRows().
+    return false;
 }
 
 void PlaylistModel::setItems(const QList<MediaItem>& items) {
