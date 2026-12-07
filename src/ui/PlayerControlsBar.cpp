@@ -1,0 +1,245 @@
+#include "ui/PlayerControlsBar.h"
+
+#include "playlist/PlaylistModel.h"
+
+#include <QHBoxLayout>
+#include <QVBoxLayout>
+
+#include <algorithm>
+#include <cmath>
+
+namespace memi::ui {
+
+PlayerControlsBar::PlayerControlsBar(settings::I18nManager* i18n, QWidget* parent)
+    : QWidget(parent), m_i18n(i18n) {
+    auto* root = new QVBoxLayout(this);
+    root->setContentsMargins(10, 6, 10, 8);
+    root->setSpacing(6);
+
+    // Seek row
+    auto* seekRow = new QHBoxLayout();
+    seekRow->setSpacing(10);
+
+    m_seekSlider = new SeekPreviewSlider(this);
+    m_timeLabel = new QLabel(QStringLiteral("00:00 / 00:00"), this);
+    m_timeLabel->setMinimumWidth(110);
+    m_timeLabel->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    m_timeLabel->setStyleSheet(QStringLiteral("font-variant-numeric: tabular-nums;"));
+
+    seekRow->addWidget(m_seekSlider, 1);
+    seekRow->addWidget(m_timeLabel);
+    root->addLayout(seekRow);
+
+    // Buttons row
+    auto* btnRow = new QHBoxLayout();
+    btnRow->setSpacing(6);
+
+    auto makeBtn = [this](const QString& text, bool checkable = false) {
+        auto* b = new QToolButton(this);
+        b->setText(text);
+        b->setCheckable(checkable);
+        b->setMinimumHeight(30);
+        return b;
+    };
+
+    m_prevBtn = makeBtn(QStringLiteral("⏮"));
+    m_playPauseBtn = makeBtn(QStringLiteral("▶"));
+    m_playPauseBtn->setMinimumWidth(42);
+    m_stopBtn = makeBtn(QStringLiteral("⏹"));
+    m_nextBtn = makeBtn(QStringLiteral("⏭"));
+    m_shuffleBtn = makeBtn(QStringLiteral("🔀"), true);
+    m_repeatBtn = makeBtn(QStringLiteral("🔁"));
+
+    m_speedCombo = new QComboBox(this);
+    for (double spd : {0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 3.0, 4.0}) {
+        m_speedCombo->addItem(QStringLiteral("%1x").arg(spd, 0, 'g', 3), spd);
+    }
+    m_speedCombo->setCurrentIndex(3); // 1.0x
+    m_speedCombo->setMinimumWidth(68);
+
+    m_muteBtn = makeBtn(QStringLiteral("🔊"));
+    m_volumeSlider = new QSlider(Qt::Horizontal, this);
+    m_volumeSlider->setRange(0, 150);
+    m_volumeSlider->setValue(100);
+    m_volumeSlider->setFixedWidth(96);
+
+    m_volumeLabel = new QLabel(QStringLiteral("100%"), this);
+    m_volumeLabel->setFixedWidth(38);
+
+    m_playlistBtn = makeBtn(QStringLiteral("☰"), true);
+    m_onTopBtn = makeBtn(QStringLiteral("📌"), true);
+    m_miniBtn = makeBtn(QStringLiteral("❐"), true);
+    m_fullscreenBtn = makeBtn(QStringLiteral("⛶"));
+
+    btnRow->addWidget(m_prevBtn);
+    btnRow->addWidget(m_playPauseBtn);
+    btnRow->addWidget(m_stopBtn);
+    btnRow->addWidget(m_nextBtn);
+    btnRow->addSpacing(6);
+    btnRow->addWidget(m_shuffleBtn);
+    btnRow->addWidget(m_repeatBtn);
+    btnRow->addWidget(m_speedCombo);
+    btnRow->addStretch(1);
+    btnRow->addWidget(m_muteBtn);
+    btnRow->addWidget(m_volumeSlider);
+    btnRow->addWidget(m_volumeLabel);
+    btnRow->addSpacing(6);
+    btnRow->addWidget(m_playlistBtn);
+    btnRow->addWidget(m_onTopBtn);
+    btnRow->addWidget(m_miniBtn);
+    btnRow->addWidget(m_fullscreenBtn);
+
+    root->addLayout(btnRow);
+
+    connect(m_seekSlider, &SeekPreviewSlider::seekRequested, this,
+            &PlayerControlsBar::seekRequested);
+    connect(m_seekSlider, &SeekPreviewSlider::hoverTimeChanged, this,
+            &PlayerControlsBar::hoverTimeChanged);
+    connect(m_playPauseBtn, &QToolButton::clicked, this, &PlayerControlsBar::playPauseClicked);
+    connect(m_stopBtn, &QToolButton::clicked, this, &PlayerControlsBar::stopClicked);
+    connect(m_prevBtn, &QToolButton::clicked, this, &PlayerControlsBar::prevClicked);
+    connect(m_nextBtn, &QToolButton::clicked, this, &PlayerControlsBar::nextClicked);
+    connect(m_shuffleBtn, &QToolButton::clicked, this, &PlayerControlsBar::shuffleToggled);
+    connect(m_repeatBtn, &QToolButton::clicked, this, &PlayerControlsBar::repeatCycled);
+    connect(m_muteBtn, &QToolButton::clicked, this, &PlayerControlsBar::muteToggled);
+    connect(m_volumeSlider, &QSlider::valueChanged, this, [this](int val) {
+        m_volumeLabel->setText(QStringLiteral("%1%").arg(val));
+        emit volumeChanged(val);
+    });
+    connect(m_speedCombo, QOverload<int>::of(&QComboBox::activated), this,
+            [this](int idx) { emit speedSelected(m_speedCombo->itemData(idx).toDouble()); });
+    connect(m_playlistBtn, &QToolButton::clicked, this, &PlayerControlsBar::playlistToggled);
+    connect(m_onTopBtn, &QToolButton::clicked, this, &PlayerControlsBar::alwaysOnTopToggled);
+    connect(m_miniBtn, &QToolButton::clicked, this, &PlayerControlsBar::miniPlayerToggled);
+    connect(m_fullscreenBtn, &QToolButton::clicked, this, &PlayerControlsBar::fullscreenToggled);
+
+    retranslate();
+}
+
+void PlayerControlsBar::setPlaybackState(engine::PlaybackState state) {
+    m_state = state;
+    m_playPauseBtn->setText(state == engine::PlaybackState::Playing ? QStringLiteral("⏸")
+                                                                    : QStringLiteral("▶"));
+    retranslate();
+}
+
+void PlayerControlsBar::setPosition(double seconds, double durationSeconds) {
+    m_seekSlider->setDurationSeconds(durationSeconds);
+    if (!m_seekSlider->isSliderDown() && durationSeconds > 0.0) {
+        const int posVal = static_cast<int>(std::clamp(seconds / durationSeconds, 0.0, 1.0) *
+                                            m_seekSlider->maximum());
+        m_seekSlider->blockSignals(true);
+        m_seekSlider->setValue(posVal);
+        m_seekSlider->blockSignals(false);
+    } else if (durationSeconds <= 0.0) {
+        m_seekSlider->blockSignals(true);
+        m_seekSlider->setValue(0);
+        m_seekSlider->blockSignals(false);
+    }
+
+    QString posStr = playlist::PlaylistModel::formatDuration(seconds);
+    if (posStr.isEmpty()) {
+        posStr = QStringLiteral("00:00");
+    }
+    QString durStr = playlist::PlaylistModel::formatDuration(durationSeconds);
+    if (durStr.isEmpty()) {
+        durStr = QStringLiteral("00:00");
+    }
+    m_timeLabel->setText(QStringLiteral("%1 / %2").arg(posStr, durStr));
+}
+
+void PlayerControlsBar::setVolume(int volume) {
+    m_volumeSlider->blockSignals(true);
+    m_volumeSlider->setValue(std::clamp(volume, 0, 150));
+    m_volumeSlider->blockSignals(false);
+    m_volumeLabel->setText(QStringLiteral("%1%").arg(volume));
+}
+
+void PlayerControlsBar::setMuted(bool muted) {
+    m_muted = muted;
+    m_muteBtn->setText(muted ? QStringLiteral("🔇") : QStringLiteral("🔊"));
+}
+
+void PlayerControlsBar::setSpeed(double rate) {
+    int bestIdx = 3;
+    double bestDiff = 999.0;
+    for (int i = 0; i < m_speedCombo->count(); ++i) {
+        const double diff = std::abs(m_speedCombo->itemData(i).toDouble() - rate);
+        if (diff < bestDiff) {
+            bestDiff = diff;
+            bestIdx = i;
+        }
+    }
+    m_speedCombo->blockSignals(true);
+    m_speedCombo->setCurrentIndex(bestIdx);
+    m_speedCombo->blockSignals(false);
+}
+
+void PlayerControlsBar::setShuffle(bool enabled) {
+    m_shuffleBtn->setChecked(enabled);
+}
+
+void PlayerControlsBar::setRepeatMode(playlist::RepeatMode mode) {
+    m_repeatMode = mode;
+    switch (mode) {
+    case playlist::RepeatMode::Off:
+        m_repeatBtn->setText(QStringLiteral("🔁"));
+        m_repeatBtn->setChecked(false);
+        break;
+    case playlist::RepeatMode::All:
+        m_repeatBtn->setText(QStringLiteral("🔁"));
+        m_repeatBtn->setChecked(true);
+        break;
+    case playlist::RepeatMode::One:
+        m_repeatBtn->setText(QStringLiteral("🔂"));
+        m_repeatBtn->setChecked(true);
+        break;
+    }
+    m_repeatBtn->setCheckable(mode != playlist::RepeatMode::Off);
+    retranslate();
+}
+
+void PlayerControlsBar::setPlaylistVisible(bool visible) {
+    m_playlistBtn->setChecked(visible);
+}
+
+void PlayerControlsBar::setMiniMode(bool mini) {
+    m_miniMode = mini;
+    m_miniBtn->setChecked(mini);
+    m_shuffleBtn->setVisible(!mini);
+    m_repeatBtn->setVisible(!mini);
+    m_speedCombo->setVisible(!mini);
+    m_playlistBtn->setVisible(!mini);
+    m_volumeLabel->setVisible(!mini);
+}
+
+void PlayerControlsBar::setAlwaysOnTop(bool onTop) {
+    m_onTopBtn->setChecked(onTop);
+}
+
+void PlayerControlsBar::retranslate() {
+    if (!m_i18n) {
+        return;
+    }
+    m_playPauseBtn->setToolTip(m_i18n->trKey(m_state == engine::PlaybackState::Playing
+                                                 ? QStringLiteral("ctrl.pause")
+                                                 : QStringLiteral("ctrl.play")));
+    m_stopBtn->setToolTip(m_i18n->trKey(QStringLiteral("ctrl.stop")));
+    m_prevBtn->setToolTip(m_i18n->trKey(QStringLiteral("ctrl.prev")));
+    m_nextBtn->setToolTip(m_i18n->trKey(QStringLiteral("ctrl.next")));
+    m_shuffleBtn->setToolTip(m_i18n->trKey(QStringLiteral("ctrl.shuffle")));
+
+    QString repKey = QStringLiteral("ctrl.repeat_off");
+    if (m_repeatMode == playlist::RepeatMode::All) {
+        repKey = QStringLiteral("ctrl.repeat_all");
+    } else if (m_repeatMode == playlist::RepeatMode::One) {
+        repKey = QStringLiteral("ctrl.repeat_one");
+    }
+    m_repeatBtn->setToolTip(m_i18n->trKey(repKey));
+    m_playlistBtn->setToolTip(m_i18n->trKey(QStringLiteral("ctrl.playlist")));
+    m_onTopBtn->setToolTip(m_i18n->trKey(QStringLiteral("ctrl.ontop")));
+    m_miniBtn->setToolTip(m_i18n->trKey(QStringLiteral("ctrl.mini")));
+    m_fullscreenBtn->setToolTip(m_i18n->trKey(QStringLiteral("ctrl.fullscreen")));
+}
+
+} // namespace memi::ui

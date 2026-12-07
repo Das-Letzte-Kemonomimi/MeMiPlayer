@@ -1,0 +1,222 @@
+#include "settings/AppSettings.h"
+
+#include <QDir>
+#include <QStandardPaths>
+
+#include <algorithm>
+
+namespace memi::settings {
+
+namespace {
+constexpr int kMaxRecentFiles = 15;
+} // namespace
+
+AppSettings::AppSettings(QObject* parent)
+    : QObject(parent), m_settings(std::make_unique<QSettings>(QStringLiteral("MeMiPlayer"),
+                                                              QStringLiteral("MeMiPlayer"))) {}
+
+AppSettings::AppSettings(const QString& iniFilePath, QObject* parent)
+    : QObject(parent), m_settings(std::make_unique<QSettings>(iniFilePath, QSettings::IniFormat)) {}
+
+ThemeMode AppSettings::theme() const {
+    return m_settings->value(QStringLiteral("ui/theme"), QStringLiteral("dark")).toString() ==
+                   QStringLiteral("light")
+               ? ThemeMode::Light
+               : ThemeMode::Dark;
+}
+
+void AppSettings::setTheme(ThemeMode mode) {
+    m_settings->setValue(QStringLiteral("ui/theme"), mode == ThemeMode::Light
+                                                         ? QStringLiteral("light")
+                                                         : QStringLiteral("dark"));
+}
+
+AppLanguage AppSettings::language() const {
+    const QString code =
+        m_settings->value(QStringLiteral("ui/language"), QStringLiteral("pl")).toString();
+    return code == QStringLiteral("en") ? AppLanguage::English : AppLanguage::Polish;
+}
+
+void AppSettings::setLanguage(AppLanguage lang) {
+    m_settings->setValue(QStringLiteral("ui/language"), lang == AppLanguage::English
+                                                            ? QStringLiteral("en")
+                                                            : QStringLiteral("pl"));
+}
+
+int AppSettings::volume() const {
+    return std::clamp(m_settings->value(QStringLiteral("playback/volume"), 100).toInt(), 0, 150);
+}
+
+void AppSettings::setVolume(int volume) {
+    m_settings->setValue(QStringLiteral("playback/volume"), std::clamp(volume, 0, 150));
+}
+
+bool AppSettings::isMuted() const {
+    return m_settings->value(QStringLiteral("playback/muted"), false).toBool();
+}
+
+void AppSettings::setMuted(bool muted) {
+    m_settings->setValue(QStringLiteral("playback/muted"), muted);
+}
+
+double AppSettings::speed() const {
+    return std::clamp(m_settings->value(QStringLiteral("playback/speed"), 1.0).toDouble(), 0.25,
+                      4.0);
+}
+
+void AppSettings::setSpeed(double speed) {
+    m_settings->setValue(QStringLiteral("playback/speed"), std::clamp(speed, 0.25, 4.0));
+}
+
+engine::HwAccelMode AppSettings::hwAccelMode() const {
+    const int val = m_settings->value(QStringLiteral("engine/hwdec"), 0).toInt();
+    if (val < 0 || val > static_cast<int>(engine::HwAccelMode::Nvdec)) {
+        return engine::HwAccelMode::Auto;
+    }
+    return static_cast<engine::HwAccelMode>(val);
+}
+
+void AppSettings::setHwAccelMode(engine::HwAccelMode mode) {
+    m_settings->setValue(QStringLiteral("engine/hwdec"), static_cast<int>(mode));
+}
+
+int AppSettings::ytDlpMaxHeight() const {
+    return m_settings->value(QStringLiteral("network/ytdl_max_height"), 1080).toInt();
+}
+
+void AppSettings::setYtDlpMaxHeight(int maxHeight) {
+    m_settings->setValue(QStringLiteral("network/ytdl_max_height"), maxHeight);
+}
+
+bool AppSettings::resumePlaybackEnabled() const {
+    return m_settings->value(QStringLiteral("playback/resume_enabled"), true).toBool();
+}
+
+void AppSettings::setResumePlaybackEnabled(bool enabled) {
+    m_settings->setValue(QStringLiteral("playback/resume_enabled"), enabled);
+}
+
+bool AppSettings::audioVisualizerEnabled() const {
+    return m_settings->value(QStringLiteral("ui/audio_visualizer"), true).toBool();
+}
+
+void AppSettings::setAudioVisualizerEnabled(bool enabled) {
+    m_settings->setValue(QStringLiteral("ui/audio_visualizer"), enabled);
+}
+
+bool AppSettings::playlistVisible() const {
+    return m_settings->value(QStringLiteral("ui/playlist_visible"), true).toBool();
+}
+
+void AppSettings::setPlaylistVisible(bool visible) {
+    m_settings->setValue(QStringLiteral("ui/playlist_visible"), visible);
+}
+
+QString AppSettings::screenshotDirectory() const {
+    QString fallback = QStandardPaths::writableLocation(QStandardPaths::PicturesLocation);
+    if (fallback.isEmpty()) {
+        fallback = QDir::homePath();
+    }
+    return m_settings
+        ->value(QStringLiteral("paths/screenshots"),
+                QDir(fallback).filePath(QStringLiteral("MeMiPlayer")))
+        .toString();
+}
+
+void AppSettings::setScreenshotDirectory(const QString& dir) {
+    m_settings->setValue(QStringLiteral("paths/screenshots"), dir);
+}
+
+engine::VideoFilterSettings AppSettings::videoFilters() const {
+    engine::VideoFilterSettings f;
+    f.brightness = m_settings->value(QStringLiteral("video/brightness"), 0).toInt();
+    f.contrast = m_settings->value(QStringLiteral("video/contrast"), 0).toInt();
+    f.saturation = m_settings->value(QStringLiteral("video/saturation"), 0).toInt();
+    f.deinterlace = m_settings->value(QStringLiteral("video/deinterlace"), false).toBool();
+    f.aspectRatio =
+        m_settings->value(QStringLiteral("video/aspect_ratio"), QStringLiteral("auto")).toString();
+    return f;
+}
+
+void AppSettings::setVideoFilters(const engine::VideoFilterSettings& filters) {
+    m_settings->setValue(QStringLiteral("video/brightness"), filters.brightness);
+    m_settings->setValue(QStringLiteral("video/contrast"), filters.contrast);
+    m_settings->setValue(QStringLiteral("video/saturation"), filters.saturation);
+    m_settings->setValue(QStringLiteral("video/deinterlace"), filters.deinterlace);
+    m_settings->setValue(QStringLiteral("video/aspect_ratio"), filters.aspectRatio);
+}
+
+engine::AudioEqualizerSettings AppSettings::audioEqualizer() const {
+    engine::AudioEqualizerSettings eq;
+    eq.enabled = m_settings->value(QStringLiteral("audio/eq_enabled"), false).toBool();
+    eq.normalize = m_settings->value(QStringLiteral("audio/normalize"), false).toBool();
+    for (size_t i = 0; i < eq.bandGainsDb.size(); ++i) {
+        eq.bandGainsDb[i] =
+            m_settings->value(QStringLiteral("audio/eq_band_%1").arg(i), 0.0).toDouble();
+    }
+    return eq;
+}
+
+void AppSettings::setAudioEqualizer(const engine::AudioEqualizerSettings& eq) {
+    m_settings->setValue(QStringLiteral("audio/eq_enabled"), eq.enabled);
+    m_settings->setValue(QStringLiteral("audio/normalize"), eq.normalize);
+    for (size_t i = 0; i < eq.bandGainsDb.size(); ++i) {
+        m_settings->setValue(QStringLiteral("audio/eq_band_%1").arg(i), eq.bandGainsDb[i]);
+    }
+}
+
+engine::SubtitleSettings AppSettings::subtitleSettings() const {
+    engine::SubtitleSettings s;
+    s.fontSize = m_settings->value(QStringLiteral("subtitles/font_size"), 44).toInt();
+    s.color =
+        m_settings->value(QStringLiteral("subtitles/color"), QStringLiteral("#FFFFFF")).toString();
+    s.fontFamily =
+        m_settings->value(QStringLiteral("subtitles/font_family"), QStringLiteral("Sans"))
+            .toString();
+    s.delaySeconds = m_settings->value(QStringLiteral("subtitles/delay"), 0.0).toDouble();
+    s.visible = m_settings->value(QStringLiteral("subtitles/visible"), true).toBool();
+    return s;
+}
+
+void AppSettings::setSubtitleSettings(const engine::SubtitleSettings& subs) {
+    m_settings->setValue(QStringLiteral("subtitles/font_size"), subs.fontSize);
+    m_settings->setValue(QStringLiteral("subtitles/color"), subs.color);
+    m_settings->setValue(QStringLiteral("subtitles/font_family"), subs.fontFamily);
+    m_settings->setValue(QStringLiteral("subtitles/delay"), subs.delaySeconds);
+    m_settings->setValue(QStringLiteral("subtitles/visible"), subs.visible);
+}
+
+QStringList AppSettings::recentFiles() const {
+    return m_settings->value(QStringLiteral("history/recent_files")).toStringList();
+}
+
+void AppSettings::addRecentFile(const QString& path) {
+    if (path.trimmed().isEmpty()) {
+        return;
+    }
+    QStringList list = recentFiles();
+    list.removeAll(path);
+    list.prepend(path);
+    while (list.size() > kMaxRecentFiles) {
+        list.removeLast();
+    }
+    m_settings->setValue(QStringLiteral("history/recent_files"), list);
+}
+
+void AppSettings::clearRecentFiles() {
+    m_settings->remove(QStringLiteral("history/recent_files"));
+}
+
+QByteArray AppSettings::mainWindowGeometry() const {
+    return m_settings->value(QStringLiteral("ui/window_geometry")).toByteArray();
+}
+
+void AppSettings::setMainWindowGeometry(const QByteArray& geometry) {
+    m_settings->setValue(QStringLiteral("ui/window_geometry"), geometry);
+}
+
+void AppSettings::sync() {
+    m_settings->sync();
+}
+
+} // namespace memi::settings

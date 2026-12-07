@@ -1,0 +1,124 @@
+#include "engine/FramePreviewer.h"
+
+#include <QFileInfo>
+#include <QStandardPaths>
+#include <QUrl>
+
+#include <cmath>
+
+namespace memi::engine {
+
+FramePreviewer::FramePreviewer(QObject* parent) : QObject(parent), m_cache(120) {
+    m_ffmpegAvailable = !QStandardPaths::findExecutable(QStringLiteral("ffmpeg")).isEmpty();
+}
+
+FramePreviewer::~FramePreviewer() {
+    if (m_process) {
+        m_process->kill();
+        m_process->waitForFinished(300);
+    }
+}
+
+int FramePreviewer::bucketSeconds(double seconds) {
+    if (seconds < 0.0) {
+        return 0;
+    }
+    return static_cast<int>(std::floor(seconds));
+}
+
+void FramePreviewer::setSource(const QString& source) {
+    if (m_source == source) {
+        return;
+    }
+    m_source = source;
+    clearCache();
+    m_queuedBucket = -1;
+    if (m_process) {
+        m_process->kill();
+    }
+}
+
+void FramePreviewer::clearCache() {
+    m_cache.clear();
+}
+
+void FramePreviewer::requestFrame(double seconds) {
+    if (!m_ffmpegAvailable || m_source.isEmpty()) {
+        return;
+    }
+
+    // Only extract hover thumbnails for local files to avoid double-fetching remote streams
+    const QUrl url = QUrl::fromUserInput(m_source);
+    const QString localPath = url.isLocalFile() ? url.toLocalFile() : m_source;
+    if (!QFileInfo::exists(localPath)) {
+        return;
+    }
+
+    const int bucket = bucketSeconds(seconds);
+    if (QImage* cached = m_cache.object(bucket)) {
+        emit frameReady(bucket, *cached);
+        return;
+    }
+
+    m_queuedBucket = bucket;
+    if (!m_process) {
+        startNextRequest();
+    }
+}
+
+void FramePreviewer::startNextRequest() {
+    if (m_queuedBucket < 0 || m_source.isEmpty() || !m_ffmpegAvailable) {
+        return;
+    }
+
+    m_activeBucket = m_queuedBucket;
+    m_queuedBucket = -1;
+
+    const QUrl url = QUrl::fromUserInput(m_source);
+    const QString localPath = url.isLocalFile() ? url.toLocalFile() : m_source;
+
+    auto* proc = new QProcess(this);
+    m_process = proc;
+
+    const QStringList args{
+        QStringLiteral("-hide_banner"),
+        QStringLiteral("-loglevel"),
+        QStringLiteral("error"),
+        QStringLiteral("-ss"),
+        QString::number(m_activeBucket),
+        QStringLiteral("-i"),
+        localPath,
+        QStringLiteral("-frames:v"),
+        QStringLiteral("1"),
+        QStringLiteral("-vf"),
+        QStringLiteral("scale=220:-1"),
+        QStringLiteral("-f"),
+        QStringLiteral("image2pipe"),
+        QStringLiteral("-vcodec"),
+        QStringLiteral("png"),
+        QStringLiteral("pipe:1"),
+    };
+
+    connect(proc, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), this,
+            [this, proc](int exitCode, QProcess::ExitStatus exitStatus) {
+                const int bucket = m_activeBucket;
+                m_activeBucket = -1;
+                if (exitStatus == QProcess::NormalExit && exitCode == 0) {
+                    const QByteArray bytes = proc->readAllStandardOutput();
+                    QImage img;
+                    if (img.loadFromData(bytes, "PNG") && !img.isNull()) {
+                        m_cache.insert(bucket, new QImage(img));
+                        emit frameReady(bucket, img);
+                    }
+                }
+                proc->deleteLater();
+                m_process = nullptr;
+                if (m_queuedBucket >= 0) {
+                    startNextRequest();
+                }
+            });
+
+    proc->start(QStringLiteral("ffmpeg"), args);
+}
+
+} // namespace memi::engine

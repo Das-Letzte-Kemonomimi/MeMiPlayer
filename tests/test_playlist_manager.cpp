@@ -1,0 +1,77 @@
+#include "playlist/PlaylistManager.h"
+
+#include <QtTest>
+
+using namespace memi::playlist;
+
+class TestPlaylistManager : public QObject {
+    Q_OBJECT
+
+  private slots:
+    void testAddMoveEnqueueRemove() {
+        PlaylistManager mgr;
+        QCOMPARE(
+            mgr.addSources(
+                {QStringLiteral("a.mp4"), QStringLiteral("b.mkv"), QStringLiteral("c.flac")}, true),
+            3);
+        QCOMPARE(mgr.count(), 3);
+        QCOMPARE(mgr.currentIndex(), 0);
+        QCOMPARE(mgr.currentItem().source, QStringLiteral("a.mp4"));
+
+        mgr.enqueueNext(QStringLiteral("next.mp3"));
+        QCOMPARE(mgr.count(), 4);
+        QCOMPARE(mgr.model()->itemAt(1).source, QStringLiteral("next.mp3"));
+
+        QVERIFY(mgr.moveItem(3, 1));
+        QCOMPARE(mgr.model()->itemAt(1).source, QStringLiteral("c.flac"));
+
+        mgr.removeAt(1);
+        QCOMPARE(mgr.count(), 3);
+        QCOMPARE(mgr.currentIndex(), 0);
+    }
+
+    void testRepeatModes() {
+        PlaylistManager mgr;
+        mgr.addSources({QStringLiteral("1.mp4"), QStringLiteral("2.mp4")}, true);
+
+        QCOMPARE(mgr.repeatMode(), RepeatMode::Off);
+        QCOMPARE(mgr.nextIndex(true), 1);
+        QCOMPARE(mgr.nextIndex(true), -1); // End of list
+
+        mgr.setRepeatMode(RepeatMode::One);
+        QCOMPARE(mgr.nextIndex(true), 1);
+
+        mgr.setRepeatMode(RepeatMode::All);
+        QCOMPARE(mgr.nextIndex(true), 0);
+        QCOMPARE(mgr.previousIndex(), 1);
+    }
+
+    void testShuffleMaintainsValidRange() {
+        PlaylistManager mgr;
+        mgr.addSources({QStringLiteral("1.mp3"), QStringLiteral("2.mp3"), QStringLiteral("3.mp3"),
+                        QStringLiteral("4.mp3")},
+                       true);
+        mgr.setShuffleEnabled(true);
+        QVERIFY(mgr.isShuffleEnabled());
+
+        QSet<int> visited;
+        visited.insert(mgr.currentIndex());
+        for (int i = 0; i < 3; ++i) {
+            const int nxt = mgr.nextIndex(true);
+            QVERIFY(nxt >= 0 && nxt < 4);
+            visited.insert(nxt);
+        }
+        QCOMPARE(visited.size(), 4);
+    }
+
+    void testSupportedMediaExtensions() {
+        QVERIFY(PlaylistManager::isSupportedMediaFile(QStringLiteral("movie.mkv")));
+        QVERIFY(PlaylistManager::isSupportedMediaFile(QStringLiteral("song.FLAC")));
+        QVERIFY(PlaylistManager::isSupportedMediaFile(QStringLiteral("stream.ts")));
+        QVERIFY(PlaylistManager::isSupportedMediaFile(QStringLiteral("audio.opus")));
+        QVERIFY(!PlaylistManager::isSupportedMediaFile(QStringLiteral("notes.txt")));
+    }
+};
+
+QTEST_MAIN(TestPlaylistManager)
+#include "test_playlist_manager.moc"

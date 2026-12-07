@@ -1,0 +1,24 @@
+pkgname=memiplayer
+pkgver=1.0.0
+pkgrel=1
+pkgdesc="Universal cross-platform media player powered by Qt 6 and libmpv"
+arch=('x86_64')
+url="https://github.com/Das-Letzte-Kemonomimi/MeMiPlayer"
+license=('GPL-3.0-or-later')
+depends=('qt6-base' 'qt6-svg' 'mpv' 'ffmpeg')
+makedepends=('cmake' 'ninja')
+optdepends=('yt-dlp: stream YouTube and web videos')
+source=("${pkgname}-${pkgver}.tar.gz::${url}/archive/refs/tags/v${pkgver}.tar.gz")
+sha256sums=('SKIP')
+
+build() {
+    cmake -B build -S "${pkgname}-${pkgver}" -G Ninja \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_INSTALL_PREFIX=/usr \
+        -DMEMIPLAYER_BUILD_TESTS=OFF
+    cmake --build build
+}
+
+package() {
+    DESTDIR="${pkgdir}" cmake --install build
+}

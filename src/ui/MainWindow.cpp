@@ -1,0 +1,1030 @@
+#include "ui/MainWindow.h"
+
+#include "playlist/PlaylistParser.h"
+#include "settings/ThemeManager.h"
+#include "ui/AboutDialog.h"
+#include "ui/ConvertDialog.h"
+#include "ui/EqualizerDialog.h"
+#include "ui/OpenUrlDialog.h"
+#include "ui/SettingsDialog.h"
+#include "ui/SubtitleSettingsDialog.h"
+#include "ui/VideoEffectsDialog.h"
+
+#include <QApplication>
+#include <QCloseEvent>
+#include <QDateTime>
+#include <QDir>
+#include <QDragEnterEvent>
+#include <QDropEvent>
+#include <QFileDialog>
+#include <QIcon>
+#include <QMenuBar>
+#include <QMimeData>
+#include <QStatusBar>
+#include <QUrl>
+#include <QVBoxLayout>
+
+namespace memi::ui {
+
+MainWindow::MainWindow(const app::CliOptions& cliOpts, QWidget* parent)
+    : QMainWindow(parent), m_settings(new settings::AppSettings(this)),
+      m_shortcuts(new settings::ShortcutManager(this)),
+      m_i18n(new settings::I18nManager(m_settings->language(), this)),
+      m_engine(new engine::MpvPlayerEngine(this)),
+      m_framePreviewer(new engine::FramePreviewer(this)),
+      m_spectrumExtractor(new engine::AudioSpectrumExtractor(this)),
+      m_playlist(new playlist::PlaylistManager(this)) {
+    setWindowTitle(QStringLiteral("MeMiPlayer"));
+    setWindowIcon(QIcon(QStringLiteral(":/icons/memiplayer.svg")));
+    setAcceptDrops(true);
+    setMouseTracking(true);
+    resize(1120, 680);
+
+    if (!cliOpts.languageOverride.isEmpty()) {
+        m_i18n->setLanguage(cliOpts.languageOverride == QStringLiteral("en")
+                                ? settings::AppLanguage::English
+                                : settings::AppLanguage::Polish);
+    }
+
+    auto* central = new QWidget(this);
+    auto* centralLay = new QVBoxLayout(central);
+    centralLay->setContentsMargins(0, 0, 0, 0);
+    centralLay->setSpacing(0);
+
+    m_splitter = new QSplitter(Qt::Horizontal, central);
+    m_viewportStack = new QStackedWidget(m_splitter);
+    m_videoWidget = new engine::VideoWidget(m_engine, m_viewportStack);
+    m_visualizer = new AudioVisualizerWidget(m_spectrumExtractor, m_viewportStack);
+    m_viewportStack->addWidget(m_videoWidget);
+    m_viewportStack->addWidget(m_visualizer);
+
+    // Floating toast notification inside viewport
+    m_toastLabel = new QLabel(m_viewportStack);
+    m_toastLabel->setStyleSheet(QStringLiteral(
+        "background-color: rgba(18, 22, 34, 220); color: #f8fafc; "
+        "border: 1px solid #7c5cff; border-radius: 8px; padding: 8px 14px; font-weight: 600;"));
+    m_toastLabel->hide();
+    m_toastLabel->move(16, 16);
+
+    m_playlistPanel = new PlaylistPanel(m_playlist, m_i18n, m_splitter);
+    m_splitter->addWidget(m_viewportStack);
+    m_splitter->addWidget(m_playlistPanel);
+    m_splitter->setStretchFactor(0, 1);
+    m_splitter->setStretchFactor(1, 0);
+
+    m_controlsBar = new PlayerControlsBar(m_i18n, central);
+    centralLay->addWidget(m_splitter, 1);
+    centralLay->addWidget(m_controlsBar);
+    setCentralWidget(central);
+
+    createMenusAndActions();
+    setupConnections();
+    applySavedSettings();
+    applyShortcuts();
+    retranslateUi();
+
+    m_toastTimer.setSingleShot(true);
+    m_toastTimer.setInterval(3800);
+    connect(&m_toastTimer, &QTimer::timeout, m_toastLabel, &QLabel::hide);
+
+    m_resumeSaveTimer.setInterval(5000);
+    connect(&m_resumeSaveTimer, &QTimer::timeout, this, &MainWindow::saveCurrentResumePosition);
+    m_resumeSaveTimer.start();
+
+    m_fullscreenHideTimer.setSingleShot(true);
+    m_fullscreenHideTimer.setInterval(2500);
+    connect(&m_fullscreenHideTimer, &QTimer::timeout, this, [this]() {
+        if (m_isFullscreen && m_engine->state() == engine::PlaybackState::Playing) {
+            m_controlsBar->hide();
+            m_videoWidget->setCursor(Qt::BlankCursor);
+        }
+    });
+
+    const QByteArray geom = m_settings->mainWindowGeometry();
+    if (!geom.isEmpty()) {
+        restoreGeometry(geom);
+    }
+
+    if (!m_engine->isInitialized()) {
+        showToast(QStringLiteral("Failed to initialize libmpv engine."), true);
+    }
+
+    if (!cliOpts.inputs.isEmpty()) {
+        openSources(cliOpts.inputs, cliOpts.enqueue, cliOpts.noResume);
+    }
+    if (cliOpts.startMiniPlayer) {
+        onToggleMiniPlayer();
+    } else if (cliOpts.startFullscreen) {
+        onToggleFullscreen();
+    }
+}
+
+MainWindow::~MainWindow() = default;
+
+void MainWindow::createMenusAndActions() {
+    auto* bar = menuBar();
+
+    m_fileMenu = bar->addMenu(QString());
+    m_openFileAct = m_fileMenu->addAction(QString());
+    m_openFolderAct = m_fileMenu->addAction(QString());
+    m_openUrlAct = m_fileMenu->addAction(QString());
+    m_recentMenu = m_fileMenu->addMenu(QString());
+    m_fileMenu->addSeparator();
+    m_convertAct = m_fileMenu->addAction(QString());
+    m_fileMenu->addSeparator();
+    m_quitAct = m_fileMenu->addAction(QString());
+
+    m_playbackMenu = bar->addMenu(QString());
+    m_playPauseAct = m_playbackMenu->addAction(QString());
+    m_stopAct = m_playbackMenu->addAction(QString());
+    m_prevAct = m_playbackMenu->addAction(QString());
+    m_nextAct = m_playbackMenu->addAction(QString());
+    m_playbackMenu->addSeparator();
+    m_seekBackAct = m_playbackMenu->addAction(QString());
+    m_seekFwdAct = m_playbackMenu->addAction(QString());
+    m_speedMenu = m_playbackMenu->addMenu(QString());
+    for (double spd : {0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 3.0, 4.0}) {
+        QAction* act = m_speedMenu->addAction(QStringLiteral("%1x").arg(spd, 0, 'g', 3));
+        connect(act, &QAction::triggered, this, [this, spd]() {
+            m_engine->setSpeed(spd);
+            m_settings->setSpeed(spd);
+        });
+    }
+    m_chaptersMenu = m_playbackMenu->addMenu(QString());
+
+    m_audioMenu = bar->addMenu(QString());
+    m_muteAct = m_audioMenu->addAction(QString());
+    m_muteAct->setCheckable(true);
+    m_audioTrackMenu = m_audioMenu->addMenu(QString());
+    m_audioMenu->addSeparator();
+    m_eqAct = m_audioMenu->addAction(QString());
+    m_toggleVisualizerAct = m_audioMenu->addAction(QString());
+    m_toggleVisualizerAct->setCheckable(true);
+
+    m_videoMenu = bar->addMenu(QString());
+    m_fullscreenAct = m_videoMenu->addAction(QString());
+    m_fullscreenAct->setCheckable(true);
+    m_onTopAct = m_videoMenu->addAction(QString());
+    m_onTopAct->setCheckable(true);
+    m_miniAct = m_videoMenu->addAction(QString());
+    m_miniAct->setCheckable(true);
+    m_videoMenu->addSeparator();
+    m_aspectMenu = m_videoMenu->addMenu(QString());
+    for (const QString& ratio :
+         {QStringLiteral("auto"), QStringLiteral("16:9"), QStringLiteral("4:3"),
+          QStringLiteral("21:9"), QStringLiteral("1:1")}) {
+        QAction* act = m_aspectMenu->addAction(ratio);
+        connect(act, &QAction::triggered, this, [this, ratio]() {
+            auto f = m_settings->videoFilters();
+            f.aspectRatio = ratio;
+            m_settings->setVideoFilters(f);
+            m_engine->applyVideoFilters(f);
+        });
+    }
+    m_deinterlaceAct = m_videoMenu->addAction(QString());
+    m_deinterlaceAct->setCheckable(true);
+    m_videoEffectsAct = m_videoMenu->addAction(QString());
+    m_videoMenu->addSeparator();
+    m_screenshotAct = m_videoMenu->addAction(QString());
+
+    m_subMenu = bar->addMenu(QString());
+    m_loadSubAct = m_subMenu->addAction(QString());
+    m_subTrackMenu = m_subMenu->addMenu(QString());
+    m_subSettingsAct = m_subMenu->addAction(QString());
+
+    m_playlistMenu = bar->addMenu(QString());
+    m_togglePlaylistAct = m_playlistMenu->addAction(QString());
+    m_togglePlaylistAct->setCheckable(true);
+    m_loadPlaylistAct = m_playlistMenu->addAction(QString());
+    m_savePlaylistAct = m_playlistMenu->addAction(QString());
+    m_clearPlaylistAct = m_playlistMenu->addAction(QString());
+
+    m_toolsMenu = bar->addMenu(QString());
+    m_themeMenu = m_toolsMenu->addMenu(QString());
+    m_themeDarkAct = m_themeMenu->addAction(QString());
+    m_themeLightAct = m_themeMenu->addAction(QString());
+    m_langMenu = m_toolsMenu->addMenu(QString());
+    m_langPlAct = m_langMenu->addAction(QString());
+    m_langEnAct = m_langMenu->addAction(QString());
+    m_toolsMenu->addSeparator();
+    m_settingsAct = m_toolsMenu->addAction(QString());
+
+    m_helpMenu = bar->addMenu(QString());
+    m_aboutAct = m_helpMenu->addAction(QString());
+}
+
+void MainWindow::setupConnections() {
+    // Menu actions
+    connect(m_openFileAct, &QAction::triggered, this, &MainWindow::onOpenFiles);
+    connect(m_openFolderAct, &QAction::triggered, this, &MainWindow::onOpenFolder);
+    connect(m_openUrlAct, &QAction::triggered, this, &MainWindow::onOpenUrl);
+    connect(m_convertAct, &QAction::triggered, this, &MainWindow::onShowConvertDialog);
+    connect(m_quitAct, &QAction::triggered, this, &QWidget::close);
+
+    connect(m_playPauseAct, &QAction::triggered, m_engine,
+            &engine::MpvPlayerEngine::togglePlayPause);
+    connect(m_stopAct, &QAction::triggered, m_engine, &engine::MpvPlayerEngine::stop);
+    connect(m_prevAct, &QAction::triggered, this, [this]() { m_playlist->previousIndex(); });
+    connect(m_nextAct, &QAction::triggered, this, [this]() { m_playlist->nextIndex(false); });
+    connect(m_seekBackAct, &QAction::triggered, this, [this]() { m_engine->seekRelative(-5.0); });
+    connect(m_seekFwdAct, &QAction::triggered, this, [this]() { m_engine->seekRelative(5.0); });
+
+    connect(m_muteAct, &QAction::triggered, this,
+            [this](bool checked) { m_engine->setMuted(checked); });
+    connect(m_eqAct, &QAction::triggered, this, &MainWindow::onShowEqualizer);
+    connect(m_toggleVisualizerAct, &QAction::triggered, this, &MainWindow::onToggleVisualizer);
+
+    connect(m_fullscreenAct, &QAction::triggered, this, &MainWindow::onToggleFullscreen);
+    connect(m_onTopAct, &QAction::triggered, this, &MainWindow::onToggleAlwaysOnTop);
+    connect(m_miniAct, &QAction::triggered, this, &MainWindow::onToggleMiniPlayer);
+    connect(m_deinterlaceAct, &QAction::triggered, this, [this](bool checked) {
+        auto f = m_settings->videoFilters();
+        f.deinterlace = checked;
+        m_settings->setVideoFilters(f);
+        m_engine->applyVideoFilters(f);
+    });
+    connect(m_videoEffectsAct, &QAction::triggered, this, &MainWindow::onShowVideoEffects);
+    connect(m_screenshotAct, &QAction::triggered, this, &MainWindow::onTakeScreenshot);
+
+    connect(m_loadSubAct, &QAction::triggered, this, &MainWindow::onLoadSubtitleFile);
+    connect(m_subSettingsAct, &QAction::triggered, this, &MainWindow::onShowSubtitleSettings);
+
+    connect(m_togglePlaylistAct, &QAction::triggered, this, &MainWindow::onTogglePlaylist);
+    connect(m_loadPlaylistAct, &QAction::triggered, this, &MainWindow::onLoadPlaylist);
+    connect(m_savePlaylistAct, &QAction::triggered, this, &MainWindow::onSavePlaylist);
+    connect(m_clearPlaylistAct, &QAction::triggered, m_playlist, &playlist::PlaylistManager::clear);
+
+    connect(m_themeDarkAct, &QAction::triggered, this, [this]() {
+        m_settings->setTheme(settings::ThemeMode::Dark);
+        settings::ThemeManager::applyTheme(*qApp, settings::ThemeMode::Dark);
+    });
+    connect(m_themeLightAct, &QAction::triggered, this, [this]() {
+        m_settings->setTheme(settings::ThemeMode::Light);
+        settings::ThemeManager::applyTheme(*qApp, settings::ThemeMode::Light);
+    });
+    connect(m_langPlAct, &QAction::triggered, this, [this]() {
+        m_settings->setLanguage(settings::AppLanguage::Polish);
+        m_i18n->setLanguage(settings::AppLanguage::Polish);
+    });
+    connect(m_langEnAct, &QAction::triggered, this, [this]() {
+        m_settings->setLanguage(settings::AppLanguage::English);
+        m_i18n->setLanguage(settings::AppLanguage::English);
+    });
+    connect(m_settingsAct, &QAction::triggered, this, &MainWindow::onShowSettings);
+    connect(m_aboutAct, &QAction::triggered, this, &MainWindow::onShowAbout);
+
+    connect(m_i18n, &settings::I18nManager::languageChanged, this, &MainWindow::retranslateUi);
+    connect(m_shortcuts, &settings::ShortcutManager::shortcutsChanged, this,
+            &MainWindow::applyShortcuts);
+
+    // Controls bar
+    connect(m_controlsBar, &PlayerControlsBar::playPauseClicked, m_engine,
+            &engine::MpvPlayerEngine::togglePlayPause);
+    connect(m_controlsBar, &PlayerControlsBar::stopClicked, m_engine,
+            &engine::MpvPlayerEngine::stop);
+    connect(m_controlsBar, &PlayerControlsBar::prevClicked, this,
+            [this]() { m_playlist->previousIndex(); });
+    connect(m_controlsBar, &PlayerControlsBar::nextClicked, this,
+            [this]() { m_playlist->nextIndex(false); });
+    connect(m_controlsBar, &PlayerControlsBar::seekRequested, m_engine,
+            &engine::MpvPlayerEngine::seekAbsolute);
+    connect(m_controlsBar, &PlayerControlsBar::hoverTimeChanged, m_framePreviewer,
+            &engine::FramePreviewer::requestFrame);
+    connect(m_controlsBar, &PlayerControlsBar::volumeChanged, this, [this](int vol) {
+        m_engine->setVolume(vol);
+        m_settings->setVolume(vol);
+    });
+    connect(m_controlsBar, &PlayerControlsBar::muteToggled, this, [this]() {
+        const bool next = !m_engine->isMuted();
+        m_engine->setMuted(next);
+        m_settings->setMuted(next);
+    });
+    connect(m_controlsBar, &PlayerControlsBar::speedSelected, this, [this](double rate) {
+        m_engine->setSpeed(rate);
+        m_settings->setSpeed(rate);
+    });
+    connect(m_controlsBar, &PlayerControlsBar::shuffleToggled, this,
+            [this]() { m_playlist->setShuffleEnabled(!m_playlist->isShuffleEnabled()); });
+    connect(m_controlsBar, &PlayerControlsBar::repeatCycled, m_playlist,
+            &playlist::PlaylistManager::cycleRepeatMode);
+    connect(m_controlsBar, &PlayerControlsBar::playlistToggled, this,
+            &MainWindow::onTogglePlaylist);
+    connect(m_controlsBar, &PlayerControlsBar::alwaysOnTopToggled, this,
+            &MainWindow::onToggleAlwaysOnTop);
+    connect(m_controlsBar, &PlayerControlsBar::miniPlayerToggled, this,
+            &MainWindow::onToggleMiniPlayer);
+    connect(m_controlsBar, &PlayerControlsBar::fullscreenToggled, this,
+            &MainWindow::onToggleFullscreen);
+
+    // Video widget & frame previewer
+    connect(m_videoWidget, &engine::VideoWidget::doubleClicked, this,
+            &MainWindow::onToggleFullscreen);
+    connect(m_videoWidget, &engine::VideoWidget::contextMenuRequested, this,
+            &MainWindow::onContextMenuRequested);
+    connect(m_videoWidget, &engine::VideoWidget::filesDropped, this,
+            [this](const QStringList& paths) { openSources(paths, false); });
+    connect(m_framePreviewer, &engine::FramePreviewer::frameReady, m_controlsBar->seekSlider(),
+            &SeekPreviewSlider::showPreviewFrame);
+
+    // Playlist panel & manager
+    connect(m_playlistPanel, &PlaylistPanel::itemActivated, m_playlist,
+            &playlist::PlaylistManager::selectIndex);
+    connect(m_playlistPanel, &PlaylistPanel::addFilesRequested, this, &MainWindow::onOpenFiles);
+    connect(m_playlistPanel, &PlaylistPanel::loadPlaylistRequested, this,
+            &MainWindow::onLoadPlaylist);
+    connect(m_playlistPanel, &PlaylistPanel::savePlaylistRequested, this,
+            &MainWindow::onSavePlaylist);
+    connect(m_playlist, &playlist::PlaylistManager::currentItemChanged, this,
+            &MainWindow::onCurrentPlaylistItemChanged);
+    connect(m_playlist, &playlist::PlaylistManager::shuffleChanged, m_controlsBar,
+            &PlayerControlsBar::setShuffle);
+    connect(m_playlist, &playlist::PlaylistManager::repeatModeChanged, m_controlsBar,
+            &PlayerControlsBar::setRepeatMode);
+
+    // Engine signals
+    connect(m_engine, &engine::MpvPlayerEngine::stateChanged, this,
+            [this](engine::PlaybackState st) {
+                m_controlsBar->setPlaybackState(st);
+                m_visualizer->setPlaying(st == engine::PlaybackState::Playing);
+                updateWindowTitle();
+                if (st == engine::PlaybackState::Playing) {
+                    statusBar()->showMessage(m_i18n->trKey(QStringLiteral("status.playing")));
+                } else if (st == engine::PlaybackState::Paused) {
+                    statusBar()->showMessage(m_i18n->trKey(QStringLiteral("status.paused")));
+                } else if (st == engine::PlaybackState::Loading) {
+                    statusBar()->showMessage(m_i18n->trKey(QStringLiteral("status.loading")));
+                } else {
+                    statusBar()->showMessage(m_i18n->trKey(QStringLiteral("status.stopped")));
+                }
+            });
+    connect(m_engine, &engine::MpvPlayerEngine::positionChanged, this, [this](double pos) {
+        m_controlsBar->setPosition(pos, m_engine->duration());
+        m_visualizer->setPositionSeconds(pos);
+    });
+    connect(m_engine, &engine::MpvPlayerEngine::durationChanged, this, [this](double dur) {
+        m_controlsBar->setPosition(m_engine->position(), dur);
+        if (m_playlist->currentIndex() >= 0 && dur > 0.0) {
+            m_playlist->model()->updateDuration(m_playlist->currentIndex(), dur);
+        }
+    });
+    connect(m_engine, &engine::MpvPlayerEngine::volumeChanged, m_controlsBar,
+            &PlayerControlsBar::setVolume);
+    connect(m_engine, &engine::MpvPlayerEngine::mutedChanged, this, [this](bool m) {
+        m_controlsBar->setMuted(m);
+        m_muteAct->setChecked(m);
+    });
+    connect(m_engine, &engine::MpvPlayerEngine::speedChanged, m_controlsBar,
+            &PlayerControlsBar::setSpeed);
+    connect(m_engine, &engine::MpvPlayerEngine::mediaLoaded, this, &MainWindow::onMediaLoaded);
+    connect(m_engine, &engine::MpvPlayerEngine::metadataChanged, this,
+            &MainWindow::onMetadataChanged);
+    connect(m_engine, &engine::MpvPlayerEngine::tracksChanged, this, &MainWindow::onTracksChanged);
+    connect(m_engine, &engine::MpvPlayerEngine::chaptersChanged, this,
+            &MainWindow::onChaptersChanged);
+    connect(m_engine, &engine::MpvPlayerEngine::endOfFileReached, this,
+            &MainWindow::onEndOfFileReached);
+    connect(m_engine, &engine::MpvPlayerEngine::errorOccurred, this, &MainWindow::onEngineError);
+    connect(m_engine, &engine::MpvPlayerEngine::screenshotSaved, this, [this](const QString& p) {
+        showToast(m_i18n->trKey(QStringLiteral("status.screenshot")).arg(p));
+    });
+}
+
+void MainWindow::applySavedSettings() {
+    settings::ThemeManager::applyTheme(*qApp, m_settings->theme());
+    m_engine->setHwAccelMode(m_settings->hwAccelMode());
+    m_engine->setYtDlpMaxHeight(m_settings->ytDlpMaxHeight());
+    m_engine->setVolume(m_settings->volume());
+    m_engine->setMuted(m_settings->isMuted());
+    m_engine->setSpeed(m_settings->speed());
+    m_engine->applyVideoFilters(m_settings->videoFilters());
+    m_engine->applyAudioEqualizer(m_settings->audioEqualizer());
+    m_engine->applySubtitleSettings(m_settings->subtitleSettings());
+
+    const bool plVisible = m_settings->playlistVisible();
+    m_playlistPanel->setVisible(plVisible);
+    m_togglePlaylistAct->setChecked(plVisible);
+    m_controlsBar->setPlaylistVisible(plVisible);
+    m_deinterlaceAct->setChecked(m_settings->videoFilters().deinterlace);
+    m_toggleVisualizerAct->setChecked(m_forceVisualizer);
+    rebuildRecentMenu();
+}
+
+void MainWindow::applyShortcuts() {
+    qDeleteAll(m_dynamicShortcuts);
+    m_dynamicShortcuts.clear();
+
+    m_playPauseAct->setShortcut(m_shortcuts->shortcut(QStringLiteral("play_pause")));
+    m_stopAct->setShortcut(m_shortcuts->shortcut(QStringLiteral("stop")));
+    m_prevAct->setShortcut(m_shortcuts->shortcut(QStringLiteral("prev_track")));
+    m_nextAct->setShortcut(m_shortcuts->shortcut(QStringLiteral("next_track")));
+    m_seekBackAct->setShortcut(m_shortcuts->shortcut(QStringLiteral("seek_backward")));
+    m_seekFwdAct->setShortcut(m_shortcuts->shortcut(QStringLiteral("seek_forward")));
+    m_muteAct->setShortcut(m_shortcuts->shortcut(QStringLiteral("mute")));
+    m_fullscreenAct->setShortcut(m_shortcuts->shortcut(QStringLiteral("fullscreen")));
+    m_miniAct->setShortcut(m_shortcuts->shortcut(QStringLiteral("mini_player")));
+    m_onTopAct->setShortcut(m_shortcuts->shortcut(QStringLiteral("always_on_top")));
+    m_screenshotAct->setShortcut(m_shortcuts->shortcut(QStringLiteral("screenshot")));
+    m_openFileAct->setShortcut(m_shortcuts->shortcut(QStringLiteral("open_file")));
+    m_openUrlAct->setShortcut(m_shortcuts->shortcut(QStringLiteral("open_url")));
+    m_togglePlaylistAct->setShortcut(m_shortcuts->shortcut(QStringLiteral("toggle_playlist")));
+
+    auto bindExtra = [this](const QString& id, auto fn) {
+        const QKeySequence seq = m_shortcuts->shortcut(id);
+        if (seq.isEmpty()) {
+            return;
+        }
+        auto* sc = new QShortcut(seq, this);
+        connect(sc, &QShortcut::activated, this, fn);
+        m_dynamicShortcuts.push_back(sc);
+    };
+
+    bindExtra(QStringLiteral("seek_backward_long"), [this]() { m_engine->seekRelative(-30.0); });
+    bindExtra(QStringLiteral("seek_forward_long"), [this]() { m_engine->seekRelative(30.0); });
+    bindExtra(QStringLiteral("volume_up"), [this]() {
+        const int v = std::min(150, m_engine->volume() + 5);
+        m_engine->setVolume(v);
+        m_settings->setVolume(v);
+    });
+    bindExtra(QStringLiteral("volume_down"), [this]() {
+        const int v = std::max(0, m_engine->volume() - 5);
+        m_engine->setVolume(v);
+        m_settings->setVolume(v);
+    });
+    bindExtra(QStringLiteral("speed_up"), [this]() {
+        const double s = std::min(4.0, m_engine->speed() + 0.25);
+        m_engine->setSpeed(s);
+        m_settings->setSpeed(s);
+    });
+    bindExtra(QStringLiteral("speed_down"), [this]() {
+        const double s = std::max(0.25, m_engine->speed() - 0.25);
+        m_engine->setSpeed(s);
+        m_settings->setSpeed(s);
+    });
+    bindExtra(QStringLiteral("speed_reset"), [this]() {
+        m_engine->setSpeed(1.0);
+        m_settings->setSpeed(1.0);
+    });
+    bindExtra(QStringLiteral("sub_delay_minus"), [this]() {
+        auto s = m_settings->subtitleSettings();
+        s.delaySeconds -= 0.1;
+        m_settings->setSubtitleSettings(s);
+        m_engine->applySubtitleSettings(s);
+        showToast(QStringLiteral("Sub delay: %1 s").arg(s.delaySeconds, 0, 'f', 1));
+    });
+    bindExtra(QStringLiteral("sub_delay_plus"), [this]() {
+        auto s = m_settings->subtitleSettings();
+        s.delaySeconds += 0.1;
+        m_settings->setSubtitleSettings(s);
+        m_engine->applySubtitleSettings(s);
+        showToast(QStringLiteral("Sub delay: %1 s").arg(s.delaySeconds, 0, 'f', 1));
+    });
+    bindExtra(QStringLiteral("audio_delay_minus"), [this]() {
+        m_audioDelaySec -= 0.05;
+        m_engine->setAudioDelay(m_audioDelaySec);
+        showToast(QStringLiteral("Audio delay: %1 s").arg(m_audioDelaySec, 0, 'f', 2));
+    });
+    bindExtra(QStringLiteral("audio_delay_plus"), [this]() {
+        m_audioDelaySec += 0.05;
+        m_engine->setAudioDelay(m_audioDelaySec);
+        showToast(QStringLiteral("Audio delay: %1 s").arg(m_audioDelaySec, 0, 'f', 2));
+    });
+}
+
+void MainWindow::retranslateUi() {
+    m_fileMenu->setTitle(m_i18n->trKey(QStringLiteral("menu.file")));
+    m_recentMenu->setTitle(m_i18n->trKey(QStringLiteral("menu.recent")));
+    m_playbackMenu->setTitle(m_i18n->trKey(QStringLiteral("menu.playback")));
+    m_speedMenu->setTitle(m_i18n->trKey(QStringLiteral("menu.speed")));
+    m_chaptersMenu->setTitle(m_i18n->trKey(QStringLiteral("menu.chapters")));
+    m_audioMenu->setTitle(m_i18n->trKey(QStringLiteral("menu.audio")));
+    m_audioTrackMenu->setTitle(m_i18n->trKey(QStringLiteral("menu.audio_track")));
+    m_videoMenu->setTitle(m_i18n->trKey(QStringLiteral("menu.video")));
+    m_aspectMenu->setTitle(m_i18n->trKey(QStringLiteral("menu.aspect")));
+    m_subMenu->setTitle(m_i18n->trKey(QStringLiteral("menu.subtitles")));
+    m_subTrackMenu->setTitle(m_i18n->trKey(QStringLiteral("menu.sub_track")));
+    m_playlistMenu->setTitle(m_i18n->trKey(QStringLiteral("menu.playlist")));
+    m_toolsMenu->setTitle(m_i18n->trKey(QStringLiteral("menu.tools")));
+    m_themeMenu->setTitle(m_i18n->trKey(QStringLiteral("menu.theme")));
+    m_langMenu->setTitle(m_i18n->trKey(QStringLiteral("menu.language")));
+    m_helpMenu->setTitle(m_i18n->trKey(QStringLiteral("menu.help")));
+
+    m_openFileAct->setText(m_i18n->trKey(QStringLiteral("action.open_file")));
+    m_openFolderAct->setText(m_i18n->trKey(QStringLiteral("action.open_folder")));
+    m_openUrlAct->setText(m_i18n->trKey(QStringLiteral("action.open_url")));
+    m_convertAct->setText(m_i18n->trKey(QStringLiteral("action.convert")));
+    m_quitAct->setText(m_i18n->trKey(QStringLiteral("action.quit")));
+    m_playPauseAct->setText(m_i18n->trKey(QStringLiteral("action.play_pause")));
+    m_stopAct->setText(m_i18n->trKey(QStringLiteral("action.stop")));
+    m_prevAct->setText(m_i18n->trKey(QStringLiteral("action.prev")));
+    m_nextAct->setText(m_i18n->trKey(QStringLiteral("action.next")));
+    m_seekBackAct->setText(m_i18n->trKey(QStringLiteral("action.seek_back")));
+    m_seekFwdAct->setText(m_i18n->trKey(QStringLiteral("action.seek_fwd")));
+    m_muteAct->setText(m_i18n->trKey(QStringLiteral("action.mute")));
+    m_eqAct->setText(m_i18n->trKey(QStringLiteral("action.equalizer")));
+    m_toggleVisualizerAct->setText(m_i18n->trKey(QStringLiteral("action.toggle_visualizer")));
+    m_fullscreenAct->setText(m_i18n->trKey(QStringLiteral("action.fullscreen")));
+    m_onTopAct->setText(m_i18n->trKey(QStringLiteral("action.always_on_top")));
+    m_miniAct->setText(m_i18n->trKey(QStringLiteral("action.mini_player")));
+    m_deinterlaceAct->setText(m_i18n->trKey(QStringLiteral("action.deinterlace")));
+    m_videoEffectsAct->setText(m_i18n->trKey(QStringLiteral("action.video_effects")));
+    m_screenshotAct->setText(m_i18n->trKey(QStringLiteral("action.screenshot")));
+    m_loadSubAct->setText(m_i18n->trKey(QStringLiteral("action.load_sub")));
+    m_subSettingsAct->setText(m_i18n->trKey(QStringLiteral("action.sub_settings")));
+    m_togglePlaylistAct->setText(m_i18n->trKey(QStringLiteral("action.toggle_playlist")));
+    m_loadPlaylistAct->setText(m_i18n->trKey(QStringLiteral("action.load_playlist")));
+    m_savePlaylistAct->setText(m_i18n->trKey(QStringLiteral("action.save_playlist")));
+    m_clearPlaylistAct->setText(m_i18n->trKey(QStringLiteral("action.clear_playlist")));
+    m_themeDarkAct->setText(m_i18n->trKey(QStringLiteral("action.theme_dark")));
+    m_themeLightAct->setText(m_i18n->trKey(QStringLiteral("action.theme_light")));
+    m_langPlAct->setText(m_i18n->trKey(QStringLiteral("action.lang_pl")));
+    m_langEnAct->setText(m_i18n->trKey(QStringLiteral("action.lang_en")));
+    m_settingsAct->setText(m_i18n->trKey(QStringLiteral("action.settings")));
+    m_aboutAct->setText(m_i18n->trKey(QStringLiteral("action.about")));
+
+    m_controlsBar->retranslate();
+    m_playlistPanel->retranslate();
+    rebuildTrackAndChapterMenus();
+    rebuildRecentMenu();
+    if (m_engine->state() == engine::PlaybackState::Stopped) {
+        statusBar()->showMessage(m_i18n->trKey(QStringLiteral("status.ready")));
+    }
+}
+
+void MainWindow::openSources(const QStringList& sources, bool enqueue, bool noResume) {
+    if (sources.isEmpty()) {
+        return;
+    }
+    saveCurrentResumePosition();
+    m_noResumeNextLoad = noResume;
+
+    if (!enqueue) {
+        m_playlist->clear();
+    }
+    const bool playFirst = !enqueue || m_playlist->currentIndex() < 0;
+    m_playlist->addSources(sources, playFirst);
+}
+
+void MainWindow::onCurrentPlaylistItemChanged(int index, const playlist::MediaItem& item) {
+    Q_UNUSED(index);
+    if (item.source.isEmpty()) {
+        return;
+    }
+    saveCurrentResumePosition();
+
+    double startPos = 0.0;
+    if (m_settings->resumePlaybackEnabled() && !m_noResumeNextLoad && !item.isNetworkStream) {
+        startPos = m_resumeStore.savedPosition(item.source);
+    }
+    m_noResumeNextLoad = false;
+
+    m_framePreviewer->setSource(item.source);
+    m_spectrumExtractor->loadSource(item.source);
+    m_engine->load(item.source, startPos);
+
+    m_settings->addRecentFile(item.source);
+    rebuildRecentMenu();
+
+    if (startPos >= 5.0) {
+        showToast(m_i18n->trKey(QStringLiteral("status.resumed"))
+                      .arg(playlist::PlaylistModel::formatDuration(startPos)));
+    }
+}
+
+void MainWindow::onMediaLoaded(const QString& source) {
+    Q_UNUSED(source);
+    updateWindowTitle();
+    updateViewportMode();
+}
+
+void MainWindow::onMetadataChanged(const engine::MediaMetadata& meta) {
+    updateWindowTitle();
+    updateViewportMode();
+
+    QString sub = meta.artist;
+    if (!meta.album.isEmpty()) {
+        sub = sub.isEmpty() ? meta.album : QStringLiteral("%1 — %2").arg(sub, meta.album);
+    }
+    const QString title = meta.title.isEmpty() ? m_playlist->currentItem().title : meta.title;
+    m_visualizer->setPlaybackInfo(title, sub, m_engine->position(),
+                                  m_engine->state() == engine::PlaybackState::Playing);
+
+    if (meta.hasVideo || meta.hasAudio) {
+        QStringList parts;
+        if (!meta.videoCodec.isEmpty()) {
+            parts
+                << QStringLiteral("%1 %2x%3").arg(meta.videoCodec).arg(meta.width).arg(meta.height);
+        }
+        if (!meta.audioCodec.isEmpty()) {
+            parts << meta.audioCodec;
+        }
+        if (!meta.hwDecCurrent.isEmpty() && meta.hwDecCurrent != QStringLiteral("no")) {
+            parts << QStringLiteral("HW: %1").arg(meta.hwDecCurrent);
+        }
+        statusBar()->showMessage(parts.join(QStringLiteral("  |  ")));
+    }
+}
+
+void MainWindow::onTracksChanged(const QList<engine::TrackInfo>& tracks) {
+    Q_UNUSED(tracks);
+    rebuildTrackAndChapterMenus();
+}
+
+void MainWindow::onChaptersChanged(const QList<engine::ChapterInfo>& chapters) {
+    m_controlsBar->seekSlider()->setChapters(chapters);
+    rebuildTrackAndChapterMenus();
+}
+
+void MainWindow::rebuildTrackAndChapterMenus() {
+    m_audioTrackMenu->clear();
+    m_subTrackMenu->clear();
+    m_chaptersMenu->clear();
+
+    QAction* audioOff =
+        m_audioTrackMenu->addAction(m_i18n->trKey(QStringLiteral("action.audio_off")));
+    connect(audioOff, &QAction::triggered, this, [this]() { m_engine->setAudioTrack(0); });
+
+    QAction* subOff = m_subTrackMenu->addAction(m_i18n->trKey(QStringLiteral("action.sub_off")));
+    connect(subOff, &QAction::triggered, this, [this]() { m_engine->setSubtitleTrack(0); });
+
+    for (const auto& t : m_engine->tracks()) {
+        const QString label =
+            t.codec.isEmpty() ? t.title : QStringLiteral("%1 [%2]").arg(t.title, t.codec);
+        if (t.type == QStringLiteral("audio")) {
+            QAction* act = m_audioTrackMenu->addAction(label);
+            act->setCheckable(true);
+            act->setChecked(t.selected);
+            connect(act, &QAction::triggered, this,
+                    [this, id = t.id]() { m_engine->setAudioTrack(id); });
+        } else if (t.type == QStringLiteral("sub")) {
+            QAction* act = m_subTrackMenu->addAction(label);
+            act->setCheckable(true);
+            act->setChecked(t.selected);
+            connect(act, &QAction::triggered, this,
+                    [this, id = t.id]() { m_engine->setSubtitleTrack(id); });
+        }
+    }
+
+    const auto chapters = m_engine->chapters();
+    if (chapters.isEmpty()) {
+        QAction* empty =
+            m_chaptersMenu->addAction(m_i18n->trKey(QStringLiteral("status.empty_chapters")));
+        empty->setEnabled(false);
+    } else {
+        for (const auto& ch : chapters) {
+            const QString tStr = playlist::PlaylistModel::formatDuration(ch.timeSeconds);
+            QAction* act = m_chaptersMenu->addAction(QStringLiteral("%1 (%2)").arg(
+                ch.title, tStr.isEmpty() ? QStringLiteral("00:00") : tStr));
+            connect(act, &QAction::triggered, this,
+                    [this, idx = ch.index]() { m_engine->setChapter(idx); });
+        }
+    }
+}
+
+void MainWindow::rebuildRecentMenu() {
+    m_recentMenu->clear();
+    const QStringList recent = m_settings->recentFiles();
+    for (const QString& src : recent) {
+        QAction* act = m_recentMenu->addAction(src);
+        connect(act, &QAction::triggered, this, [this, src]() { openSources({src}, false); });
+    }
+    if (!recent.isEmpty()) {
+        m_recentMenu->addSeparator();
+        QAction* clearAct =
+            m_recentMenu->addAction(m_i18n->trKey(QStringLiteral("action.clear_recent")));
+        connect(clearAct, &QAction::triggered, this, [this]() {
+            m_settings->clearRecentFiles();
+            rebuildRecentMenu();
+        });
+    }
+}
+
+void MainWindow::onEndOfFileReached(bool byError) {
+    saveCurrentResumePosition();
+    if (!byError) {
+        m_playlist->nextIndex(true);
+    }
+}
+
+void MainWindow::onEngineError(const QString& msg) {
+    showToast(m_i18n->trKey(QStringLiteral("status.error")).arg(msg), true);
+    statusBar()->showMessage(msg);
+}
+
+void MainWindow::onOpenFiles() {
+    const QString filter = QStringLiteral(
+        "Media Files (*.mp4 *.mkv *.avi *.mov *.webm *.flv *.ts *.m2ts *.mpg *.mpeg *.wmv "
+        "*.mp3 *.aac *.flac *.ogg *.opus *.wav *.wma *.m4a *.alac *.ac3 *.dts);;All Files (*)");
+    const QStringList files = QFileDialog::getOpenFileNames(this, QString(), QString(), filter);
+    if (!files.isEmpty()) {
+        openSources(files, false);
+    }
+}
+
+void MainWindow::onOpenFolder() {
+    const QString dir = QFileDialog::getExistingDirectory(this);
+    if (!dir.isEmpty()) {
+        openSources({dir}, false);
+    }
+}
+
+void MainWindow::onOpenUrl() {
+    OpenUrlDialog dlg(m_settings->ytDlpMaxHeight(), m_i18n, this);
+    if (dlg.exec() == QDialog::Accepted && !dlg.url().isEmpty()) {
+        m_settings->setYtDlpMaxHeight(dlg.maxHeight());
+        m_engine->setYtDlpMaxHeight(dlg.maxHeight());
+        openSources({dlg.url()}, dlg.enqueue());
+    }
+}
+
+void MainWindow::onLoadSubtitleFile() {
+    const QString filter = QStringLiteral("Subtitles (*.srt *.ass *.ssa *.vtt *.sub);;All (*)");
+    const QString file = QFileDialog::getOpenFileName(this, QString(), QString(), filter);
+    if (!file.isEmpty()) {
+        m_engine->addExternalSubtitle(file);
+    }
+}
+
+void MainWindow::onLoadPlaylist() {
+    const QString filter = QStringLiteral("Playlists (*.m3u *.m3u8 *.pls);;All Files (*)");
+    const QString file = QFileDialog::getOpenFileName(this, QString(), QString(), filter);
+    if (!file.isEmpty()) {
+        QString err;
+        if (!m_playlist->loadPlaylistFile(file, true, &err)) {
+            showToast(err.isEmpty() ? QStringLiteral("Failed to load playlist.") : err, true);
+        } else if (m_playlist->count() > 0) {
+            m_playlist->selectIndex(0);
+        }
+    }
+}
+
+void MainWindow::onSavePlaylist() {
+    const QString filter =
+        QStringLiteral("M3U8 Playlist (*.m3u8);;M3U Playlist (*.m3u);;PLS Playlist (*.pls)");
+    const QString file =
+        QFileDialog::getSaveFileName(this, QString(), QStringLiteral("playlist.m3u8"), filter);
+    if (!file.isEmpty()) {
+        QString err;
+        if (!m_playlist->savePlaylistFile(file, &err)) {
+            showToast(err, true);
+        }
+    }
+}
+
+void MainWindow::onTakeScreenshot() {
+    const QString stamp = QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd_HHmmss"));
+    const QString outPath = QDir(m_settings->screenshotDirectory())
+                                .filePath(QStringLiteral("MeMiPlayer_%1.png").arg(stamp));
+    m_engine->captureScreenshot(outPath);
+}
+
+void MainWindow::onToggleFullscreen() {
+    if (m_isMiniPlayer) {
+        onToggleMiniPlayer();
+    }
+    m_isFullscreen = !m_isFullscreen;
+    m_fullscreenAct->setChecked(m_isFullscreen);
+    if (m_isFullscreen) {
+        menuBar()->hide();
+        statusBar()->hide();
+        m_playlistPanel->hide();
+        showFullScreen();
+        m_fullscreenHideTimer.start();
+    } else {
+        m_fullscreenHideTimer.stop();
+        m_videoWidget->unsetCursor();
+        showNormal();
+        menuBar()->show();
+        statusBar()->show();
+        m_controlsBar->show();
+        m_playlistPanel->setVisible(m_settings->playlistVisible());
+    }
+}
+
+void MainWindow::setWindowOnTopFlag(bool onTop) {
+    m_isAlwaysOnTop = onTop;
+    m_onTopAct->setChecked(onTop);
+    m_controlsBar->setAlwaysOnTop(onTop);
+    setWindowFlag(Qt::WindowStaysOnTopHint, onTop);
+    show();
+}
+
+void MainWindow::onToggleAlwaysOnTop() {
+    setWindowOnTopFlag(!m_isAlwaysOnTop);
+}
+
+void MainWindow::onToggleMiniPlayer() {
+    if (m_isFullscreen) {
+        onToggleFullscreen();
+    }
+    m_isMiniPlayer = !m_isMiniPlayer;
+    m_miniAct->setChecked(m_isMiniPlayer);
+    m_controlsBar->setMiniMode(m_isMiniPlayer);
+
+    if (m_isMiniPlayer) {
+        m_preMiniGeometry = saveGeometry();
+        m_preMiniPlaylistVisible = m_playlistPanel->isVisible();
+        menuBar()->hide();
+        statusBar()->hide();
+        m_playlistPanel->hide();
+        setMinimumSize(360, 240);
+        resize(460, 290);
+        setWindowOnTopFlag(true);
+    } else {
+        menuBar()->show();
+        statusBar()->show();
+        m_playlistPanel->setVisible(m_preMiniPlaylistVisible);
+        setWindowOnTopFlag(false);
+        if (!m_preMiniGeometry.isEmpty()) {
+            restoreGeometry(m_preMiniGeometry);
+        }
+    }
+}
+
+void MainWindow::onTogglePlaylist() {
+    const bool next = !m_playlistPanel->isVisible();
+    m_playlistPanel->setVisible(next);
+    m_togglePlaylistAct->setChecked(next);
+    m_controlsBar->setPlaylistVisible(next);
+    m_settings->setPlaylistVisible(next);
+}
+
+void MainWindow::onToggleVisualizer() {
+    m_forceVisualizer = m_toggleVisualizerAct->isChecked();
+    updateViewportMode();
+}
+
+void MainWindow::updateViewportMode() {
+    const auto meta = m_engine->metadata();
+    const bool showVis = m_forceVisualizer ||
+                         (m_settings->audioVisualizerEnabled() && !meta.hasVideo && meta.hasAudio);
+    m_viewportStack->setCurrentIndex(showVis ? 1 : 0);
+}
+
+void MainWindow::onShowEqualizer() {
+    EqualizerDialog dlg(m_settings->audioEqualizer(), m_i18n, this);
+    connect(&dlg, &EqualizerDialog::settingsChanged, this,
+            [this](const engine::AudioEqualizerSettings& s) {
+                m_engine->applyAudioEqualizer(s);
+                m_settings->setAudioEqualizer(s);
+            });
+    dlg.exec();
+}
+
+void MainWindow::onShowVideoEffects() {
+    VideoEffectsDialog dlg(m_settings->videoFilters(), m_i18n, this);
+    connect(&dlg, &VideoEffectsDialog::filtersChanged, this,
+            [this](const engine::VideoFilterSettings& f) {
+                m_engine->applyVideoFilters(f);
+                m_settings->setVideoFilters(f);
+                m_deinterlaceAct->setChecked(f.deinterlace);
+            });
+    dlg.exec();
+}
+
+void MainWindow::onShowSubtitleSettings() {
+    SubtitleSettingsDialog dlg(m_settings->subtitleSettings(), m_audioDelaySec, m_i18n, this);
+    connect(&dlg, &SubtitleSettingsDialog::subtitleSettingsChanged, this,
+            [this](const engine::SubtitleSettings& s) {
+                m_engine->applySubtitleSettings(s);
+                m_settings->setSubtitleSettings(s);
+            });
+    connect(&dlg, &SubtitleSettingsDialog::audioDelayChanged, this, [this](double sec) {
+        m_audioDelaySec = sec;
+        m_engine->setAudioDelay(sec);
+    });
+    dlg.exec();
+}
+
+void MainWindow::onShowConvertDialog() {
+    ConvertDialog dlg(m_engine->currentSource(), m_engine->duration(), m_i18n, this);
+    dlg.exec();
+}
+
+void MainWindow::onShowSettings() {
+    SettingsDialog dlg(m_settings, m_shortcuts, m_i18n, this);
+    connect(&dlg, &SettingsDialog::settingsApplied, this, [this]() {
+        m_i18n->setLanguage(m_settings->language());
+        settings::ThemeManager::applyTheme(*qApp, m_settings->theme());
+        m_engine->setHwAccelMode(m_settings->hwAccelMode());
+        updateViewportMode();
+    });
+    dlg.exec();
+}
+
+void MainWindow::onShowAbout() {
+    AboutDialog dlg(m_i18n, this);
+    dlg.exec();
+}
+
+void MainWindow::onContextMenuRequested(const QPoint& globalPos) {
+    QMenu menu(this);
+    menu.addAction(m_playPauseAct);
+    menu.addAction(m_stopAct);
+    menu.addAction(m_prevAct);
+    menu.addAction(m_nextAct);
+    menu.addSeparator();
+    menu.addAction(m_openFileAct);
+    menu.addAction(m_openUrlAct);
+    menu.addSeparator();
+    menu.addMenu(m_audioTrackMenu);
+    menu.addMenu(m_subTrackMenu);
+    menu.addMenu(m_chaptersMenu);
+    menu.addMenu(m_aspectMenu);
+    menu.addSeparator();
+    menu.addAction(m_eqAct);
+    menu.addAction(m_videoEffectsAct);
+    menu.addAction(m_subSettingsAct);
+    menu.addAction(m_screenshotAct);
+    menu.addSeparator();
+    menu.addAction(m_fullscreenAct);
+    menu.addAction(m_miniAct);
+    menu.addAction(m_onTopAct);
+    menu.addAction(m_togglePlaylistAct);
+    menu.exec(globalPos);
+}
+
+void MainWindow::updateWindowTitle() {
+    const auto meta = m_engine->metadata();
+    const QString title = !meta.title.isEmpty() ? meta.title : m_playlist->currentItem().title;
+    if (title.isEmpty() || m_engine->state() == engine::PlaybackState::Stopped) {
+        setWindowTitle(QStringLiteral("MeMiPlayer"));
+    } else {
+        setWindowTitle(QStringLiteral("%1 — MeMiPlayer").arg(title));
+    }
+}
+
+void MainWindow::showToast(const QString& message, bool isError) {
+    m_toastLabel->setText(message);
+    m_toastLabel->setStyleSheet(
+        isError ? QStringLiteral("background-color: rgba(45, 16, 24, 230); color: #fecaca; "
+                                 "border: 1px solid #ef4444; border-radius: 8px; padding: 8px "
+                                 "14px; font-weight: 600;")
+                : QStringLiteral("background-color: rgba(18, 22, 34, 220); color: #f8fafc; "
+                                 "border: 1px solid #7c5cff; border-radius: 8px; padding: 8px "
+                                 "14px; font-weight: 600;"));
+    m_toastLabel->adjustSize();
+    m_toastLabel->raise();
+    m_toastLabel->show();
+    m_toastTimer.start();
+}
+
+void MainWindow::saveCurrentResumePosition() {
+    if (!m_settings->resumePlaybackEnabled()) {
+        return;
+    }
+    const QString src = m_engine->currentSource();
+    if (!src.isEmpty() && m_engine->state() != engine::PlaybackState::Stopped) {
+        m_resumeStore.recordPosition(src, m_engine->position(), m_engine->duration());
+        m_resumeStore.save();
+    }
+}
+
+void MainWindow::closeEvent(QCloseEvent* event) {
+    saveCurrentResumePosition();
+    if (!m_isMiniPlayer && !m_isFullscreen) {
+        m_settings->setMainWindowGeometry(saveGeometry());
+    }
+    m_settings->sync();
+    QMainWindow::closeEvent(event);
+}
+
+void MainWindow::dragEnterEvent(QDragEnterEvent* event) {
+    if (event->mimeData()->hasUrls() || event->mimeData()->hasText()) {
+        event->acceptProposedAction();
+    }
+}
+
+void MainWindow::dropEvent(QDropEvent* event) {
+    QStringList paths;
+    if (event->mimeData()->hasUrls()) {
+        for (const QUrl& u : event->mimeData()->urls()) {
+            paths.push_back(u.isLocalFile() ? u.toLocalFile() : u.toString());
+        }
+    } else if (event->mimeData()->hasText()) {
+        paths.push_back(event->mimeData()->text().trimmed());
+    }
+    if (!paths.isEmpty()) {
+        openSources(paths, false);
+        event->acceptProposedAction();
+    }
+}
+
+void MainWindow::mouseMoveEvent(QMouseEvent* event) {
+    if (m_isFullscreen) {
+        m_controlsBar->show();
+        m_videoWidget->unsetCursor();
+        m_fullscreenHideTimer.start();
+    }
+    QMainWindow::mouseMoveEvent(event);
+}
+
+void MainWindow::keyPressEvent(QKeyEvent* event) {
+    if (event->key() == Qt::Key_Escape && m_isFullscreen) {
+        onToggleFullscreen();
+        event->accept();
+        return;
+    }
+    QMainWindow::keyPressEvent(event);
+}
+
+} // namespace memi::ui

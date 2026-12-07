@@ -1,0 +1,39 @@
+#pragma once
+
+#include "engine/IPlayerEngine.h"
+#include "settings/I18nManager.h"
+
+#include <QCheckBox>
+#include <QComboBox>
+#include <QDialog>
+#include <QLabel>
+#include <QSlider>
+#include <array>
+
+namespace memi::ui {
+
+class EqualizerDialog final : public QDialog {
+    Q_OBJECT
+
+  public:
+    EqualizerDialog(const engine::AudioEqualizerSettings& initial, settings::I18nManager* i18n,
+                    QWidget* parent = nullptr);
+
+    engine::AudioEqualizerSettings settings() const;
+
+  signals:
+    void settingsChanged(const memi::engine::AudioEqualizerSettings& settings);
+
+  private:
+    void applyPreset(int index);
+    void emitUpdated();
+
+    settings::I18nManager* m_i18n = nullptr;
+    QCheckBox* m_enableCheck = nullptr;
+    QCheckBox* m_normalizeCheck = nullptr;
+    QComboBox* m_presetCombo = nullptr;
+    std::array<QSlider*, 10> m_sliders{};
+    std::array<QLabel*, 10> m_dbLabels{};
+};
+
+} // namespace memi::ui

@@ -1,0 +1,174 @@
+#pragma once
+
+#include "app/CliParser.h"
+#include "engine/AudioSpectrumExtractor.h"
+#include "engine/FramePreviewer.h"
+#include "engine/MpvPlayerEngine.h"
+#include "engine/VideoWidget.h"
+#include "playlist/PlaylistManager.h"
+#include "settings/AppSettings.h"
+#include "settings/I18nManager.h"
+#include "settings/ResumeHistoryStore.h"
+#include "settings/ShortcutManager.h"
+#include "ui/AudioVisualizerWidget.h"
+#include "ui/PlayerControlsBar.h"
+#include "ui/PlaylistPanel.h"
+
+#include <QAction>
+#include <QLabel>
+#include <QMainWindow>
+#include <QMenu>
+#include <QShortcut>
+#include <QSplitter>
+#include <QStackedWidget>
+#include <QTimer>
+
+namespace memi::ui {
+
+class MainWindow final : public QMainWindow {
+    Q_OBJECT
+
+  public:
+    explicit MainWindow(const app::CliOptions& cliOpts, QWidget* parent = nullptr);
+    ~MainWindow() override;
+
+  public slots:
+    void openSources(const QStringList& sources, bool enqueue, bool noResume = false);
+
+  protected:
+    void closeEvent(QCloseEvent* event) override;
+    void dragEnterEvent(QDragEnterEvent* event) override;
+    void dropEvent(QDropEvent* event) override;
+    void mouseMoveEvent(QMouseEvent* event) override;
+    void keyPressEvent(QKeyEvent* event) override;
+
+  private slots:
+    void onOpenFiles();
+    void onOpenFolder();
+    void onOpenUrl();
+    void onLoadSubtitleFile();
+    void onLoadPlaylist();
+    void onSavePlaylist();
+    void onTakeScreenshot();
+    void onToggleFullscreen();
+    void onToggleAlwaysOnTop();
+    void onToggleMiniPlayer();
+    void onTogglePlaylist();
+    void onToggleVisualizer();
+    void onShowEqualizer();
+    void onShowVideoEffects();
+    void onShowSubtitleSettings();
+    void onShowConvertDialog();
+    void onShowSettings();
+    void onShowAbout();
+
+    void onContextMenuRequested(const QPoint& globalPos);
+    void onMediaLoaded(const QString& source);
+    void onMetadataChanged(const engine::MediaMetadata& meta);
+    void onTracksChanged(const QList<engine::TrackInfo>& tracks);
+    void onChaptersChanged(const QList<engine::ChapterInfo>& chapters);
+    void onEndOfFileReached(bool byError);
+    void onEngineError(const QString& msg);
+    void onCurrentPlaylistItemChanged(int index, const playlist::MediaItem& item);
+
+  private:
+    void createMenusAndActions();
+    void setupConnections();
+    void applySavedSettings();
+    void applyShortcuts();
+    void retranslateUi();
+    void rebuildTrackAndChapterMenus();
+    void rebuildRecentMenu();
+    void updateWindowTitle();
+    void updateViewportMode();
+    void showToast(const QString& message, bool isError = false);
+    void saveCurrentResumePosition();
+    void setWindowOnTopFlag(bool onTop);
+
+    settings::AppSettings* m_settings = nullptr;
+    settings::ResumeHistoryStore m_resumeStore;
+    settings::ShortcutManager* m_shortcuts = nullptr;
+    settings::I18nManager* m_i18n = nullptr;
+
+    engine::MpvPlayerEngine* m_engine = nullptr;
+    engine::FramePreviewer* m_framePreviewer = nullptr;
+    engine::AudioSpectrumExtractor* m_spectrumExtractor = nullptr;
+    playlist::PlaylistManager* m_playlist = nullptr;
+
+    QSplitter* m_splitter = nullptr;
+    QStackedWidget* m_viewportStack = nullptr;
+    engine::VideoWidget* m_videoWidget = nullptr;
+    AudioVisualizerWidget* m_visualizer = nullptr;
+    PlaylistPanel* m_playlistPanel = nullptr;
+    PlayerControlsBar* m_controlsBar = nullptr;
+
+    QLabel* m_toastLabel = nullptr;
+    QTimer m_toastTimer;
+    QTimer m_resumeSaveTimer;
+    QTimer m_fullscreenHideTimer;
+
+    // Menus
+    QMenu* m_fileMenu = nullptr;
+    QMenu* m_recentMenu = nullptr;
+    QMenu* m_playbackMenu = nullptr;
+    QMenu* m_speedMenu = nullptr;
+    QMenu* m_audioMenu = nullptr;
+    QMenu* m_audioTrackMenu = nullptr;
+    QMenu* m_videoMenu = nullptr;
+    QMenu* m_aspectMenu = nullptr;
+    QMenu* m_subMenu = nullptr;
+    QMenu* m_subTrackMenu = nullptr;
+    QMenu* m_chaptersMenu = nullptr;
+    QMenu* m_playlistMenu = nullptr;
+    QMenu* m_toolsMenu = nullptr;
+    QMenu* m_themeMenu = nullptr;
+    QMenu* m_langMenu = nullptr;
+    QMenu* m_helpMenu = nullptr;
+
+    // Key Actions
+    QAction* m_openFileAct = nullptr;
+    QAction* m_openFolderAct = nullptr;
+    QAction* m_openUrlAct = nullptr;
+    QAction* m_convertAct = nullptr;
+    QAction* m_quitAct = nullptr;
+    QAction* m_playPauseAct = nullptr;
+    QAction* m_stopAct = nullptr;
+    QAction* m_prevAct = nullptr;
+    QAction* m_nextAct = nullptr;
+    QAction* m_seekBackAct = nullptr;
+    QAction* m_seekFwdAct = nullptr;
+    QAction* m_muteAct = nullptr;
+    QAction* m_eqAct = nullptr;
+    QAction* m_videoEffectsAct = nullptr;
+    QAction* m_deinterlaceAct = nullptr;
+    QAction* m_fullscreenAct = nullptr;
+    QAction* m_onTopAct = nullptr;
+    QAction* m_miniAct = nullptr;
+    QAction* m_screenshotAct = nullptr;
+    QAction* m_loadSubAct = nullptr;
+    QAction* m_subSettingsAct = nullptr;
+    QAction* m_togglePlaylistAct = nullptr;
+    QAction* m_toggleVisualizerAct = nullptr;
+    QAction* m_loadPlaylistAct = nullptr;
+    QAction* m_savePlaylistAct = nullptr;
+    QAction* m_clearPlaylistAct = nullptr;
+    QAction* m_settingsAct = nullptr;
+    QAction* m_aboutAct = nullptr;
+    QAction* m_themeDarkAct = nullptr;
+    QAction* m_themeLightAct = nullptr;
+    QAction* m_langPlAct = nullptr;
+    QAction* m_langEnAct = nullptr;
+
+    QList<QShortcut*> m_dynamicShortcuts;
+
+    bool m_isFullscreen = false;
+    bool m_isMiniPlayer = false;
+    bool m_isAlwaysOnTop = false;
+    bool m_forceVisualizer = false;
+    bool m_noResumeNextLoad = false;
+    double m_audioDelaySec = 0.0;
+    QByteArray m_preMiniGeometry;
+    bool m_preMiniPlaylistVisible = true;
+};
+
+} // namespace memi::ui

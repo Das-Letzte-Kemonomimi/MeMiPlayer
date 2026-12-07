@@ -1,0 +1,14 @@
+[Desktop Entry]
+Name=MeMiPlayer
+GenericName=Universal Media Player
+GenericName[pl]=Uniwersalny odtwarzacz multimediów
+Comment=Play almost any audio, video, subtitle, or stream format
+Comment[pl]=Odtwarzaj praktycznie każdy format audio, wideo, napisów i strumieni
+Exec=memiplayer %U
+Icon=memiplayer
+Terminal=false
+Type=Application
+Categories=AudioVideo;Player;Video;Audio;Qt;
+MimeType=video/mp4;video/x-matroska;video/x-msvideo;video/quicktime;video/webm;video/x-flv;video/mp2t;video/mpeg;video/x-ms-wmv;video/ogg;audio/mpeg;audio/mp4;audio/aac;audio/flac;audio/ogg;audio/opus;audio/x-wav;audio/x-ms-wma;audio/ac3;audio/vnd.dts;audio/x-mka;audio/x-mpegurl;application/x-mpegURL;audio/x-scpls;x-scheme-handler/http;x-scheme-handler/https;x-scheme-handler/rtsp;x-scheme-handler/rtmp;
+StartupWMClass=MeMiPlayer
+Keywords=video;audio;player;mpv;ffmpeg;media;stream;vlc;

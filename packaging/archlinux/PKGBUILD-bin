@@ -1,0 +1,20 @@
+pkgname=memiplayer-bin
+pkgver=1.0.0
+pkgrel=1
+pkgdesc="Universal cross-platform media player powered by Qt 6 and libmpv (binary AppImage)"
+arch=('x86_64')
+url="https://github.com/Das-Letzte-Kemonomimi/MeMiPlayer"
+license=('GPL-3.0-or-later')
+provides=('memiplayer')
+conflicts=('memiplayer')
+depends=('fuse2' 'zlib')
+optdepends=('yt-dlp: stream YouTube and web videos')
+source=("MeMiPlayer_${pkgver}_amd64.AppImage::${url}/releases/download/v${pkgver}/MeMiPlayer_${pkgver}_amd64.AppImage")
+sha256sums=('SKIP')
+options=('!strip')
+
+package() {
+    install -Dm755 "${srcdir}/MeMiPlayer_${pkgver}_amd64.AppImage" "${pkgdir}/opt/memiplayer/MeMiPlayer.AppImage"
+    install -dm755 "${pkgdir}/usr/bin"
+    ln -s /opt/memiplayer/MeMiPlayer.AppImage "${pkgdir}/usr/bin/memiplayer"
+}

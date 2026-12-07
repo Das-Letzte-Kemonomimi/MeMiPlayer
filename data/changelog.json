@@ -1,0 +1,29 @@
+[
+  {
+    "version": "1.0.0",
+    "codename": "Universal Media Core",
+    "date": "2026-12-07",
+    "author": "Das Letzte Kemonomimi",
+    "isLatest": true,
+    "added": [
+      {
+        "en": "Universal audio and video playback powered by Qt 6 and libmpv/FFmpeg with hardware acceleration (VAAPI, VDPAU, D3D11VA, DXVA2, VideoToolbox, NVDEC).",
+        "pl": "Uniwersalne odtwarzanie wideo i audio oparte o Qt 6 oraz libmpv/FFmpeg z akceleracją sprzętową (VAAPI, VDPAU, D3D11VA, DXVA2, VideoToolbox, NVDEC)."
+      },
+      {
+        "en": "Seek bar with hover frame preview thumbnails and chapter markers, pitch-preserving playback speed (0.25x–4.0x), and resume playback memory.",
+        "pl": "Pasek postępu z podglądem klatki i znacznikami rozdziałów, zmiana prędkości (0.25x–4.0x) z zachowaniem wysokości dźwięku oraz zapamiętywanie pozycji."
+      },
+      {
+        "en": "10-band graphic equalizer with volume normalization, video filters (brightness, contrast, saturation, deinterlace, aspect ratio), and subtitle customization.",
+        "pl": "10-pasmowy equalizer graficzny z normalizacją głośności, filtry obrazu (jasność, kontrast, nasycenie, deinterlace, proporcje) i pełne ustawienia napisów."
+      },
+      {
+        "en": "M3U/M3U8/PLS playlists, shuffle & repeat modes, drag-and-drop, fullscreen HUD, always-on-top, mini-player mode, real-time FFT audio visualizer, yt-dlp streaming, FFmpeg stream converter, configurable shortcuts, dark/light themes, and Polish/English UI.",
+        "pl": "Playlisty M3U/M3U8/PLS, tryb losowy i powtarzania, drag & drop, tryb pełnoekranowy, zawsze na wierzchu, mini-player, wizualizator audio FFT, streaming yt-dlp, konwerter FFmpeg, konfigurowalne skróty, motywy ciemny/jasny oraz interfejs PL/EN."
+      }
+    ],
+    "changed": [],
+    "fixed": []
+  }
+]

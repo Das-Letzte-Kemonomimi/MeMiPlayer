@@ -1,0 +1,41 @@
+# Build artifacts
+build/
+build-*/
+out/
+dist/
+staged-release/
+staged-dev-release/
+target/
+*.AppImage
+*.tar.gz
+*.deb
+*.dmg
+*.exe
+*.msi
+
+# CMake / Ninja / IDE
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+CTestTestfile.cmake
+Testing/
+.ninja_deps
+.ninja_log
+compile_commands.json
+.cache/
+.vscode/
+.idea/
+*.user
+
+# Qt generated
+moc_*.cpp
+qrc_*.cpp
+ui_*.h
+*.qm
+
+# Logs & temporary files
+*.log
+*.tmp
+__pycache__/
+.DS_Store
+Thumbs.db
