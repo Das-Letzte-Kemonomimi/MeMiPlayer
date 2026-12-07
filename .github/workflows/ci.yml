@@ -134,6 +134,10 @@ jobs:
       - name: Stage runtime DLLs and run unit tests (CTest)
         shell: pwsh
         run: |
+          if (-not (Test-Path "$env:WINDIR\System32\vulkan-1.dll")) {
+            curl.exe -fsSL -L -o vulkan-runtime.exe "https://sdk.lunarg.com/sdk/download/latest/windows/vulkan-runtime.exe"
+            Start-Process -Wait -FilePath ".\vulkan-runtime.exe" -ArgumentList "/S"
+          }
           $qtBin = Join-Path $env:QT_ROOT_DIR "bin"
           $env:PATH = "$env:MPV_BIN_DIR;$qtBin;$env:PATH"
           Get-ChildItem -Path "mpv-sdk" -Recurse -Filter "*.dll" | Copy-Item -Destination "build-win\Release\" -Force
@@ -142,16 +146,6 @@ jobs:
           $offscreenPlugin = Join-Path $env:QT_ROOT_DIR "plugins\platforms\qoffscreen.dll"
           if (Test-Path $offscreenPlugin) {
             Copy-Item $offscreenPlugin "build-win\Release\platforms\" -Force
-          }
-          Write-Host "=== DLLs in build-win\Release ==="
-          Get-ChildItem "build-win\Release" -Filter "*.dll" | ForEach-Object { $_.Name }
-          foreach ($f in @("test_playlist_parser.exe", "test_cli_i18n.exe", "test_settings_resume.exe")) {
-            Write-Host "=== DEPENDENTS $f ==="
-            dumpbin /DEPENDENTS "build-win\Release\$f"
-          }
-          foreach ($d in (Get-ChildItem "build-win\Release" -Filter "*mpv*.dll")) {
-            Write-Host "=== DEPENDENTS $($d.Name) ==="
-            dumpbin /DEPENDENTS $d.FullName
           }
           $env:QT_QPA_PLATFORM = "offscreen"
           ctest --test-dir build-win -C Release --output-on-failure
