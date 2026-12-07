@@ -8,6 +8,10 @@
     "isLatest": false,
     "added": [
       {
+        "en": "Set English as default UI language, added an Auralune-style header brand/version/DEV badge with selectable Neon Line-Art and Neon Glow icons, enforced mandatory SHA-256 verification in AppUpdater, fixed CTest resource resolution, added frame-preview debouncing, lazy FFT spectrum extraction, and added a formal NOTICE file.",
+        "pl": "Ustawiono język angielski jako domyślny, dodano nagłówek z wersją/znacznikiem DEV oraz wyborem 2 stylów ikon (Neon Line-Art i Neon Glow), wymuszono weryfikację SHA-256 w AppUpdaterze, naprawiono ścieżkę w CTest, dodano debounce podglądu klatek, leniwe ładowanie widma FFT i plik NOTICE."
+      },
+      {
         "en": "Added Auralune-style in-app Updates & Changelog button/tab (AppUpdater with SHA-256 + ELF AppImage self-update), dual-channel curl installer (install.sh with FUSE fallback & --uninstall), and fine seek/volume shortcuts (Left/Right ±10s, Shift+Left/Right ±3s, Up/Down ±5% volume).",
         "pl": "Dodano przycisk i zakładkę Aktualizacje i zmiany (AppUpdater z weryfikacją SHA-256 i samoaktualizacją AppImage), dwukanałowy instalator curl (install.sh z obsługą FUSE i --uninstall) oraz dopracowane skróty (Strzałki ←/→ ±10 s, Shift+←/→ ±3 s, ↑/↓ ±5% głośności)."
       },

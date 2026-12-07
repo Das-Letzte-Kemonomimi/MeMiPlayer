@@ -6,6 +6,7 @@
 #include <QPointer>
 #include <QProcess>
 #include <QString>
+#include <QTimer>
 
 namespace memi::engine {
 
@@ -35,6 +36,7 @@ class FramePreviewer final : public QObject {
     QString m_source;
     QCache<int, QImage> m_cache;
     QPointer<QProcess> m_process;
+    QTimer m_debounceTimer;
     int m_activeBucket = -1;
     int m_queuedBucket = -1;
     bool m_ffmpegAvailable = true;

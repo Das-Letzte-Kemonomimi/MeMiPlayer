@@ -656,7 +656,8 @@ void MainWindow::onCurrentPlaylistItemChanged(int index, const playlist::MediaIt
     m_noResumeNextLoad = false;
 
     m_framePreviewer->setSource(item.source);
-    m_spectrumExtractor->loadSource(item.source);
+    m_spectrumExtractor->clear();
+    m_spectrumSource.clear();
     m_engine->load(item.source, startPos);
 
     m_settings->addRecentFile(item.source);
@@ -956,6 +957,12 @@ void MainWindow::updateViewportMode() {
     const bool showVis = m_forceVisualizer ||
                          (m_settings->audioVisualizerEnabled() && !meta.hasVideo && meta.hasAudio);
     m_viewportStack->setCurrentIndex(showVis ? 1 : 0);
+
+    const QString src = m_engine->currentSource();
+    if (showVis && !src.isEmpty() && m_spectrumSource != src) {
+        m_spectrumSource = src;
+        m_spectrumExtractor->loadSource(src);
+    }
 }
 
 void MainWindow::onShowEqualizer() {
