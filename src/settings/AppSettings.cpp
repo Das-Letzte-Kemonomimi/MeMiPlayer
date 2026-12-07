@@ -202,9 +202,8 @@ engine::AudioEqualizerSettings AppSettings::audioEqualizer() const {
                         : engine::ReplayGainMode::Off;
     eq.compressorEnabled =
         m_settings->value(QStringLiteral("audio/compressor_enabled"), false).toBool();
-    eq.compressorStrength =
-        (std::clamp)(m_settings->value(QStringLiteral("audio/compressor_strength"), 50).toInt(), 0,
-                     100);
+    const int val = m_settings->value(QStringLiteral("audio/compressor_strength"), 50).toInt();
+    eq.compressorStrength = (std::clamp)(val, 0, 100);
     for (size_t i = 0; i < eq.bandGainsDb.size(); ++i) {
         eq.bandGainsDb[i] =
             m_settings->value(QStringLiteral("audio/eq_band_%1").arg(i), 0.0).toDouble();
