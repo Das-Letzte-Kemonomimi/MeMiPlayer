@@ -31,10 +31,28 @@ void AppSettings::setTheme(ThemeMode mode) {
                                                          : QStringLiteral("dark"));
 }
 
+AppIconStyle AppSettings::iconStyle() const {
+    return m_settings->value(QStringLiteral("ui/icon_style"), QStringLiteral("lineout"))
+                       .toString() == QStringLiteral("glow")
+               ? AppIconStyle::NeonGlow
+               : AppIconStyle::LineArt;
+}
+
+void AppSettings::setIconStyle(AppIconStyle style) {
+    m_settings->setValue(QStringLiteral("ui/icon_style"), style == AppIconStyle::NeonGlow
+                                                              ? QStringLiteral("glow")
+                                                              : QStringLiteral("lineout"));
+}
+
+QString AppSettings::iconResourcePath(AppIconStyle style) {
+    return (style == AppIconStyle::NeonGlow) ? QStringLiteral(":/icons/memiplayer_glow.png")
+                                             : QStringLiteral(":/icons/memiplayer_lineout.svg");
+}
+
 AppLanguage AppSettings::language() const {
     const QString code =
-        m_settings->value(QStringLiteral("ui/language"), QStringLiteral("pl")).toString();
-    return code == QStringLiteral("en") ? AppLanguage::English : AppLanguage::Polish;
+        m_settings->value(QStringLiteral("ui/language"), QStringLiteral("en")).toString();
+    return code == QStringLiteral("pl") ? AppLanguage::Polish : AppLanguage::English;
 }
 
 void AppSettings::setLanguage(AppLanguage lang) {

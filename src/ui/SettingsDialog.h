@@ -47,6 +47,7 @@ class SettingsDialog final : public QDialog {
     QTabWidget* m_tabs = nullptr;
     QComboBox* m_langCombo = nullptr;
     QComboBox* m_themeCombo = nullptr;
+    QComboBox* m_iconStyleCombo = nullptr;
     QComboBox* m_hwdecCombo = nullptr;
     QCheckBox* m_resumeCheck = nullptr;
     QCheckBox* m_visualizerCheck = nullptr;

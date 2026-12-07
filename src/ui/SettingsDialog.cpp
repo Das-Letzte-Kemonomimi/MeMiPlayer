@@ -71,6 +71,20 @@ SettingsDialog::SettingsDialog(settings::AppSettings* appSettings,
     m_themeCombo->setCurrentIndex(m_appSettings->theme() == settings::ThemeMode::Light ? 1 : 0);
     form->addRow(m_i18n->trKey(QStringLiteral("dlg.settings.theme")), m_themeCombo);
 
+    m_iconStyleCombo = new QComboBox(genPage);
+    m_iconStyleCombo->setIconSize(QSize(20, 20));
+    m_iconStyleCombo->addItem(
+        QIcon(settings::AppSettings::iconResourcePath(settings::AppIconStyle::LineArt)),
+        m_i18n->trKey(QStringLiteral("icon.style.lineout")),
+        static_cast<int>(settings::AppIconStyle::LineArt));
+    m_iconStyleCombo->addItem(
+        QIcon(settings::AppSettings::iconResourcePath(settings::AppIconStyle::NeonGlow)),
+        m_i18n->trKey(QStringLiteral("icon.style.glow")),
+        static_cast<int>(settings::AppIconStyle::NeonGlow));
+    m_iconStyleCombo->setCurrentIndex(
+        m_appSettings->iconStyle() == settings::AppIconStyle::NeonGlow ? 1 : 0);
+    form->addRow(m_i18n->trKey(QStringLiteral("dlg.settings.icon_style")), m_iconStyleCombo);
+
     m_hwdecCombo = new QComboBox(genPage);
     m_hwdecCombo->addItem(QStringLiteral("Auto (DXVA2 / D3D11VA / VAAPI / VideoToolbox)"),
                           static_cast<int>(engine::HwAccelMode::Auto));
@@ -407,6 +421,8 @@ void SettingsDialog::applyAndSave() {
     m_appSettings->setLanguage(
         static_cast<settings::AppLanguage>(m_langCombo->currentData().toInt()));
     m_appSettings->setTheme(static_cast<settings::ThemeMode>(m_themeCombo->currentData().toInt()));
+    m_appSettings->setIconStyle(
+        static_cast<settings::AppIconStyle>(m_iconStyleCombo->currentData().toInt()));
     m_appSettings->setHwAccelMode(
         static_cast<engine::HwAccelMode>(m_hwdecCombo->currentData().toInt()));
     m_appSettings->setResumePlaybackEnabled(m_resumeCheck->isChecked());

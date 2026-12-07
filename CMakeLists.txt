@@ -205,7 +205,10 @@ endif()
 qt_add_resources(memiplayer "memiplayer_resources"
     PREFIX "/"
     BASE "resources"
-    FILES resources/icons/memiplayer.svg
+    FILES
+        resources/icons/memiplayer.svg
+        resources/icons/memiplayer_lineout.svg
+        resources/icons/memiplayer_glow.png
 )
 
 qt_add_resources(memiplayer "memiplayer_changelog"

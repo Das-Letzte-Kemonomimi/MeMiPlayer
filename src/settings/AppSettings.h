@@ -22,6 +22,11 @@ enum class AppLanguage : uint8_t {
     English,
 };
 
+enum class AppIconStyle : uint8_t {
+    LineArt = 0,
+    NeonGlow,
+};
+
 /**
  * @brief Persistent application configuration backed by QSettings.
  */
@@ -35,6 +40,10 @@ class AppSettings final : public QObject {
 
     [[nodiscard]] ThemeMode theme() const;
     void setTheme(ThemeMode mode);
+
+    [[nodiscard]] AppIconStyle iconStyle() const;
+    void setIconStyle(AppIconStyle style);
+    [[nodiscard]] static QString iconResourcePath(AppIconStyle style);
 
     [[nodiscard]] AppLanguage language() const;
     void setLanguage(AppLanguage lang);
