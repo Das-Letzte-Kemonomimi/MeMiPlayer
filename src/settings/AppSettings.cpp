@@ -19,6 +19,9 @@ AppSettings::AppSettings(const QString& iniFilePath, QObject* parent)
     : QObject(parent), m_settings(std::make_unique<QSettings>(iniFilePath, QSettings::IniFormat)) {}
 
 ThemeMode AppSettings::theme() const {
+    if (themePreset() == ThemePreset::CrystalLight) {
+        return ThemeMode::Light;
+    }
     return m_settings->value(QStringLiteral("ui/theme"), QStringLiteral("dark")).toString() ==
                    QStringLiteral("light")
                ? ThemeMode::Light
@@ -29,6 +32,47 @@ void AppSettings::setTheme(ThemeMode mode) {
     m_settings->setValue(QStringLiteral("ui/theme"), mode == ThemeMode::Light
                                                          ? QStringLiteral("light")
                                                          : QStringLiteral("dark"));
+    if (mode == ThemeMode::Light) {
+        m_settings->setValue(QStringLiteral("ui/theme_preset"),
+                             static_cast<int>(ThemePreset::CrystalLight));
+    } else if (themePreset() == ThemePreset::CrystalLight) {
+        m_settings->setValue(QStringLiteral("ui/theme_preset"),
+                             static_cast<int>(ThemePreset::CyberKitsune));
+    }
+}
+
+ThemePreset AppSettings::themePreset() const {
+    const QVariant raw = m_settings->value(QStringLiteral("ui/theme_preset"));
+    if (raw.isValid()) {
+        const int idx = raw.toInt();
+        if (idx >= 0 && idx <= static_cast<int>(ThemePreset::CrystalLight)) {
+            return static_cast<ThemePreset>(idx);
+        }
+    }
+    return m_settings->value(QStringLiteral("ui/theme"), QStringLiteral("dark")).toString() ==
+                   QStringLiteral("light")
+               ? ThemePreset::CrystalLight
+               : ThemePreset::CyberKitsune;
+}
+
+void AppSettings::setThemePreset(ThemePreset preset) {
+    m_settings->setValue(QStringLiteral("ui/theme_preset"), static_cast<int>(preset));
+    m_settings->setValue(QStringLiteral("ui/theme"), preset == ThemePreset::CrystalLight
+                                                         ? QStringLiteral("light")
+                                                         : QStringLiteral("dark"));
+}
+
+UiLayoutMode AppSettings::layoutMode() const {
+    return m_settings->value(QStringLiteral("ui/layout_mode"), QStringLiteral("wide")).toString() ==
+                   QStringLiteral("centered")
+               ? UiLayoutMode::Centered
+               : UiLayoutMode::Wide;
+}
+
+void AppSettings::setLayoutMode(UiLayoutMode mode) {
+    m_settings->setValue(QStringLiteral("ui/layout_mode"), mode == UiLayoutMode::Centered
+                                                               ? QStringLiteral("centered")
+                                                               : QStringLiteral("wide"));
 }
 
 AppIconStyle AppSettings::iconStyle() const {
