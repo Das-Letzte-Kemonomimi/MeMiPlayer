@@ -77,11 +77,15 @@
 ## ⚡ Quick Install (Linux)
 
 ```bash
-# Stable release channel
+# Stable release channel (rootless install to ~/.local, creates `memiplayer` launcher + desktop entry)
 curl -fsSL https://raw.githubusercontent.com/Das-Letzte-Kemonomimi/MeMiPlayer/main/install.sh | bash
 
-# Rolling development channel (side-by-side as memiplayer-dev)
+# Rolling development channel (side-by-side as `memiplayer-dev`)
 curl -fsSL https://raw.githubusercontent.com/Das-Letzte-Kemonomimi/MeMiPlayer/dev/install.sh | bash -s -- --dev
+
+# Uninstall either channel cleanly (keeps user config)
+memiplayer --uninstall
+memiplayer-dev --uninstall
 ```
 
 ---
@@ -90,8 +94,9 @@ curl -fsSL https://raw.githubusercontent.com/Das-Letzte-Kemonomimi/MeMiPlayer/de
 ## ✨ Key Features
 
 - **Universal Playback Engine (`libmpv` + `FFmpeg`)**: Plays virtually any video, audio, disc, animated image, or network stream without external codec packs.
+- **In-App Updates & Changelog (`AppUpdater`)**: Header **Updates** button + *Settings → Updates & Changelog* checks GitHub Releases (`stable` vs rolling `dev-build`), downloads AppImage updates with SHA-256 + ELF verification, and restarts in one click.
 - **Hardware Acceleration**: `D3D11VA` / `DXVA2` (Windows), `VAAPI` / `VDPAU` (Linux), `VideoToolbox` (macOS), and `NVDEC` (NVIDIA) with safe software fallback.
-- **Transport & Precision Seeking**: Interactive seek bar with **hover frame thumbnail previews**, **chapter markers**, pitch-preserving playback speed (`0.25x–4.0x`), and automatic **resume position memory**.
+- **Transport, Seeking & Intuitive Hotkeys**: `Left` / `Right` (`-10s` / `+10s`), `Shift+Left` / `Shift+Right` (`-3s` / `+3s`), `Ctrl+Left` / `Ctrl+Right` (`-30s` / `+30s`), `Up` / `Down` (`±5%` volume), hover frame thumbnail previews, chapter markers, pitch-preserving speed (`0.25x–4.0x`), and resume memory.
 - **Audio & Video DSP**: 10-band graphic equalizer + dynamic volume normalization, surround multichannel downmix, brightness/contrast/saturation/deinterlacing/aspect ratio filters, and PNG screenshots.
 - **Subtitles & Sync**: Auto-loading external subtitles (`sub-auto=all`), track switcher, font family/size/color customization, plus subtitle & audio delay offsets.
 - **Playlists & Queue**: Read/write **M3U, M3U8, PLS, XSPF** and read **CUE, ASX, WPL**; queue reordering, Play Next, shuffle, repeat (Off / All / One), drag & drop, CLI flags, and `.desktop` MIME associations.
@@ -161,7 +166,7 @@ macdeployqt build/MeMiPlayer.app -dmg
 
 - `src/engine/` — `IPlayerEngine`, `MpvPlayerEngine` (libmpv + OpenGL render context), `VideoWidget`, `FramePreviewer`, `MediaConverter`, `AudioSpectrumExtractor` (FFmpeg PCM + radix-2 FFT)
 - `src/playlist/` — `MediaItem`, `PlaylistParser` (M3U/M3U8/PLS/XSPF/CUE/ASX/WPL), `PlaylistModel`, `PlaylistManager`
-- `src/settings/` — `AppSettings` (`QSettings`), `ResumeHistoryStore` (JSON), `ShortcutManager`, `I18nManager` (PL/EN), `ThemeManager` (Dark/Light QSS)
+- `src/settings/` — `AppSettings` (`QSettings`), `AppUpdater` (GitHub Releases + SHA-256 AppImage self-updater), `ResumeHistoryStore` (JSON), `ShortcutManager`, `I18nManager` (PL/EN), `ThemeManager` (Dark/Light QSS)
 - `src/ui/` — `MainWindow`, `PlayerControlsBar`, `SeekPreviewSlider`, `PlaylistPanel`, `AudioVisualizerWidget`, `FormatsDialog`, and DSP/Settings dialogs
 - `src/app/` — `CliParser` and `main.cpp`
 - `tests/` — `Qt6::Test` suites (`test_playlist_parser`, `test_playlist_manager`, `test_settings_resume`, `test_cli_i18n`)
