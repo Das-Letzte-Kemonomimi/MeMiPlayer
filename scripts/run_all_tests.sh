@@ -23,8 +23,9 @@ done
 echo "==> [1/5] Validating shell scripts (bash -n)..."
 find . -name '*.sh' -not -path './build*' -print0 | xargs -0 -n1 bash -n
 
-echo "==> [2/5] Validating changelog.json..."
+echo "==> [2/5] Validating changelog.json and LICENSE/NOTICE..."
 python3 scripts/changelog.py validate
+bash packaging/verify-licenses.sh
 
 echo "==> [3/5] Checking C++ formatting (clang-format)..."
 if command -v clang-format >/dev/null 2>&1; then

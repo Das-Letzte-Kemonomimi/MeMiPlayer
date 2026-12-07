@@ -364,6 +364,17 @@ class TestSettingsResume : public QObject {
         QCOMPARE(mprisMeta.value(QStringLiteral("xesam:title")).toString(),
                  QStringLiteral("Test Song"));
         QCOMPARE(mprisMeta.value(QStringLiteral("mpris:length")).toLongLong(), 123000000LL);
+
+        // Verify LICENSE and NOTICE attribution files are present & complete
+        const QDir srcRoot(QStringLiteral(MEMIPLAYER_SOURCE_DIR));
+        QFile noticeFile(srcRoot.filePath(QStringLiteral("NOTICE")));
+        QVERIFY(QFile::exists(srcRoot.filePath(QStringLiteral("LICENSE"))));
+        QVERIFY(noticeFile.open(QIODevice::ReadOnly | QIODevice::Text));
+        const QString noticeText = QString::fromUtf8(noticeFile.readAll());
+        QVERIFY(noticeText.contains(QStringLiteral("Qt 6")));
+        QVERIFY(noticeText.contains(QStringLiteral("libmpv")));
+        QVERIFY(noticeText.contains(QStringLiteral("FFmpeg")));
+        QVERIFY(noticeText.contains(QStringLiteral("yt-dlp")));
     }
 };
 
