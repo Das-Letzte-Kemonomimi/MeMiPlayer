@@ -30,6 +30,7 @@
 #include <QVBoxLayout>
 
 #include <cstdint>
+#include <optional>
 
 namespace memi::ui {
 
@@ -79,6 +80,12 @@ class MainWindow final : public QMainWindow {
     void onToggleFullscreen();
     void onToggleAlwaysOnTop();
     void onToggleMiniPlayer();
+    void onTogglePictureInPicture();
+    void onSetLoopA();
+    void onSetLoopB();
+    void onClearAbLoop();
+    void onCycleAbLoop();
+    void onExportAbClip();
     void onTogglePlaylist();
     void onToggleVisualizer();
     void onShowEqualizer();
@@ -194,6 +201,11 @@ class MainWindow final : public QMainWindow {
     QAction* m_fullscreenAct = nullptr;
     QAction* m_onTopAct = nullptr;
     QAction* m_miniAct = nullptr;
+    QAction* m_pipAct = nullptr;
+    QAction* m_abSetAAct = nullptr;
+    QAction* m_abSetBAct = nullptr;
+    QAction* m_abClearAct = nullptr;
+    QAction* m_exportClipAct = nullptr;
     QAction* m_screenshotAct = nullptr;
     QAction* m_loadSubAct = nullptr;
     QAction* m_subSettingsAct = nullptr;
@@ -220,13 +232,18 @@ class MainWindow final : public QMainWindow {
 
     bool m_isFullscreen = false;
     bool m_isMiniPlayer = false;
+    bool m_isPipMode = false;
     bool m_isAlwaysOnTop = false;
     bool m_forceVisualizer = false;
     bool m_noResumeNextLoad = false;
     bool m_suppressNextEngineLoad = false;
     double m_audioDelaySec = 0.0;
+    std::optional<double> m_loopA;
+    std::optional<double> m_loopB;
     QByteArray m_preMiniGeometry;
     bool m_preMiniPlaylistVisible = true;
+    QByteArray m_prePipGeometry;
+    bool m_prePipPlaylistVisible = true;
     QString m_spectrumSource;
 };
 

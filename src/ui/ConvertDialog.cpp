@@ -9,11 +9,12 @@
 namespace memi::ui {
 
 ConvertDialog::ConvertDialog(const QString& initialSource, double durationSeconds,
-                             settings::I18nManager* i18n, QWidget* parent)
+                             settings::I18nManager* i18n, QWidget* parent, double initialStartSec,
+                             double initialEndSec)
     : QDialog(parent), m_i18n(i18n), m_converter(new engine::MediaConverter(this)),
       m_durationSeconds(durationSeconds) {
     setWindowTitle(m_i18n->trKey(QStringLiteral("dlg.convert.title")));
-    resize(640, 400);
+    resize(640, 440);
 
     auto* root = new QVBoxLayout(this);
     root->setContentsMargins(16, 16, 16, 16);
@@ -51,6 +52,27 @@ ConvertDialog::ConvertDialog(const QString& initialSource, double durationSecond
     dstRow->addWidget(m_destEdit, 1);
     dstRow->addWidget(dstBrowse);
     ioForm->addRow(m_i18n->trKey(QStringLiteral("dlg.convert.dest")), dstRow);
+
+    auto* trimRow = new QHBoxLayout();
+    trimRow->setSpacing(8);
+    m_startSpin = new QDoubleSpinBox(ioCard);
+    m_startSpin->setRange(0.0, 86400.0);
+    m_startSpin->setDecimals(2);
+    m_startSpin->setSuffix(QStringLiteral(" s"));
+    m_startSpin->setValue(initialStartSec > 0.0 ? initialStartSec : 0.0);
+
+    m_endSpin = new QDoubleSpinBox(ioCard);
+    m_endSpin->setRange(0.0, 86400.0);
+    m_endSpin->setDecimals(2);
+    m_endSpin->setSuffix(QStringLiteral(" s"));
+    m_endSpin->setSpecialValueText(QStringLiteral("Full"));
+    m_endSpin->setValue(initialEndSec > 0.0 ? initialEndSec : 0.0);
+
+    trimRow->addWidget(new QLabel(m_i18n->trKey(QStringLiteral("dlg.convert.trim_from")), ioCard));
+    trimRow->addWidget(m_startSpin, 1);
+    trimRow->addWidget(new QLabel(m_i18n->trKey(QStringLiteral("dlg.convert.trim_to")), ioCard));
+    trimRow->addWidget(m_endSpin, 1);
+    ioForm->addRow(m_i18n->trKey(QStringLiteral("dlg.convert.trim_range")), trimRow);
     root->addWidget(ioCard);
 
     // Card 2: Video / Audio category, quick format chips, full format list, and quality preset
@@ -294,7 +316,10 @@ void ConvertDialog::onStartClicked() {
         return;
     }
     m_progress->setValue(0);
-    if (m_converter->start(src, dst, currentFormat(), currentQuality(), m_durationSeconds)) {
+    const double startSec = m_startSpin->value();
+    const double endSec = m_endSpin->value();
+    if (m_converter->start(src, dst, currentFormat(), currentQuality(), m_durationSeconds,
+                           startSec > 0.0 ? startSec : -1.0, endSec > startSec ? endSec : -1.0)) {
         m_startBtn->setEnabled(false);
         m_cancelBtn->setEnabled(true);
     }

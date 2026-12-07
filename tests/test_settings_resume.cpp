@@ -296,6 +296,14 @@ class TestSettingsResume : public QObject {
             QStringLiteral("in.mp4"), QStringLiteral("out.gif"), ConvertFormat::GifAnim);
         QVERIFY(gifArgs.join(QLatin1Char(' ')).contains(QStringLiteral("paletteuse")));
 
+        const QStringList trimArgs = MediaConverter::buildFfmpegArgs(
+            QStringLiteral("in.mp4"), QStringLiteral("clip.mp4"), ConvertFormat::Mp4Copy,
+            ConvertQuality::Balanced, 12.5, 22.5);
+        QVERIFY(trimArgs.contains(QStringLiteral("-ss")));
+        QVERIFY(trimArgs.contains(QStringLiteral("12.500")));
+        QVERIFY(trimArgs.contains(QStringLiteral("-t")));
+        QVERIFY(trimArgs.contains(QStringLiteral("10.000")));
+
         const auto& themes = ThemeManager::availableThemes();
         QCOMPARE(themes.size(), 6);
         for (const auto& t : themes) {
