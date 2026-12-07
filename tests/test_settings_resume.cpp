@@ -14,6 +14,10 @@
 #include <cmath>
 #include <vector>
 
+#ifndef MEMIPLAYER_SOURCE_DIR
+#define MEMIPLAYER_SOURCE_DIR "."
+#endif
+
 using namespace memi::settings;
 using namespace memi::engine;
 
@@ -158,11 +162,12 @@ class TestSettingsResume : public QObject {
         QVERIFY(!AppUpdater::validateGithubHttpsUrl(QStringLiteral("http://github.com/test")));
         QVERIFY(!AppUpdater::validateGithubHttpsUrl(QStringLiteral("https://evil.example.com/a")));
 
-        const auto stableEntries = AppUpdater::loadChangelog(
-            QStringLiteral("data/changelog.json"), false, memi::settings::AppLanguage::Polish);
+        const QString changelogPath = QStringLiteral(MEMIPLAYER_SOURCE_DIR "/data/changelog.json");
+        const auto stableEntries =
+            AppUpdater::loadChangelog(changelogPath, false, memi::settings::AppLanguage::Polish);
         QCOMPARE(stableEntries.size(), 1);
-        const auto devEntries = AppUpdater::loadChangelog(
-            QStringLiteral("data/changelog.json"), true, memi::settings::AppLanguage::English);
+        const auto devEntries =
+            AppUpdater::loadChangelog(changelogPath, true, memi::settings::AppLanguage::English);
         QCOMPARE(devEntries.size(), 2);
 
         QTemporaryDir elfTmp;
