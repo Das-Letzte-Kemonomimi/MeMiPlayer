@@ -242,11 +242,17 @@ if(MEMIPLAYER_BUILD_TESTS)
     function(add_memiplayer_test TEST_NAME TEST_SRC)
         qt_add_executable(${TEST_NAME} ${TEST_SRC})
         target_link_libraries(${TEST_NAME} PRIVATE MemiPlayer::Core Qt6::Test)
+        target_compile_definitions(${TEST_NAME} PRIVATE
+            MEMIPLAYER_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}"
+        )
         if(MEMIPLAYER_ENABLE_WARNINGS AND NOT MSVC)
             target_compile_options(${TEST_NAME} PRIVATE -Wall -Wextra -Wpedantic)
         endif()
         add_test(NAME ${TEST_NAME} COMMAND ${TEST_NAME})
-        set_tests_properties(${TEST_NAME} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+        set_tests_properties(${TEST_NAME} PROPERTIES
+            WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+            ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+        )
     endfunction()
 
     add_memiplayer_test(test_playlist_parser tests/test_playlist_parser.cpp)
