@@ -63,6 +63,7 @@ class PlaylistManager final : public QObject {
 
     int selectIndex(int index);
     int nextIndex(AdvanceReason reason = AdvanceReason::Manual);
+    [[nodiscard]] int peekNextIndex(AdvanceReason reason = AdvanceReason::AutoEndOfFile) const;
     int previousIndex();
 
     [[nodiscard]] PlaylistWriteResult loadPlaylistFile(const QString& filePath,

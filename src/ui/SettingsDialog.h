@@ -50,6 +50,7 @@ class SettingsDialog final : public QDialog {
     QComboBox* m_iconStyleCombo = nullptr;
     QComboBox* m_hwdecCombo = nullptr;
     QCheckBox* m_resumeCheck = nullptr;
+    QCheckBox* m_gaplessCheck = nullptr;
     QCheckBox* m_visualizerCheck = nullptr;
     QLineEdit* m_screenshotDirEdit = nullptr;
     QTableWidget* m_shortcutTable = nullptr;

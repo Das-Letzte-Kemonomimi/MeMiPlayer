@@ -64,8 +64,9 @@ MpvPlayerEngine::MpvPlayerEngine(QObject* parent) : IPlayerEngine(parent) {
     mpv_set_option_string(m_mpv, "keep-open", "no");
     mpv_set_option_string(m_mpv, "idle", "yes");
 
-    // Pitch preservation and multichannel downmix
+    // Pitch preservation, gapless audio, and multichannel downmix
     mpv_set_option_string(m_mpv, "audio-pitch-correction", "yes");
+    mpv_set_option_string(m_mpv, "gapless-audio", "yes");
     mpv_set_option_string(m_mpv, "ad-lavc-downmix", "yes");
     mpv_set_option_string(m_mpv, "vd-lavc-threads", "0");
     mpv_set_option_string(m_mpv, "af", "");
@@ -195,6 +196,7 @@ void MpvPlayerEngine::load(const QString& source, double startSeconds) {
     }
 
     m_currentSource = source;
+    m_queuedGaplessSource.clear();
     m_pendingStartSeconds = (std::max)(0.0, startSeconds);
     m_position = m_pendingStartSeconds;
     m_duration = 0.0;
@@ -507,6 +509,37 @@ void MpvPlayerEngine::setYtDlpMaxHeight(int maxHeight) {
     }
 }
 
+void MpvPlayerEngine::setGaplessEnabled(bool enabled) {
+    m_gaplessEnabled = enabled;
+    if (m_mpv) {
+        setPropertyString("gapless-audio", enabled ? QStringLiteral("yes") : QStringLiteral("no"));
+        if (!enabled) {
+            queueNextGapless({});
+        }
+    }
+}
+
+void MpvPlayerEngine::queueNextGapless(const QString& nextSource) {
+    m_queuedGaplessSource.clear();
+    if (!m_mpv) {
+        return;
+    }
+    const char* clearCmd[] = {"playlist-clear", nullptr};
+    mpv_command_async(m_mpv, 0, clearCmd);
+
+    if (!m_gaplessEnabled || nextSource.trimmed().isEmpty()) {
+        return;
+    }
+    const QFileInfo fi(nextSource);
+    if (fi.exists() && fi.isDir()) {
+        return;
+    }
+    m_queuedGaplessSource = nextSource;
+    const QByteArray utf8 = nextSource.toUtf8();
+    const char* appendCmd[] = {"loadfile", utf8.constData(), "append", nullptr};
+    mpv_command_async(m_mpv, 0, appendCmd);
+}
+
 void MpvPlayerEngine::captureScreenshot(const QString& filePath) {
     if (!m_mpv || filePath.isEmpty()) {
         return;
@@ -535,14 +568,29 @@ void MpvPlayerEngine::processMpvEvents() {
             setState(PlaybackState::Loading);
             break;
 
-        case MPV_EVENT_FILE_LOADED:
+        case MPV_EVENT_FILE_LOADED: {
             m_pausedForFile = false;
+            int64_t plPos = 0;
+            mpv_get_property(m_mpv, "playlist-pos", MPV_FORMAT_INT64, &plPos);
+            const bool gaplessAdvanced = (plPos > 0 && !m_queuedGaplessSource.isEmpty());
+            if (gaplessAdvanced) {
+                m_currentSource = m_queuedGaplessSource;
+                m_queuedGaplessSource.clear();
+                for (int64_t k = 0; k < plPos; ++k) {
+                    const char* rmCmd[] = {"playlist-remove", "0", nullptr};
+                    mpv_command_async(m_mpv, 0, rmCmd);
+                }
+            }
             setState(PlaybackState::Playing);
             refreshMetadata();
             refreshTracks();
             refreshChapters();
+            if (gaplessAdvanced) {
+                emit gaplessTrackAdvanced(m_currentSource);
+            }
             emit mediaLoaded(m_currentSource);
             break;
+        }
 
         case MPV_EVENT_END_FILE: {
             const auto* end = static_cast<const mpv_event_end_file*>(ev->data);
@@ -552,6 +600,14 @@ void MpvPlayerEngine::processMpvEvents() {
                                            ? QString::fromUtf8(mpv_error_string(end->error))
                                            : QStringLiteral("Unknown playback error");
                 emit errorOccurred(errStr);
+            }
+            int64_t plCount = 0;
+            mpv_get_property(m_mpv, "playlist-count", MPV_FORMAT_INT64, &plCount);
+            const bool transitionQueued = m_gaplessEnabled && !m_queuedGaplessSource.isEmpty() &&
+                                          plCount > 1 && !byError && end &&
+                                          end->reason == MPV_END_FILE_REASON_EOF;
+            if (transitionQueued) {
+                break;
             }
             setState(PlaybackState::Stopped);
             if (end && end->reason != MPV_END_FILE_REASON_STOP) {

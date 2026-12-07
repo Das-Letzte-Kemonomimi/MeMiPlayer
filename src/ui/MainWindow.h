@@ -110,6 +110,7 @@ class MainWindow final : public QMainWindow {
     void openSettingsAtTab(int tabIndex);
     void refreshUpdateButton();
     void refreshBranding();
+    void syncNextGaplessTrack();
 
     settings::AppSettings* m_settings = nullptr;
     settings::ResumeHistoryStore m_resumeStore;
@@ -200,6 +201,7 @@ class MainWindow final : public QMainWindow {
     bool m_isAlwaysOnTop = false;
     bool m_forceVisualizer = false;
     bool m_noResumeNextLoad = false;
+    bool m_suppressNextEngineLoad = false;
     double m_audioDelaySec = 0.0;
     QByteArray m_preMiniGeometry;
     bool m_preMiniPlaylistVisible = true;
