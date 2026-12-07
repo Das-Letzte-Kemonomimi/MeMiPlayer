@@ -1,6 +1,7 @@
 #include "engine/MpvPlayerEngine.h"
 
 #include <QDir>
+#include <QFileInfo>
 #include <QMetaObject>
 #include <QStandardPaths>
 #include <QStringList>
@@ -29,8 +30,10 @@ MpvPlayerEngine::MpvPlayerEngine(QObject* parent) : IPlayerEngine(parent) {
     mpv_set_option_string(m_mpv, "keep-open", "no");
     mpv_set_option_string(m_mpv, "idle", "yes");
 
-    // Preserve pitch on 0.25x - 4.0x speed changes
+    // Preserve pitch on 0.25x - 4.0x speed changes & cleanly downmix surround audio
     mpv_set_option_string(m_mpv, "audio-pitch-correction", "yes");
+    mpv_set_option_string(m_mpv, "ad-lavc-downmix", "yes");
+    mpv_set_option_string(m_mpv, "vd-lavc-threads", "0");
     mpv_set_option_string(m_mpv, "af", "");
 
     // Enable yt-dlp hook for streaming URLs (YouTube, Twitch, etc.)
@@ -38,15 +41,19 @@ MpvPlayerEngine::MpvPlayerEngine(QObject* parent) : IPlayerEngine(parent) {
     mpv_set_option_string(m_mpv, "ytdl-format", "bestvideo[height<=?1080]+bestaudio/best");
 
     // Hardware acceleration auto-safe selects DXVA2/D3D11VA on Windows,
-    // VAAPI/VDPAU on Linux, VideoToolbox on macOS without unstable codecs.
+    // VAAPI/VDPAU on Linux, VideoToolbox on macOS, falling back safely to SW decode.
     mpv_set_option_string(m_mpv, "hwdec", "auto-safe");
 
-    // Fast seeking & network resilience
+    // Universal container, external track, disc & animated image support
     mpv_set_option_string(m_mpv, "hr-seek", "yes");
     mpv_set_option_string(m_mpv, "demuxer-max-bytes", "64MiB");
     mpv_set_option_string(m_mpv, "demuxer-max-back-bytes", "32MiB");
     mpv_set_option_string(m_mpv, "cache", "yes");
-    mpv_set_option_string(m_mpv, "sub-auto", "fuzzy");
+    mpv_set_option_string(m_mpv, "sub-auto", "all");
+    mpv_set_option_string(m_mpv, "audio-file-auto", "fuzzy");
+    mpv_set_option_string(m_mpv, "cover-art-auto", "fuzzy");
+    mpv_set_option_string(m_mpv, "load-unsafe-playlists", "yes");
+    mpv_set_option_string(m_mpv, "image-display-duration", "5");
 
     if (mpv_initialize(m_mpv) < 0) {
         mpv_destroy(m_mpv);
@@ -167,7 +174,21 @@ void MpvPlayerEngine::load(const QString& source, double startSeconds) {
 
     setState(PlaybackState::Loading);
 
-    const QByteArray srcUtf8 = source.toUtf8();
+    QString targetSource = source;
+    const QFileInfo fi(source);
+    if (fi.exists() && fi.isDir()) {
+        const QDir dir(source);
+        if (dir.exists(QStringLiteral("BDMV"))) {
+            setPropertyString("bluray-device", source);
+            targetSource = QStringLiteral("bd://");
+        } else if (dir.exists(QStringLiteral("VIDEO_TS")) ||
+                   dir.dirName().compare(QStringLiteral("VIDEO_TS"), Qt::CaseInsensitive) == 0) {
+            setPropertyString("dvd-device", source);
+            targetSource = QStringLiteral("dvd://");
+        }
+    }
+
+    const QByteArray srcUtf8 = targetSource.toUtf8();
     if (m_pendingStartSeconds > 0.5) {
         setPropertyDouble("start", m_pendingStartSeconds);
     } else {
@@ -177,6 +198,64 @@ void MpvPlayerEngine::load(const QString& source, double startSeconds) {
     const char* cmd[] = {"loadfile", srcUtf8.constData(), "replace", nullptr};
     mpv_command_async(m_mpv, 0, cmd);
     setPropertyFlag("pause", false);
+}
+
+QList<CodecEntry> MpvPlayerEngine::supportedDecoders() const {
+    QList<CodecEntry> out;
+    if (!m_mpv) {
+        return out;
+    }
+    mpv_node node{};
+    if (mpv_get_property(m_mpv, "decoder-list", MPV_FORMAT_NODE, &node) < 0) {
+        return out;
+    }
+    if (node.format == MPV_FORMAT_NODE_ARRAY && node.u.list) {
+        for (int i = 0; i < node.u.list->num; ++i) {
+            const mpv_node& item = node.u.list->values[i];
+            if (item.format != MPV_FORMAT_NODE_MAP || !item.u.list) {
+                continue;
+            }
+            CodecEntry entry;
+            for (int k = 0; k < item.u.list->num; ++k) {
+                const QByteArray key(item.u.list->keys[k]);
+                const mpv_node& val = item.u.list->values[k];
+                if (val.format != MPV_FORMAT_STRING || !val.u.string) {
+                    continue;
+                }
+                if (key == "codec") {
+                    entry.codec = QString::fromUtf8(val.u.string);
+                } else if (key == "description") {
+                    entry.description = QString::fromUtf8(val.u.string);
+                }
+            }
+            if (!entry.codec.isEmpty()) {
+                out.push_back(entry);
+            }
+        }
+    }
+    mpv_free_node_contents(&node);
+    return out;
+}
+
+QList<QString> MpvPlayerEngine::supportedDemuxers() const {
+    QList<QString> out;
+    if (!m_mpv) {
+        return out;
+    }
+    mpv_node node{};
+    if (mpv_get_property(m_mpv, "demuxer-lavf-list", MPV_FORMAT_NODE, &node) < 0) {
+        return out;
+    }
+    if (node.format == MPV_FORMAT_NODE_ARRAY && node.u.list) {
+        for (int i = 0; i < node.u.list->num; ++i) {
+            const mpv_node& item = node.u.list->values[i];
+            if (item.format == MPV_FORMAT_STRING && item.u.string) {
+                out.push_back(QString::fromUtf8(item.u.string));
+            }
+        }
+    }
+    mpv_free_node_contents(&node);
+    return out;
 }
 
 void MpvPlayerEngine::play() {

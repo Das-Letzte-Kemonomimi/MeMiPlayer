@@ -5,6 +5,7 @@
 #include "ui/AboutDialog.h"
 #include "ui/ConvertDialog.h"
 #include "ui/EqualizerDialog.h"
+#include "ui/FormatsDialog.h"
 #include "ui/OpenUrlDialog.h"
 #include "ui/SettingsDialog.h"
 #include "ui/SubtitleSettingsDialog.h"
@@ -210,6 +211,7 @@ void MainWindow::createMenusAndActions() {
     m_settingsAct = m_toolsMenu->addAction(QString());
 
     m_helpMenu = bar->addMenu(QString());
+    m_formatsAct = m_helpMenu->addAction(QString());
     m_aboutAct = m_helpMenu->addAction(QString());
 }
 
@@ -271,6 +273,7 @@ void MainWindow::setupConnections() {
         m_i18n->setLanguage(settings::AppLanguage::English);
     });
     connect(m_settingsAct, &QAction::triggered, this, &MainWindow::onShowSettings);
+    connect(m_formatsAct, &QAction::triggered, this, &MainWindow::onShowFormats);
     connect(m_aboutAct, &QAction::triggered, this, &MainWindow::onShowAbout);
 
     connect(m_i18n, &settings::I18nManager::languageChanged, this, &MainWindow::retranslateUi);
@@ -539,6 +542,7 @@ void MainWindow::retranslateUi() {
     m_langPlAct->setText(m_i18n->trKey(QStringLiteral("action.lang_pl")));
     m_langEnAct->setText(m_i18n->trKey(QStringLiteral("action.lang_en")));
     m_settingsAct->setText(m_i18n->trKey(QStringLiteral("action.settings")));
+    m_formatsAct->setText(m_i18n->trKey(QStringLiteral("action.formats")));
     m_aboutAct->setText(m_i18n->trKey(QStringLiteral("action.about")));
 
     m_controlsBar->retranslate();
@@ -711,9 +715,15 @@ void MainWindow::onEngineError(const QString& msg) {
 }
 
 void MainWindow::onOpenFiles() {
-    const QString filter = QStringLiteral(
-        "Media Files (*.mp4 *.mkv *.avi *.mov *.webm *.flv *.ts *.m2ts *.mpg *.mpeg *.wmv "
-        "*.mp3 *.aac *.flac *.ogg *.opus *.wav *.wma *.m4a *.alac *.ac3 *.dts);;All Files (*)");
+    QStringList patterns;
+    for (const QString& ext : playlist::PlaylistManager::supportedMediaExtensions()) {
+        patterns << QStringLiteral("*.%1").arg(ext);
+    }
+    patterns << QStringLiteral("*.m3u") << QStringLiteral("*.m3u8") << QStringLiteral("*.pls")
+             << QStringLiteral("*.xspf") << QStringLiteral("*.cue") << QStringLiteral("*.asx")
+             << QStringLiteral("*.wpl");
+    const QString filter = QStringLiteral("All Media & Playlists (%1);;All Files (*)")
+                               .arg(patterns.join(QLatin1Char(' ')));
     const QStringList files = QFileDialog::getOpenFileNames(this, QString(), QString(), filter);
     if (!files.isEmpty()) {
         openSources(files, false);
@@ -737,7 +747,9 @@ void MainWindow::onOpenUrl() {
 }
 
 void MainWindow::onLoadSubtitleFile() {
-    const QString filter = QStringLiteral("Subtitles (*.srt *.ass *.ssa *.vtt *.sub);;All (*)");
+    const QString filter = QStringLiteral(
+        "Subtitles (*.srt *.ass *.ssa *.vtt *.sub *.idx *.sup *.smi *.sami *.rt *.lrc "
+        "*.ttml *.dfxp *.usf *.jss *.mpl2 *.pjs);;All Files (*)");
     const QString file = QFileDialog::getOpenFileName(this, QString(), QString(), filter);
     if (!file.isEmpty()) {
         m_engine->addExternalSubtitle(file);
@@ -745,7 +757,8 @@ void MainWindow::onLoadSubtitleFile() {
 }
 
 void MainWindow::onLoadPlaylist() {
-    const QString filter = QStringLiteral("Playlists (*.m3u *.m3u8 *.pls);;All Files (*)");
+    const QString filter = QStringLiteral(
+        "Playlists (*.m3u *.m3u8 *.pls *.xspf *.cue *.asx *.wax *.wvx *.wpl);;All Files (*)");
     const QString file = QFileDialog::getOpenFileName(this, QString(), QString(), filter);
     if (!file.isEmpty()) {
         QString err;
@@ -758,8 +771,8 @@ void MainWindow::onLoadPlaylist() {
 }
 
 void MainWindow::onSavePlaylist() {
-    const QString filter =
-        QStringLiteral("M3U8 Playlist (*.m3u8);;M3U Playlist (*.m3u);;PLS Playlist (*.pls)");
+    const QString filter = QStringLiteral("M3U8 Playlist (*.m3u8);;M3U Playlist (*.m3u);;PLS "
+                                          "Playlist (*.pls);;XSPF Playlist (*.xspf)");
     const QString file =
         QFileDialog::getSaveFileName(this, QString(), QStringLiteral("playlist.m3u8"), filter);
     if (!file.isEmpty()) {
@@ -908,6 +921,11 @@ void MainWindow::onShowSettings() {
         m_engine->setHwAccelMode(m_settings->hwAccelMode());
         updateViewportMode();
     });
+    dlg.exec();
+}
+
+void MainWindow::onShowFormats() {
+    FormatsDialog dlg(m_engine, m_i18n, this);
     dlg.exec();
 }
 

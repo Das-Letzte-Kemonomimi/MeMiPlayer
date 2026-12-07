@@ -60,6 +60,7 @@ class MainWindow final : public QMainWindow {
     void onShowSubtitleSettings();
     void onShowConvertDialog();
     void onShowSettings();
+    void onShowFormats();
     void onShowAbout();
 
     void onContextMenuRequested(const QPoint& globalPos);
@@ -153,6 +154,7 @@ class MainWindow final : public QMainWindow {
     QAction* m_savePlaylistAct = nullptr;
     QAction* m_clearPlaylistAct = nullptr;
     QAction* m_settingsAct = nullptr;
+    QAction* m_formatsAct = nullptr;
     QAction* m_aboutAct = nullptr;
     QAction* m_themeDarkAct = nullptr;
     QAction* m_themeLightAct = nullptr;

@@ -9,6 +9,11 @@
 
 namespace memi::engine {
 
+struct CodecEntry {
+    QString codec;
+    QString description;
+};
+
 /**
  * @brief libmpv-backed implementation of IPlayerEngine with OpenGL render context support.
  */
@@ -20,6 +25,9 @@ class MpvPlayerEngine final : public IPlayerEngine {
     ~MpvPlayerEngine() override;
 
     bool isInitialized() const { return m_mpv != nullptr; }
+
+    QList<CodecEntry> supportedDecoders() const;
+    QList<QString> supportedDemuxers() const;
 
     // OpenGL render context lifecycle (called from VideoWidget on the GL thread)
     bool initRenderContext(void* (*getProcAddress)(void*, const char*), void* procAddressCtx);

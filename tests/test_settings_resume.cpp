@@ -8,6 +8,7 @@
 #include <QTemporaryDir>
 #include <QtTest>
 
+#include <clocale>
 #include <cmath>
 #include <vector>
 
@@ -123,6 +124,12 @@ class TestSettingsResume : public QObject {
             maxVal = std::max(maxVal, v);
         }
         QVERIFY(maxVal > 0.3f);
+
+        std::setlocale(LC_NUMERIC, "C");
+        MpvPlayerEngine engine;
+        QVERIFY(engine.isInitialized());
+        QVERIFY(!engine.supportedDecoders().isEmpty());
+        QVERIFY(!engine.supportedDemuxers().isEmpty());
     }
 };
 

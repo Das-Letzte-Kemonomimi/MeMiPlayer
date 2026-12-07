@@ -157,6 +157,8 @@ set(MEMIPLAYER_APP_SOURCES
     src/ui/SettingsDialog.cpp
     src/ui/AboutDialog.h
     src/ui/AboutDialog.cpp
+    src/ui/FormatsDialog.h
+    src/ui/FormatsDialog.cpp
     src/ui/MainWindow.h
     src/ui/MainWindow.cpp
     resources/resources.qrc

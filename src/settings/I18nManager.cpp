@@ -75,6 +75,7 @@ const QHash<QString, QString>& I18nManager::polishTable() {
         {QStringLiteral("action.load_playlist"), QStringLiteral("Wczytaj playlistę...")},
         {QStringLiteral("action.clear_playlist"), QStringLiteral("Wyczyść playlistę")},
         {QStringLiteral("action.settings"), QStringLiteral("Ustawienia i skróty...")},
+        {QStringLiteral("action.formats"), QStringLiteral("Obsługiwane formaty i kodeki...")},
         {QStringLiteral("action.about"), QStringLiteral("O programie MeMiPlayer")},
         {QStringLiteral("action.theme_dark"), QStringLiteral("Ciemny")},
         {QStringLiteral("action.theme_light"), QStringLiteral("Jasny")},
@@ -174,6 +175,14 @@ const QHash<QString, QString>& I18nManager::polishTable() {
          QStringLiteral(
              "Lekki, wieloplatformowy odtwarzacz multimedialny oparty o Qt 6 i libmpv (FFmpeg).\n"
              "Licencja: GNU GPL v3.0 or later.")},
+        {QStringLiteral("dlg.formats.title"), QStringLiteral("Obsługiwane formaty i kodeki")},
+        {QStringLiteral("dlg.formats.summary"),
+         QStringLiteral(
+             "Aktywny silnik FFmpeg/libmpv udostępnia %1 dekoderów oraz %2 kontenerów/demukserów "
+             "(w tym M3U/M3U8/PLS/XSPF/CUE/ASX/WPL, SRT/ASS/VTT/SUB/SUP/LRC, DVD/BD/ISO oraz "
+             "yt-dlp).")},
+        {QStringLiteral("dlg.formats.search"),
+         QStringLiteral("Szukaj kodeka lub kontenera (np. av1, flac, matroska, dsd)...")},
         {QStringLiteral("common.close"), QStringLiteral("Zamknij")},
         {QStringLiteral("common.ok"), QStringLiteral("OK")},
         {QStringLiteral("common.cancel"), QStringLiteral("Anuluj")},
@@ -232,6 +241,7 @@ const QHash<QString, QString>& I18nManager::englishTable() {
         {QStringLiteral("action.load_playlist"), QStringLiteral("Load Playlist...")},
         {QStringLiteral("action.clear_playlist"), QStringLiteral("Clear Playlist")},
         {QStringLiteral("action.settings"), QStringLiteral("Settings & Shortcuts...")},
+        {QStringLiteral("action.formats"), QStringLiteral("Supported Formats & Codecs...")},
         {QStringLiteral("action.about"), QStringLiteral("About MeMiPlayer")},
         {QStringLiteral("action.theme_dark"), QStringLiteral("Dark")},
         {QStringLiteral("action.theme_light"), QStringLiteral("Light")},
@@ -327,6 +337,14 @@ const QHash<QString, QString>& I18nManager::englishTable() {
          QStringLiteral("Lightweight cross-platform universal media player powered by Qt 6 and "
                         "libmpv (FFmpeg).\n"
                         "License: GNU GPL v3.0 or later.")},
+        {QStringLiteral("dlg.formats.title"), QStringLiteral("Supported Formats & Codecs")},
+        {QStringLiteral("dlg.formats.summary"),
+         QStringLiteral(
+             "Active FFmpeg/libmpv backend exposes %1 decoders and %2 containers/demuxers "
+             "(plus M3U/M3U8/PLS/XSPF/CUE/ASX/WPL, SRT/ASS/VTT/SUB/SUP/LRC, DVD/BD/ISO, and "
+             "yt-dlp).")},
+        {QStringLiteral("dlg.formats.search"),
+         QStringLiteral("Filter codecs or containers (e.g. av1, flac, matroska, dsd)...")},
         {QStringLiteral("common.close"), QStringLiteral("Close")},
         {QStringLiteral("common.ok"), QStringLiteral("OK")},
         {QStringLiteral("common.cancel"), QStringLiteral("Cancel")},

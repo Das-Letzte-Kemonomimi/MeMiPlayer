@@ -70,7 +70,49 @@ class TestPlaylistParser : public QObject {
         QVERIFY(PlaylistParser::isPlaylistExtension(QStringLiteral("foo.m3u")));
         QVERIFY(PlaylistParser::isPlaylistExtension(QStringLiteral("foo.M3U8")));
         QVERIFY(PlaylistParser::isPlaylistExtension(QStringLiteral("foo.pls")));
+        QVERIFY(PlaylistParser::isPlaylistExtension(QStringLiteral("foo.xspf")));
+        QVERIFY(PlaylistParser::isPlaylistExtension(QStringLiteral("album.cue")));
+        QVERIFY(PlaylistParser::isPlaylistExtension(QStringLiteral("stream.asx")));
+        QVERIFY(PlaylistParser::isPlaylistExtension(QStringLiteral("list.wpl")));
         QVERIFY(!PlaylistParser::isPlaylistExtension(QStringLiteral("video.mkv")));
+    }
+
+    void testXspfCueAsxWpl() {
+        const QList<MediaItem> seed{
+            MediaItem::fromSource(QStringLiteral("/music/track.dsf"), QStringLiteral("HiRes"),
+                                  180.0),
+            MediaItem::fromSource(QStringLiteral("https://stream.example.org/live.ts"),
+                                  QStringLiteral("Live"), -1.0),
+        };
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const QString xspfPath = tmp.filePath(QStringLiteral("mix.xspf"));
+        QVERIFY(PlaylistParser::writeFile(xspfPath, seed));
+        const auto xspfReloaded = PlaylistParser::parseFile(xspfPath);
+        QCOMPARE(xspfReloaded.size(), 2);
+        QCOMPARE(xspfReloaded[0].title, QStringLiteral("HiRes"));
+        QCOMPARE(xspfReloaded[0].durationSeconds, 180.0);
+
+        const QString cue = QStringLiteral("PERFORMER \"Artist\"\n"
+                                           "TITLE \"Album\"\n"
+                                           "FILE \"album.flac\" WAVE\n"
+                                           "  TRACK 01 AUDIO\n"
+                                           "    INDEX 01 00:00:00\n");
+        const auto cueItems = PlaylistParser::parseContent(cue, QStringLiteral("/rips"));
+        QCOMPARE(cueItems.size(), 1);
+        QCOMPARE(cueItems[0].source, QStringLiteral("/rips/album.flac"));
+
+        const QString asx =
+            QStringLiteral("<asx version=\"3.0\"><entry><ref href=\"clip.wmv\"/></entry></asx>");
+        const auto asxItems = PlaylistParser::parseContent(asx, QStringLiteral("/vid"));
+        QCOMPARE(asxItems.size(), 1);
+        QCOMPARE(asxItems[0].source, QStringLiteral("/vid/clip.wmv"));
+
+        const QString wpl = QStringLiteral("<?wpl version=\"1.0\"?><smil><body><seq><media "
+                                           "src=\"song.wma\"/></seq></body></smil>");
+        const auto wplItems = PlaylistParser::parseContent(wpl, QStringLiteral("/aud"));
+        QCOMPARE(wplItems.size(), 1);
+        QCOMPARE(wplItems[0].source, QStringLiteral("/aud/song.wma"));
     }
 };
 

@@ -7,10 +7,10 @@
 
 namespace memi::playlist {
 
-enum class PlaylistFormat { Auto, M3u, Pls };
+enum class PlaylistFormat { Auto, M3u, Pls, Xspf, Cue, Asx, Wpl };
 
 /**
- * @brief Reads and writes M3U/M3U8 and PLS playlists.
+ * @brief Reads and writes M3U/M3U8, PLS, XSPF, CUE, ASX, and WPL playlists.
  */
 class PlaylistParser {
   public:
@@ -23,6 +23,7 @@ class PlaylistParser {
                           QString* errorOut = nullptr);
     static QString serializeM3u(const QList<MediaItem>& items);
     static QString serializePls(const QList<MediaItem>& items);
+    static QString serializeXspf(const QList<MediaItem>& items);
 
     static bool isPlaylistExtension(const QString& filePath);
 };

@@ -6,8 +6,18 @@
     "author": "Das Letzte Kemonomimi",
     "isDev": true,
     "isLatest": false,
-    "added": [],
-    "changed": [],
+    "added": [
+      {
+        "en": "Added support for XSPF, CUE, ASX, and WPL playlists, 120+ media/lossless/DSD/tracker/disc extensions, DVD/Blu-ray ISO and BDMV/VIDEO_TS folders, and a searchable Supported Formats & Codecs inspector under Help.",
+        "pl": "Dodano obsługę playlist XSPF, CUE, ASX i WPL, ponad 120 rozszerzeń wideo/audio/DSD/tracker/płyt, folderów BDMV/VIDEO_TS i obrazów ISO oraz wyszukiwarkę obsługiwanych formatów i kodeków w menu Pomoc."
+      }
+    ],
+    "changed": [
+      {
+        "en": "Expanded libmpv auto-detection for external subtitle/audio tracks, multichannel downmixing, and animated image formats.",
+        "pl": "Rozszerzono automatyczne wykrywanie zewnętrznych napisów i ścieżek audio, downmix dźwięku wielokanałowego oraz odtwarzanie animowanych obrazów."
+      }
+    ],
     "fixed": []
   },
   {

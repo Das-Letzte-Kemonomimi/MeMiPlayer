@@ -13,12 +13,13 @@
 
 ## Key Features
 
-- **Universal Playback**: H.264, H.265/HEVC, AV1, VP8, VP9, MPEG-1/2/4, WMV, ProRes, DivX/Xvid; MP3, AAC, FLAC, OGG/Vorbis, Opus, WAV, WMA, ALAC, AC3, DTS; MP4, MKV, AVI, MOV, WebM, FLV, TS, OGG.
+- **Universal Playback**: H.264, H.265/HEVC, AV1, VP8, VP9, MPEG-1/2/4, WMV, RealVideo, MXF, ProRes, DivX/Xvid; MP3, AAC, FLAC, OGG/Vorbis, Opus, WAV, WMA, ALAC, AC3, E-AC3, TrueHD, DTS/DTS-HD, APE, WavPack, DSD (`DSF`/`DFF`), Tracker/Chiptune (`MOD`/`XM`/`S3M`/`IT`/`VGM`/`SPC`/`NSF`/`SID`), MIDI; MP4, MKV, AVI, MOV, WebM, FLV, TS/M2TS, OGG, ISO/DVD/Blu-ray (`VIDEO_TS`/`BDMV`), animated GIF/APNG/WebP/AVIF.
+- **Format & Codec Inspector**: Built-in searchable dialog (`Help → Supported Formats & Codecs`) listing every active FFmpeg/libmpv decoder and demuxer at runtime.
 - **Hardware Acceleration**: `d3d11va` / `dxva2` (Windows), `vaapi` / `vdpau` (Linux), `videotoolbox` (macOS), `nvdec` (NVIDIA).
 - **Subtitles & Sync**: SRT, ASS/SSA, VTT, SUB, embedded MKV subtitles; font family, size, color, delay offset, audio delay offset.
 - **Transport & Seeking**: Seek bar with hover frame preview thumbnails and chapter markers, pitch-preserving playback speed (`0.25x–4.0x`), resume last playback position.
 - **Audio & Video DSP**: 10-band graphic equalizer + dynamic volume normalization, brightness/contrast/saturation/deinterlacing/aspect ratio controls.
-- **Playlists & Queue**: Read/write M3U, M3U8, PLS; shuffle, repeat (Off / All / One), drag & drop, CLI arguments, desktop file associations.
+- **Playlists & Queue**: Read/write M3U, M3U8, PLS, XSPF; read CUE, ASX, WPL; shuffle, repeat (Off / All / One), drag & drop, CLI arguments, desktop file associations.
 - **Stage 2 Extras**: Real-time 32-band FFT audio visualizer, network & YouTube streaming via `yt-dlp`, FFmpeg stream recording/conversion dialog, configurable shortcuts, Dark/Light themes, Polish & English UI.
 
 ---

@@ -69,6 +69,13 @@ class TestPlaylistManager : public QObject {
         QVERIFY(PlaylistManager::isSupportedMediaFile(QStringLiteral("song.FLAC")));
         QVERIFY(PlaylistManager::isSupportedMediaFile(QStringLiteral("stream.ts")));
         QVERIFY(PlaylistManager::isSupportedMediaFile(QStringLiteral("audio.opus")));
+        QVERIFY(PlaylistManager::isSupportedMediaFile(QStringLiteral("master.dsf")));
+        QVERIFY(PlaylistManager::isSupportedMediaFile(QStringLiteral("archive.ape")));
+        QVERIFY(PlaylistManager::isSupportedMediaFile(QStringLiteral("broadcast.mxf")));
+        QVERIFY(PlaylistManager::isSupportedMediaFile(QStringLiteral("disc.iso")));
+        QVERIFY(PlaylistManager::isSupportedMediaFile(QStringLiteral("chip.xm")));
+        QVERIFY(PlaylistManager::isSupportedMediaFile(QStringLiteral("retro.vgm")));
+        QVERIFY(PlaylistManager::isSupportedMediaFile(QStringLiteral("anim.avif")));
         QVERIFY(!PlaylistManager::isSupportedMediaFile(QStringLiteral("notes.txt")));
     }
 };
