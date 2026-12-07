@@ -43,7 +43,7 @@ QHash<QString, QString> loadLanguageTable(const QString& langCode) {
         }
         const QJsonObject obj = doc.object();
         table.reserve(obj.size());
-        for (auto it = obj.cbegin(); it != obj.cend(); ++it) {
+        for (auto it = obj.constBegin(); it != obj.constEnd(); ++it) {
             if (it.value().isString()) {
                 table.insert(it.key(), it.value().toString());
             }

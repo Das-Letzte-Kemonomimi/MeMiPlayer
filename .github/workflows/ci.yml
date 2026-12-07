@@ -90,7 +90,6 @@ jobs:
           host: 'windows'
           target: 'desktop'
           arch: 'win64_msvc2022_64'
-          modules: 'qtsvg'
           install-deps: 'false'
 
       - name: Setup MSVC developer environment
@@ -175,7 +174,10 @@ jobs:
       - name: Configure & Build (CMake)
         run: |
           QT_PREFIX="$(brew --prefix qt@6)"
-          cmake -B build-macos -G Ninja -DCMAKE_BUILD_TYPE=Release -DMEMIPLAYER_BUILD_TESTS=ON -DCMAKE_PREFIX_PATH="$QT_PREFIX"
+          MPV_PREFIX="$(brew --prefix mpv)"
+          cmake -B build-macos -G Ninja -DCMAKE_BUILD_TYPE=Release -DMEMIPLAYER_BUILD_TESTS=ON \
+            -DCMAKE_PREFIX_PATH="$QT_PREFIX;$MPV_PREFIX" \
+            -DCMAKE_LIBRARY_PATH="$MPV_PREFIX/lib"
           cmake --build build-macos --parallel
 
       - name: Run unit tests (CTest)
