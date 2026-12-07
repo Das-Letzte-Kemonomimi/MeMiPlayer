@@ -2,6 +2,8 @@
 
 #include <QtTest>
 
+#include <memory>
+
 using namespace memi::playlist;
 
 class TestPlaylistManager : public QObject {
@@ -25,6 +27,17 @@ class TestPlaylistManager : public QObject {
         QVERIFY(mgr.moveItem(3, 1));
         QCOMPARE(mgr.model()->itemAt(1).source, QStringLiteral("c.flac"));
 
+        // Drag & drop reorder simulation via mimeData / dropMimeData
+        QVERIFY(mgr.model()->flags(mgr.model()->index(0)).testFlag(Qt::ItemIsDragEnabled));
+        QVERIFY(mgr.model()->flags(QModelIndex()).testFlag(Qt::ItemIsDropEnabled));
+        std::unique_ptr<QMimeData> mime(mgr.model()->mimeData({mgr.model()->index(0)}));
+        QVERIFY(mime != nullptr);
+        QVERIFY(!mgr.model()->dropMimeData(mime.get(), Qt::MoveAction, 3, 0, QModelIndex()));
+        QCOMPARE(mgr.count(), 4);
+        QCOMPARE(mgr.model()->itemAt(2).source, QStringLiteral("a.mp4"));
+        QCOMPARE(mgr.currentIndex(), 2);
+
+        QVERIFY(mgr.moveItem(2, 0));
         mgr.removeAt(1);
         QCOMPARE(mgr.count(), 3);
         QCOMPARE(mgr.currentIndex(), 0);

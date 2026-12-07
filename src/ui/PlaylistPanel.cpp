@@ -26,6 +26,11 @@ PlaylistPanel::PlaylistPanel(playlist::PlaylistManager* manager, settings::I18nM
     m_listView->setModel(m_manager->model());
     m_listView->setAlternatingRowColors(false);
     m_listView->setSelectionMode(QAbstractItemView::SingleSelection);
+    m_listView->setDragEnabled(true);
+    m_listView->setAcceptDrops(true);
+    m_listView->setDropIndicatorShown(true);
+    m_listView->setDragDropMode(QAbstractItemView::InternalMove);
+    m_listView->setDefaultDropAction(Qt::MoveAction);
     m_listView->setContextMenuPolicy(Qt::CustomContextMenu);
     root->addWidget(m_listView, 1);
 
