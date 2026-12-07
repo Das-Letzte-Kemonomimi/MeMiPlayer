@@ -9,7 +9,7 @@
   <p><strong>Lekki, szybki, wieloplatformowy odtwarzacz multimedialny (Windows, Linux, macOS) napisany w C++20, Qt 6 i libmpv/FFmpeg — odtwarza praktycznie każdy format audio, wideo, płyt, napisów i strumieni sieciowych bez instalowania zewnętrznych kodeków.</strong></p>
 
   <p>
-    <a href="https://github.com/Das-Letzte-Kemonomimi/MeMiPlayer/releases/tag/v1.0.0"><img src="https://img.shields.io/badge/wydanie-v1.0.0-7c5cff.svg?style=for-the-badge" alt="Wydanie v1.0.0" /></a>
+    <a href="https://github.com/Das-Letzte-Kemonomimi/MeMiPlayer/releases/tag/v1.0.1"><img src="https://img.shields.io/badge/wydanie-v1.0.1-7c5cff.svg?style=for-the-badge" alt="Wydanie v1.0.1" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/licencja-GPL--3.0--or--later-38bdf8.svg?style=for-the-badge" alt="Licencja GPL-3.0-or-later" /></a>
     <a href="#"><img src="https://img.shields.io/badge/platforma-Windows_%7C_Linux_%7C_macOS-34d399.svg?style=for-the-badge" alt="Platforma" /></a>
     <a href="#"><img src="https://img.shields.io/badge/stos-C%2B%2B20_%7C_Qt_6-41cd52.svg?style=for-the-badge" alt="C++20 Qt 6" /></a>
@@ -137,7 +137,7 @@ ctest --test-dir build --output-on-failure
 ```
 Pakowanie na Linuksie:
 - **AppImage**: `bash packaging/appimage/build-appimage.sh`
-- **Przenośne archiwum `.tar.gz`**: `bash packaging/portable/build-portable.sh dist/MeMiPlayer_1.0.0_amd64.AppImage dist 1.0.0`
+- **Przenośne archiwum `.tar.gz`**: `bash packaging/portable/build-portable.sh dist/MeMiPlayer_1.0.1_amd64.AppImage dist 1.0.1`
 - **Paczka `.deb`**: `cpack --config build/CPackConfig.cmake -G DEB`
 
 ### Windows (MSVC + vcpkg)

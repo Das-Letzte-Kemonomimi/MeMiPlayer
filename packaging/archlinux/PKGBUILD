@@ -1,5 +1,5 @@
 pkgname=memiplayer
-pkgver=1.0.0
+pkgver=1.0.1
 pkgrel=1
 pkgdesc="Universal cross-platform media player powered by Qt 6 and libmpv"
 arch=('x86_64')
