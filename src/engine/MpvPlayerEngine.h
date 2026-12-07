@@ -77,6 +77,8 @@ class MpvPlayerEngine final : public IPlayerEngine {
 
     [[nodiscard]] static QString hwAccelToMpvString(HwAccelMode mode);
     [[nodiscard]] static QString replayGainToMpvString(ReplayGainMode mode);
+    [[nodiscard]] static QString toneMappingToMpvString(ToneMappingMode mode);
+    [[nodiscard]] static double zoomPercentToMpvLog2(int zoomPercent);
     [[nodiscard]] static QString buildEqualizerFilterString(const AudioEqualizerSettings& eq);
 
   signals:
