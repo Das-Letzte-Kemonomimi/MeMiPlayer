@@ -10,6 +10,7 @@
 #include <QOpenGLContext>
 #include <QOpenGLFunctions>
 #include <QUrl>
+#include <QWheelEvent>
 
 namespace memi::engine {
 
@@ -64,6 +65,44 @@ void VideoWidget::resizeGL(int w, int h) {
     Q_UNUSED(h);
 }
 
+void VideoWidget::mousePressEvent(QMouseEvent* event) {
+    if (event->button() == Qt::MiddleButton) {
+        emit middleClicked();
+        event->accept();
+        return;
+    }
+    if (m_dragMoveEnabled && event->button() == Qt::LeftButton) {
+        m_dragging = true;
+        m_lastGlobalPos = event->globalPosition().toPoint();
+        event->accept();
+        return;
+    }
+    QOpenGLWidget::mousePressEvent(event);
+}
+
+void VideoWidget::mouseMoveEvent(QMouseEvent* event) {
+    if (m_dragging && m_dragMoveEnabled && (event->buttons() & Qt::LeftButton)) {
+        const QPoint cur = event->globalPosition().toPoint();
+        const QPoint delta = cur - m_lastGlobalPos;
+        m_lastGlobalPos = cur;
+        if (!delta.isNull()) {
+            emit dragMoveRequested(delta);
+        }
+        event->accept();
+        return;
+    }
+    QOpenGLWidget::mouseMoveEvent(event);
+}
+
+void VideoWidget::mouseReleaseEvent(QMouseEvent* event) {
+    if (m_dragging && event->button() == Qt::LeftButton) {
+        m_dragging = false;
+        event->accept();
+        return;
+    }
+    QOpenGLWidget::mouseReleaseEvent(event);
+}
+
 void VideoWidget::mouseDoubleClickEvent(QMouseEvent* event) {
     if (event->button() == Qt::LeftButton) {
         emit doubleClicked();
@@ -71,6 +110,19 @@ void VideoWidget::mouseDoubleClickEvent(QMouseEvent* event) {
         return;
     }
     QOpenGLWidget::mouseDoubleClickEvent(event);
+}
+
+void VideoWidget::wheelEvent(QWheelEvent* event) {
+    QPoint delta = event->angleDelta();
+    if (delta.isNull() && !event->pixelDelta().isNull()) {
+        delta = event->pixelDelta() * 2;
+    }
+    if (!delta.isNull()) {
+        emit wheelScrolled(delta.y(), delta.x(), event->modifiers());
+        event->accept();
+        return;
+    }
+    QOpenGLWidget::wheelEvent(event);
 }
 
 void VideoWidget::contextMenuEvent(QContextMenuEvent* event) {

@@ -79,11 +79,21 @@ QString MediaConverter::replaceExtension(const QString& filePath, const QString&
 }
 
 QStringList MediaConverter::buildFfmpegArgs(const QString& inputSource, const QString& outputFile,
-                                            ConvertFormat format, ConvertQuality quality) {
+                                            ConvertFormat format, ConvertQuality quality,
+                                            double startSeconds, double endSeconds) {
     QStringList args = {
-        QStringLiteral("-nostdin"), QStringLiteral("-y"), QStringLiteral("-hide_banner"),
-        QStringLiteral("-i"),       inputSource,
+        QStringLiteral("-nostdin"),
+        QStringLiteral("-y"),
+        QStringLiteral("-hide_banner"),
     };
+    const double effectiveStart = (startSeconds > 0.0) ? startSeconds : 0.0;
+    if (startSeconds > 0.0) {
+        args << QStringLiteral("-ss") << QString::number(startSeconds, 'f', 3);
+    }
+    args << QStringLiteral("-i") << inputSource;
+    if (endSeconds > effectiveStart) {
+        args << QStringLiteral("-t") << QString::number(endSeconds - effectiveStart, 'f', 3);
+    }
 
     const QString h264Crf =
         (quality == ConvertQuality::High)
@@ -209,7 +219,7 @@ double MediaConverter::parseFfmpegTimeSeconds(const QString& line) {
 
 bool MediaConverter::start(const QString& inputSource, const QString& outputFile,
                            ConvertFormat format, ConvertQuality quality,
-                           double totalDurationSeconds) {
+                           double totalDurationSeconds, double startSeconds, double endSeconds) {
     if (isRunning()) {
         return false;
     }
@@ -219,7 +229,9 @@ bool MediaConverter::start(const QString& inputSource, const QString& outputFile
     }
 
     QDir().mkpath(QFileInfo(outputFile).absolutePath());
-    m_totalDuration = totalDurationSeconds;
+    const double startClamped = (startSeconds > 0.0) ? startSeconds : 0.0;
+    m_totalDuration =
+        (endSeconds > startClamped) ? (endSeconds - startClamped) : totalDurationSeconds;
     m_cancelled = false;
 
     auto* proc = new QProcess(this);
@@ -257,8 +269,8 @@ bool MediaConverter::start(const QString& inputSource, const QString& outputFile
                 emit finished(ok, msg);
             });
 
-    proc->start(QStringLiteral("ffmpeg"),
-                buildFfmpegArgs(inputSource, outputFile, format, quality));
+    proc->start(QStringLiteral("ffmpeg"), buildFfmpegArgs(inputSource, outputFile, format, quality,
+                                                          startSeconds, endSeconds));
     return proc->waitForStarted(3000);
 }
 

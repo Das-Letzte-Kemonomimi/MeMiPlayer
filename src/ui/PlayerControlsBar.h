@@ -35,7 +35,9 @@ class PlayerControlsBar final : public QWidget {
     void setRepeatMode(playlist::RepeatMode mode);
     void setPlaylistVisible(bool visible);
     void setMiniMode(bool mini);
+    void setPipMode(bool pip);
     void setAlwaysOnTop(bool onTop);
+    void setAbLoopState(bool hasA, bool hasB, const QString& summary = {});
     void setMediaInfo(const QString& title, const QString& detailTag = {});
     void setDspStatus(bool eqActive, bool compActive, bool normActive, const QString& hwLabel);
     void retranslate();
@@ -54,9 +56,12 @@ class PlayerControlsBar final : public QWidget {
     void repeatCycled();
     void equalizerClicked();
     void videoEffectsClicked();
+    void abLoopClicked();
+    void exportClipClicked();
     void convertClicked();
     void playlistToggled();
     void miniPlayerToggled();
+    void pipToggled();
     void alwaysOnTopToggled();
     void fullscreenToggled();
 
@@ -86,10 +91,13 @@ class PlayerControlsBar final : public QWidget {
 
     QToolButton* m_eqBtn = nullptr;
     QToolButton* m_fxBtn = nullptr;
+    QToolButton* m_abBtn = nullptr;
+    QToolButton* m_clipBtn = nullptr;
     QToolButton* m_convertBtn = nullptr;
     QToolButton* m_playlistBtn = nullptr;
     QToolButton* m_onTopBtn = nullptr;
     QToolButton* m_miniBtn = nullptr;
+    QToolButton* m_pipBtn = nullptr;
     QToolButton* m_fullscreenBtn = nullptr;
 
     engine::PlaybackState m_state = engine::PlaybackState::Stopped;

@@ -61,8 +61,8 @@ class MediaConverter final : public QObject {
 
     [[nodiscard]] bool isRunning() const;
     bool start(const QString& inputSource, const QString& outputFile, ConvertFormat format,
-               ConvertQuality quality = ConvertQuality::Balanced,
-               double totalDurationSeconds = 0.0);
+               ConvertQuality quality = ConvertQuality::Balanced, double totalDurationSeconds = 0.0,
+               double startSeconds = -1.0, double endSeconds = -1.0);
     void cancel();
 
     [[nodiscard]] static QList<ConvertFormatSpec> allFormats();
@@ -71,7 +71,8 @@ class MediaConverter final : public QObject {
                                                   const QString& newExtension);
     [[nodiscard]] static QStringList
     buildFfmpegArgs(const QString& inputSource, const QString& outputFile, ConvertFormat format,
-                    ConvertQuality quality = ConvertQuality::Balanced);
+                    ConvertQuality quality = ConvertQuality::Balanced, double startSeconds = -1.0,
+                    double endSeconds = -1.0);
     [[nodiscard]] static double parseFfmpegTimeSeconds(const QString& line);
 
   signals:

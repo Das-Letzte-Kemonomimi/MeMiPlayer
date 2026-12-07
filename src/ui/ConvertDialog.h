@@ -6,6 +6,7 @@
 #include <QButtonGroup>
 #include <QComboBox>
 #include <QDialog>
+#include <QDoubleSpinBox>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
@@ -22,7 +23,8 @@ class ConvertDialog final : public QDialog {
 
   public:
     ConvertDialog(const QString& initialSource, double durationSeconds, settings::I18nManager* i18n,
-                  QWidget* parent = nullptr);
+                  QWidget* parent = nullptr, double initialStartSec = -1.0,
+                  double initialEndSec = -1.0);
 
   private slots:
     void onStartClicked();
@@ -43,6 +45,8 @@ class ConvertDialog final : public QDialog {
 
     QLineEdit* m_sourceEdit = nullptr;
     QLineEdit* m_destEdit = nullptr;
+    QDoubleSpinBox* m_startSpin = nullptr;
+    QDoubleSpinBox* m_endSpin = nullptr;
     QToolButton* m_videoTabBtn = nullptr;
     QToolButton* m_audioTabBtn = nullptr;
     QButtonGroup* m_presetGroup = nullptr;

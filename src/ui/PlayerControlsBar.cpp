@@ -98,10 +98,13 @@ PlayerControlsBar::PlayerControlsBar(settings::I18nManager* i18n, QWidget* paren
 
     m_eqBtn = makeBtn(QStringLiteral("EQ"));
     m_fxBtn = makeBtn(QStringLiteral("FX"));
+    m_abBtn = makeBtn(QStringLiteral("A-B"), true);
+    m_clipBtn = makeBtn(QStringLiteral("✂"));
     m_convertBtn = makeBtn(QStringLiteral("⇄"));
     m_playlistBtn = makeBtn(QStringLiteral("☰"), true);
     m_onTopBtn = makeBtn(QStringLiteral("📌"), true);
     m_miniBtn = makeBtn(QStringLiteral("❐"), true);
+    m_pipBtn = makeBtn(QStringLiteral("PiP"), true);
     m_fullscreenBtn = makeBtn(QStringLiteral("⛶"));
 
     btnRow->addWidget(m_shuffleBtn);
@@ -119,10 +122,13 @@ PlayerControlsBar::PlayerControlsBar(settings::I18nManager* i18n, QWidget* paren
     btnRow->addSpacing(4);
     btnRow->addWidget(m_eqBtn);
     btnRow->addWidget(m_fxBtn);
+    btnRow->addWidget(m_abBtn);
+    btnRow->addWidget(m_clipBtn);
     btnRow->addWidget(m_convertBtn);
     btnRow->addWidget(m_playlistBtn);
     btnRow->addWidget(m_onTopBtn);
     btnRow->addWidget(m_miniBtn);
+    btnRow->addWidget(m_pipBtn);
     btnRow->addWidget(m_fullscreenBtn);
 
     root->addLayout(btnRow);
@@ -146,10 +152,13 @@ PlayerControlsBar::PlayerControlsBar(settings::I18nManager* i18n, QWidget* paren
             [this](int idx) { emit speedSelected(m_speedCombo->itemData(idx).toDouble()); });
     connect(m_eqBtn, &QToolButton::clicked, this, &PlayerControlsBar::equalizerClicked);
     connect(m_fxBtn, &QToolButton::clicked, this, &PlayerControlsBar::videoEffectsClicked);
+    connect(m_abBtn, &QToolButton::clicked, this, &PlayerControlsBar::abLoopClicked);
+    connect(m_clipBtn, &QToolButton::clicked, this, &PlayerControlsBar::exportClipClicked);
     connect(m_convertBtn, &QToolButton::clicked, this, &PlayerControlsBar::convertClicked);
     connect(m_playlistBtn, &QToolButton::clicked, this, &PlayerControlsBar::playlistToggled);
     connect(m_onTopBtn, &QToolButton::clicked, this, &PlayerControlsBar::alwaysOnTopToggled);
     connect(m_miniBtn, &QToolButton::clicked, this, &PlayerControlsBar::miniPlayerToggled);
+    connect(m_pipBtn, &QToolButton::clicked, this, &PlayerControlsBar::pipToggled);
     connect(m_fullscreenBtn, &QToolButton::clicked, this, &PlayerControlsBar::fullscreenToggled);
 
     retranslate();
@@ -300,9 +309,31 @@ void PlayerControlsBar::setMiniMode(bool mini) {
     m_speedCombo->setVisible(!mini);
     m_eqBtn->setVisible(!mini);
     m_fxBtn->setVisible(!mini);
+    m_abBtn->setVisible(!mini);
+    m_clipBtn->setVisible(!mini);
     m_convertBtn->setVisible(!mini);
     m_playlistBtn->setVisible(!mini);
     m_volumeLabel->setVisible(!mini);
+}
+
+void PlayerControlsBar::setPipMode(bool pip) {
+    m_pipBtn->setChecked(pip);
+}
+
+void PlayerControlsBar::setAbLoopState(bool hasA, bool hasB, const QString& summary) {
+    m_abBtn->setChecked(hasA);
+    if (!hasA) {
+        m_abBtn->setText(QStringLiteral("A-B"));
+    } else if (!hasB) {
+        m_abBtn->setText(QStringLiteral("A→…"));
+    } else {
+        m_abBtn->setText(QStringLiteral("A↔B"));
+    }
+    if (!summary.isEmpty()) {
+        m_abBtn->setToolTip(summary);
+    } else if (m_i18n) {
+        m_abBtn->setToolTip(m_i18n->trKey(QStringLiteral("ctrl.ab_loop")));
+    }
 }
 
 void PlayerControlsBar::setAlwaysOnTop(bool onTop) {
@@ -348,6 +379,10 @@ void PlayerControlsBar::retranslate() {
     m_eqBtn->setAccessibleName(m_eqBtn->toolTip());
     m_fxBtn->setToolTip(m_i18n->trKey(QStringLiteral("action.video_effects")));
     m_fxBtn->setAccessibleName(m_fxBtn->toolTip());
+    m_abBtn->setToolTip(m_i18n->trKey(QStringLiteral("ctrl.ab_loop")));
+    m_abBtn->setAccessibleName(m_abBtn->toolTip());
+    m_clipBtn->setToolTip(m_i18n->trKey(QStringLiteral("ctrl.export_clip")));
+    m_clipBtn->setAccessibleName(m_clipBtn->toolTip());
     m_convertBtn->setToolTip(m_i18n->trKey(QStringLiteral("action.convert")));
     m_convertBtn->setAccessibleName(m_convertBtn->toolTip());
     m_playlistBtn->setToolTip(m_i18n->trKey(QStringLiteral("ctrl.playlist")));
@@ -356,6 +391,8 @@ void PlayerControlsBar::retranslate() {
     m_onTopBtn->setAccessibleName(m_onTopBtn->toolTip());
     m_miniBtn->setToolTip(m_i18n->trKey(QStringLiteral("ctrl.mini")));
     m_miniBtn->setAccessibleName(m_miniBtn->toolTip());
+    m_pipBtn->setToolTip(m_i18n->trKey(QStringLiteral("ctrl.pip")));
+    m_pipBtn->setAccessibleName(m_pipBtn->toolTip());
     m_fullscreenBtn->setToolTip(m_i18n->trKey(QStringLiteral("ctrl.fullscreen")));
     m_fullscreenBtn->setAccessibleName(m_fullscreenBtn->toolTip());
 }

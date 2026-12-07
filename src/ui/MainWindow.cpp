@@ -22,6 +22,7 @@
 #include <QIcon>
 #include <QMenuBar>
 #include <QMimeData>
+#include <QScreen>
 #include <QStatusBar>
 #include <QStyle>
 #include <QUrl>
@@ -232,6 +233,11 @@ void MainWindow::createMenusAndActions() {
         });
     }
     m_chaptersMenu = m_playbackMenu->addMenu(QString());
+    m_playbackMenu->addSeparator();
+    m_abSetAAct = m_playbackMenu->addAction(QString());
+    m_abSetBAct = m_playbackMenu->addAction(QString());
+    m_abClearAct = m_playbackMenu->addAction(QString());
+    m_exportClipAct = m_playbackMenu->addAction(QString());
 
     m_audioMenu = bar->addMenu(QString());
     m_muteAct = m_audioMenu->addAction(QString());
@@ -249,6 +255,8 @@ void MainWindow::createMenusAndActions() {
     m_onTopAct->setCheckable(true);
     m_miniAct = m_videoMenu->addAction(QString());
     m_miniAct->setCheckable(true);
+    m_pipAct = m_videoMenu->addAction(QString());
+    m_pipAct->setCheckable(true);
     m_videoMenu->addSeparator();
     m_aspectMenu = m_videoMenu->addMenu(QString());
     for (const auto ratio :
@@ -327,6 +335,11 @@ void MainWindow::setupConnections() {
     connect(m_fullscreenAct, &QAction::triggered, this, &MainWindow::onToggleFullscreen);
     connect(m_onTopAct, &QAction::triggered, this, &MainWindow::onToggleAlwaysOnTop);
     connect(m_miniAct, &QAction::triggered, this, &MainWindow::onToggleMiniPlayer);
+    connect(m_pipAct, &QAction::triggered, this, &MainWindow::onTogglePictureInPicture);
+    connect(m_abSetAAct, &QAction::triggered, this, &MainWindow::onSetLoopA);
+    connect(m_abSetBAct, &QAction::triggered, this, &MainWindow::onSetLoopB);
+    connect(m_abClearAct, &QAction::triggered, this, &MainWindow::onClearAbLoop);
+    connect(m_exportClipAct, &QAction::triggered, this, &MainWindow::onExportAbClip);
     connect(m_deinterlaceAct, &QAction::triggered, this, [this](bool checked) {
         auto f = m_settings->videoFilters();
         f.deinterlace = checked;
@@ -473,18 +486,54 @@ void MainWindow::setupConnections() {
             &MainWindow::onShowEqualizer);
     connect(m_controlsBar, &PlayerControlsBar::videoEffectsClicked, this,
             &MainWindow::onShowVideoEffects);
+    connect(m_controlsBar, &PlayerControlsBar::abLoopClicked, this, &MainWindow::onCycleAbLoop);
+    connect(m_controlsBar, &PlayerControlsBar::exportClipClicked, this,
+            &MainWindow::onExportAbClip);
     connect(m_controlsBar, &PlayerControlsBar::convertClicked, this,
             &MainWindow::onShowConvertDialog);
     connect(m_controlsBar, &PlayerControlsBar::alwaysOnTopToggled, this,
             &MainWindow::onToggleAlwaysOnTop);
     connect(m_controlsBar, &PlayerControlsBar::miniPlayerToggled, this,
             &MainWindow::onToggleMiniPlayer);
+    connect(m_controlsBar, &PlayerControlsBar::pipToggled, this,
+            &MainWindow::onTogglePictureInPicture);
     connect(m_controlsBar, &PlayerControlsBar::fullscreenToggled, this,
             &MainWindow::onToggleFullscreen);
 
-    // Video widget & frame previewer
+    // Video widget gestures & frame previewer
     connect(m_videoWidget, &engine::VideoWidget::doubleClicked, this,
             &MainWindow::onToggleFullscreen);
+    connect(m_videoWidget, &engine::VideoWidget::middleClicked, m_engine,
+            &engine::MpvPlayerEngine::togglePlayPause);
+    connect(m_videoWidget, &engine::VideoWidget::wheelScrolled, this,
+            [this](int dy, int dx, Qt::KeyboardModifiers mods) {
+                if (std::abs(dx) > std::abs(dy) && std::abs(dx) >= 15) {
+                    const double offset = (dx < 0) ? 3.0 : -3.0;
+                    m_engine->seekRelative(offset);
+                    showToast(offset > 0 ? QStringLiteral("+3 s") : QStringLiteral("-3 s"));
+                    return;
+                }
+                if (dy == 0) {
+                    return;
+                }
+                if (mods & Qt::ControlModifier) {
+                    const double offset = (dy > 0) ? 5.0 : -5.0;
+                    m_engine->seekRelative(offset);
+                    showToast(offset > 0 ? QStringLiteral("+5 s") : QStringLiteral("-5 s"));
+                } else {
+                    const int step = (dy > 0) ? 5 : -5;
+                    const int vol = std::clamp(m_engine->volume() + step, 0, 150);
+                    m_engine->setVolume(vol);
+                    m_settings->setVolume(vol);
+                    showToast(QStringLiteral("%1%").arg(vol));
+                }
+            });
+    connect(m_videoWidget, &engine::VideoWidget::dragMoveRequested, this,
+            [this](const QPoint& globalDelta) {
+                if (m_isPipMode) {
+                    move(pos() + globalDelta);
+                }
+            });
     connect(m_videoWidget, &engine::VideoWidget::contextMenuRequested, this,
             &MainWindow::onContextMenuRequested);
     connect(m_videoWidget, &engine::VideoWidget::filesDropped, this,
@@ -539,6 +588,9 @@ void MainWindow::setupConnections() {
     connect(m_engine, &engine::MpvPlayerEngine::positionChanged, this, [this](double pos) {
         m_controlsBar->setPosition(pos, m_engine->duration());
         m_visualizer->setPositionSeconds(pos);
+        if (m_loopA && m_loopB && *m_loopB > *m_loopA + 0.1 && pos >= *m_loopB) {
+            m_engine->seekAbsolute(*m_loopA);
+        }
         syncMediaSession();
     });
     connect(m_engine, &engine::MpvPlayerEngine::durationChanged, this, [this](double dur) {
@@ -622,6 +674,10 @@ void MainWindow::applyShortcuts() {
     m_muteAct->setShortcut(m_shortcuts->shortcut(QStringLiteral("mute")));
     m_fullscreenAct->setShortcut(m_shortcuts->shortcut(QStringLiteral("fullscreen")));
     m_miniAct->setShortcut(m_shortcuts->shortcut(QStringLiteral("mini_player")));
+    m_pipAct->setShortcut(m_shortcuts->shortcut(QStringLiteral("pip_mode")));
+    m_abSetAAct->setShortcut(m_shortcuts->shortcut(QStringLiteral("ab_set_a")));
+    m_abSetBAct->setShortcut(m_shortcuts->shortcut(QStringLiteral("ab_set_b")));
+    m_abClearAct->setShortcut(m_shortcuts->shortcut(QStringLiteral("ab_clear")));
     m_onTopAct->setShortcut(m_shortcuts->shortcut(QStringLiteral("always_on_top")));
     m_screenshotAct->setShortcut(m_shortcuts->shortcut(QStringLiteral("screenshot")));
     m_openFileAct->setShortcut(m_shortcuts->shortcut(QStringLiteral("open_file")));
@@ -756,6 +812,11 @@ void MainWindow::retranslateUi() {
     m_fullscreenAct->setText(m_i18n->trKey(QStringLiteral("action.fullscreen")));
     m_onTopAct->setText(m_i18n->trKey(QStringLiteral("action.always_on_top")));
     m_miniAct->setText(m_i18n->trKey(QStringLiteral("action.mini_player")));
+    m_pipAct->setText(m_i18n->trKey(QStringLiteral("action.pip")));
+    m_abSetAAct->setText(m_i18n->trKey(QStringLiteral("action.ab_set_a")));
+    m_abSetBAct->setText(m_i18n->trKey(QStringLiteral("action.ab_set_b")));
+    m_abClearAct->setText(m_i18n->trKey(QStringLiteral("action.ab_clear")));
+    m_exportClipAct->setText(m_i18n->trKey(QStringLiteral("action.export_ab_clip")));
     m_deinterlaceAct->setText(m_i18n->trKey(QStringLiteral("action.deinterlace")));
     m_videoEffectsAct->setText(m_i18n->trKey(QStringLiteral("action.video_effects")));
     m_screenshotAct->setText(m_i18n->trKey(QStringLiteral("action.screenshot")));
@@ -843,6 +904,9 @@ void MainWindow::onCurrentPlaylistItemChanged(int index, const playlist::MediaIt
     m_framePreviewer->setSource(item.source);
     m_spectrumExtractor->clear();
     m_spectrumSource.clear();
+    m_loopA.reset();
+    m_loopB.reset();
+    m_controlsBar->setAbLoopState(false, false);
     m_engine->load(item.source, startPos);
     syncNextGaplessTrack();
 
@@ -1097,6 +1161,9 @@ void MainWindow::onToggleFullscreen() {
     if (m_isMiniPlayer) {
         onToggleMiniPlayer();
     }
+    if (m_isPipMode) {
+        onTogglePictureInPicture();
+    }
     m_isFullscreen = !m_isFullscreen;
     m_fullscreenAct->setChecked(m_isFullscreen);
     if (m_isFullscreen) {
@@ -1140,6 +1207,9 @@ void MainWindow::onToggleMiniPlayer() {
     if (m_isFullscreen) {
         onToggleFullscreen();
     }
+    if (m_isPipMode) {
+        onTogglePictureInPicture();
+    }
     m_isMiniPlayer = !m_isMiniPlayer;
     m_miniAct->setChecked(m_isMiniPlayer);
     if (m_navMiniBtn) {
@@ -1173,6 +1243,119 @@ void MainWindow::onToggleMiniPlayer() {
         }
         applyLayoutMode();
     }
+}
+
+void MainWindow::onTogglePictureInPicture() {
+    if (m_isFullscreen) {
+        onToggleFullscreen();
+    }
+    if (m_isMiniPlayer) {
+        onToggleMiniPlayer();
+    }
+    m_isPipMode = !m_isPipMode;
+    m_pipAct->setChecked(m_isPipMode);
+    m_controlsBar->setPipMode(m_isPipMode);
+    m_videoWidget->setDragMoveEnabled(m_isPipMode);
+
+    if (m_isPipMode) {
+        m_prePipGeometry = saveGeometry();
+        m_prePipPlaylistVisible = m_playlistPanel->isVisible();
+        menuBar()->hide();
+        statusBar()->hide();
+        if (m_topHeaderCard) {
+            m_topHeaderCard->hide();
+        }
+        m_playlistPanel->hide();
+        m_controlsBar->hide();
+        setWindowFlags(windowFlags() | Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint);
+        setMinimumSize(280, 158);
+        resize(400, 225);
+        if (QScreen* scr = screen() ? screen() : QGuiApplication::primaryScreen()) {
+            const QRect avail = scr->availableGeometry();
+            move(avail.right() - width() - 20, avail.bottom() - height() - 20);
+        }
+        show();
+        applyLayoutMode();
+        showToast(m_i18n->trKey(QStringLiteral("status.pip_hint")));
+    } else {
+        setWindowFlags(windowFlags() & ~(Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint));
+        m_isAlwaysOnTop = false;
+        m_onTopAct->setChecked(false);
+        m_controlsBar->setAlwaysOnTop(false);
+        menuBar()->show();
+        statusBar()->show();
+        if (m_topHeaderCard) {
+            m_topHeaderCard->show();
+        }
+        m_controlsBar->show();
+        m_playlistPanel->setVisible(m_prePipPlaylistVisible);
+        setMinimumSize(0, 0);
+        show();
+        if (!m_prePipGeometry.isEmpty()) {
+            restoreGeometry(m_prePipGeometry);
+        }
+        applyLayoutMode();
+    }
+}
+
+void MainWindow::onSetLoopA() {
+    m_loopA = m_engine->position();
+    if (m_loopB && *m_loopB <= *m_loopA) {
+        m_loopB.reset();
+    }
+    const QString aStr = playlist::PlaylistModel::formatDuration(*m_loopA);
+    if (m_loopB) {
+        const QString bStr = playlist::PlaylistModel::formatDuration(*m_loopB);
+        const QString msg = m_i18n->trKey(QStringLiteral("status.ab_loop_active")).arg(aStr, bStr);
+        m_controlsBar->setAbLoopState(true, true, msg);
+        showToast(msg);
+    } else {
+        const QString msg = m_i18n->trKey(QStringLiteral("status.ab_set_a")).arg(aStr);
+        m_controlsBar->setAbLoopState(true, false, msg);
+        showToast(msg);
+    }
+}
+
+void MainWindow::onSetLoopB() {
+    const double pos = m_engine->position();
+    if (!m_loopA) {
+        m_loopA = 0.0;
+    }
+    if (pos <= *m_loopA + 0.1) {
+        return;
+    }
+    m_loopB = pos;
+    const QString aStr = playlist::PlaylistModel::formatDuration(*m_loopA);
+    const QString bStr = playlist::PlaylistModel::formatDuration(*m_loopB);
+    const QString msg = m_i18n->trKey(QStringLiteral("status.ab_loop_active")).arg(aStr, bStr);
+    m_controlsBar->setAbLoopState(true, true, msg);
+    showToast(msg);
+    m_engine->seekAbsolute(*m_loopA);
+}
+
+void MainWindow::onClearAbLoop() {
+    m_loopA.reset();
+    m_loopB.reset();
+    m_controlsBar->setAbLoopState(false, false);
+    showToast(m_i18n->trKey(QStringLiteral("status.ab_cleared")));
+}
+
+void MainWindow::onCycleAbLoop() {
+    if (!m_loopA) {
+        onSetLoopA();
+    } else if (!m_loopB) {
+        onSetLoopB();
+    } else {
+        onClearAbLoop();
+    }
+}
+
+void MainWindow::onExportAbClip() {
+    const double startSec = m_loopA.value_or(-1.0);
+    const double endSec = m_loopB.value_or(-1.0);
+    ConvertDialog dlg(m_engine->currentSource(), m_engine->duration(), m_i18n, this, startSec,
+                      endSec);
+    dlg.exec();
 }
 
 void MainWindow::onTogglePlaylist() {
@@ -1309,7 +1492,7 @@ void MainWindow::applyLayoutMode() {
     if (!m_centralLayout) {
         return;
     }
-    if (m_isFullscreen || m_isMiniPlayer) {
+    if (m_isFullscreen || m_isMiniPlayer || m_isPipMode) {
         m_centralLayout->setContentsMargins(0, 0, 0, 0);
         return;
     }
@@ -1413,11 +1596,16 @@ void MainWindow::onContextMenuRequested(const QPoint& globalPos) {
     menu.addAction(m_eqAct);
     menu.addAction(m_videoEffectsAct);
     menu.addAction(m_subSettingsAct);
+    menu.addAction(m_abSetAAct);
+    menu.addAction(m_abSetBAct);
+    menu.addAction(m_abClearAct);
+    menu.addAction(m_exportClipAct);
     menu.addAction(m_convertAct);
     menu.addAction(m_screenshotAct);
     menu.addSeparator();
     menu.addAction(m_fullscreenAct);
     menu.addAction(m_miniAct);
+    menu.addAction(m_pipAct);
     menu.addAction(m_onTopAct);
     menu.addAction(m_togglePlaylistAct);
     menu.exec(globalPos);
@@ -1464,7 +1652,7 @@ void MainWindow::saveCurrentResumePosition() {
 
 void MainWindow::closeEvent(QCloseEvent* event) {
     saveCurrentResumePosition();
-    if (!m_isMiniPlayer && !m_isFullscreen) {
+    if (!m_isMiniPlayer && !m_isFullscreen && !m_isPipMode) {
         m_settings->setMainWindowGeometry(saveGeometry());
     }
     m_settings->sync();
@@ -1502,10 +1690,17 @@ void MainWindow::mouseMoveEvent(QMouseEvent* event) {
 }
 
 void MainWindow::keyPressEvent(QKeyEvent* event) {
-    if (event->key() == Qt::Key_Escape && m_isFullscreen) {
-        onToggleFullscreen();
-        event->accept();
-        return;
+    if (event->key() == Qt::Key_Escape) {
+        if (m_isFullscreen) {
+            onToggleFullscreen();
+            event->accept();
+            return;
+        }
+        if (m_isPipMode) {
+            onTogglePictureInPicture();
+            event->accept();
+            return;
+        }
     }
     QMainWindow::keyPressEvent(event);
 }
