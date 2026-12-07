@@ -203,6 +203,7 @@ class MainWindow final : public QMainWindow {
     double m_audioDelaySec = 0.0;
     QByteArray m_preMiniGeometry;
     bool m_preMiniPlaylistVisible = true;
+    QString m_spectrumSource;
 };
 
 } // namespace memi::ui

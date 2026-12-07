@@ -4,12 +4,22 @@
 #include <QStandardPaths>
 #include <QUrl>
 
+#include <chrono>
 #include <cmath>
 
 namespace memi::engine {
 
+using namespace std::chrono_literals;
+
 FramePreviewer::FramePreviewer(QObject* parent) : QObject(parent), m_cache(120) {
     m_ffmpegAvailable = !QStandardPaths::findExecutable(QStringLiteral("ffmpeg")).isEmpty();
+    m_debounceTimer.setSingleShot(true);
+    m_debounceTimer.setInterval(65ms);
+    connect(&m_debounceTimer, &QTimer::timeout, this, [this]() {
+        if (!m_process && m_queuedBucket >= 0) {
+            startNextRequest();
+        }
+    });
 }
 
 FramePreviewer::~FramePreviewer() {
@@ -30,6 +40,7 @@ void FramePreviewer::setSource(const QString& source) {
     m_source = source;
     clearCache();
     m_queuedBucket = -1;
+    m_debounceTimer.stop();
     if (m_process) {
         m_process->kill();
     }
@@ -58,7 +69,7 @@ void FramePreviewer::requestFrame(double seconds) {
 
     m_queuedBucket = bucket;
     if (!m_process) {
-        startNextRequest();
+        m_debounceTimer.start();
     }
 }
 
