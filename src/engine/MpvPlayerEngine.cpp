@@ -85,7 +85,8 @@ MpvPlayerEngine::MpvPlayerEngine(QObject* parent) : IPlayerEngine(parent) {
     mpv_set_option_string(m_mpv, "sub-auto", "all");
     mpv_set_option_string(m_mpv, "audio-file-auto", "fuzzy");
     mpv_set_option_string(m_mpv, "cover-art-auto", "fuzzy");
-    mpv_set_option_string(m_mpv, "load-unsafe-playlists", "yes");
+    // Playlists are parsed explicitly by PlaylistParser, so block unsafe nested mpv playlists
+    mpv_set_option_string(m_mpv, "load-unsafe-playlists", "no");
     mpv_set_option_string(m_mpv, "image-display-duration", "5");
 
     if (mpv_initialize(m_mpv) < 0) {
@@ -566,7 +567,7 @@ void MpvPlayerEngine::processMpvEvents() {
 
         case MPV_EVENT_LOG_MESSAGE: {
             const auto* msg = static_cast<const mpv_event_log_message*>(ev->data);
-            if (msg && msg->log_level <= MPV_LOG_LEVEL_ERROR) {
+            if (msg && msg->log_level <= MPV_LOG_LEVEL_FATAL) {
                 const QString text = QString::fromUtf8(msg->text).trimmed();
                 if (!text.isEmpty()) {
                     emit errorOccurred(text);
