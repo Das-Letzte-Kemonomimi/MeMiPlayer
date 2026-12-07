@@ -5,6 +5,7 @@
 #include "settings/AppUpdater.h"
 #include "settings/ResumeHistoryStore.h"
 #include "settings/ShortcutManager.h"
+#include "settings/ThemeManager.h"
 
 #include <QCryptographicHash>
 #include <QTemporaryDir>
@@ -44,6 +45,8 @@ class TestSettingsResume : public QObject {
         {
             AppSettings s(ini);
             s.setTheme(ThemeMode::Light);
+            s.setThemePreset(ThemePreset::SakuraBlossom);
+            s.setLayoutMode(UiLayoutMode::Centered);
             s.setIconStyle(AppIconStyle::NeonGlow);
             s.setLanguage(AppLanguage::Polish);
             s.setVolume(85);
@@ -73,7 +76,9 @@ class TestSettingsResume : public QObject {
         }
 
         AppSettings reloaded(ini);
-        QCOMPARE(reloaded.theme(), ThemeMode::Light);
+        QCOMPARE(reloaded.themePreset(), ThemePreset::SakuraBlossom);
+        QCOMPARE(reloaded.theme(), ThemeMode::Dark);
+        QCOMPARE(reloaded.layoutMode(), UiLayoutMode::Centered);
         QCOMPARE(reloaded.iconStyle(), AppIconStyle::NeonGlow);
         QCOMPARE(reloaded.language(), AppLanguage::Polish);
         QCOMPARE(reloaded.volume(), 85);
@@ -289,6 +294,14 @@ class TestSettingsResume : public QObject {
         const QStringList gifArgs = MediaConverter::buildFfmpegArgs(
             QStringLiteral("in.mp4"), QStringLiteral("out.gif"), ConvertFormat::GifAnim);
         QVERIFY(gifArgs.join(QLatin1Char(' ')).contains(QStringLiteral("paletteuse")));
+
+        const auto& themes = ThemeManager::availableThemes();
+        QCOMPARE(themes.size(), 6);
+        for (const auto& t : themes) {
+            const QString qss = ThemeManager::styleSheetFor(t.id);
+            QVERIFY(!qss.isEmpty());
+            QVERIFY(!qss.contains(QStringLiteral("{{")));
+        }
         QVERIFY(MediaConverter::buildFfmpegArgs(QStringLiteral("in.flac"),
                                                 QStringLiteral("out.wav"), ConvertFormat::WavAudio)
                     .contains(QStringLiteral("pcm_s16le")));

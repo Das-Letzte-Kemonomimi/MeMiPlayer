@@ -17,6 +17,20 @@ enum class ThemeMode : uint8_t {
     Light,
 };
 
+enum class ThemePreset : uint8_t {
+    CyberKitsune = 0,
+    TokyoMidnight,
+    SakuraBlossom,
+    RetroSynthwave,
+    LofiChillroom,
+    CrystalLight,
+};
+
+enum class UiLayoutMode : uint8_t {
+    Wide = 0,
+    Centered,
+};
+
 enum class AppLanguage : uint8_t {
     Polish = 0,
     English,
@@ -40,6 +54,12 @@ class AppSettings final : public QObject {
 
     [[nodiscard]] ThemeMode theme() const;
     void setTheme(ThemeMode mode);
+
+    [[nodiscard]] ThemePreset themePreset() const;
+    void setThemePreset(ThemePreset preset);
+
+    [[nodiscard]] UiLayoutMode layoutMode() const;
+    void setLayoutMode(UiLayoutMode mode);
 
     [[nodiscard]] AppIconStyle iconStyle() const;
     void setIconStyle(AppIconStyle style);
