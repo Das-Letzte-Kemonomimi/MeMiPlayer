@@ -112,8 +112,12 @@ class SettingsDialog final : public QDialog {
 
     // Updates & Changelog page
     QCheckBox* m_autoUpdateCheck = nullptr;
+    QLabel* m_autoUpdateDescLbl = nullptr;
     QPushButton* m_checkUpdatesBtn = nullptr;
+    QFrame* m_updateOkCard = nullptr;
+    QLabel* m_updateOkLbl = nullptr;
     QLabel* m_updateStatusLbl = nullptr;
+    QFrame* m_updateErrCard = nullptr;
     QFrame* m_updateCard = nullptr;
     QLabel* m_updateTitleLbl = nullptr;
     QLabel* m_updateNotesLbl = nullptr;
@@ -123,6 +127,7 @@ class SettingsDialog final : public QDialog {
     QPushButton* m_restartBtn = nullptr;
     QPushButton* m_openReleaseBtn = nullptr;
     QPushButton* m_skipUpdateBtn = nullptr;
+    QLabel* m_changelogCountLbl = nullptr;
     QTextBrowser* m_changelogView = nullptr;
 };
 

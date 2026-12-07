@@ -135,8 +135,11 @@ jobs:
         shell: pwsh
         run: |
           if (-not (Test-Path "$env:WINDIR\System32\vulkan-1.dll")) {
-            curl.exe -fsSL -L -o vulkan-runtime.exe "https://sdk.lunarg.com/sdk/download/latest/windows/vulkan-runtime.exe"
-            Start-Process -Wait -FilePath ".\vulkan-runtime.exe" -ArgumentList "/S"
+            curl.exe -fsSL -L -o vulkan-runtime.zip "https://sdk.lunarg.com/sdk/download/1.4.304.0/windows/vulkan-runtime-components.zip"
+            Expand-Archive -Path vulkan-runtime.zip -DestinationPath vulkan-rt -Force
+            $vkDll = Get-ChildItem -Path vulkan-rt -Recurse -Filter "vulkan-1.dll" | Where-Object { $_.Directory.Name -eq "x64" } | Select-Object -First 1
+            if (-not $vkDll) { throw "Failed to locate x64 vulkan-1.dll inside vulkan-runtime.zip" }
+            Copy-Item $vkDll.FullName "$env:WINDIR\System32\vulkan-1.dll" -Force
           }
           $qtBin = Join-Path $env:QT_ROOT_DIR "bin"
           $env:PATH = "$env:MPV_BIN_DIR;$qtBin;$env:PATH"

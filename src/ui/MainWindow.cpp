@@ -1496,8 +1496,8 @@ void MainWindow::applyLayoutMode() {
         m_centralLayout->setContentsMargins(0, 0, 0, 0);
         return;
     }
-    if (m_settings->layoutMode() == settings::UiLayoutMode::Centered && width() > 1180) {
-        const int pad = std::clamp((width() - 1120) / 2, 12, 180);
+    if (m_settings->layoutMode() == settings::UiLayoutMode::Centered && width() > 960) {
+        const int pad = std::clamp((width() - 940) / 2, 12, 260);
         m_centralLayout->setContentsMargins(pad, 8, pad, 10);
     } else {
         m_centralLayout->setContentsMargins(12, 8, 12, 10);
@@ -1546,21 +1546,23 @@ void MainWindow::refreshUpdateButton() {
         return;
     }
     QString stateProp = QStringLiteral("idle");
-    QString label = m_i18n->trKey(QStringLiteral("updates.btn_header"));
+    QString iconGlyph = QStringLiteral("⟳");
+    QString tooltip = m_i18n->trKey(QStringLiteral("updates.btn_tooltip_idle"));
 
     if (m_updater->isInstalledReady()) {
         stateProp = QStringLiteral("ready");
-        label = m_i18n->trKey(QStringLiteral("updates.btn_ready"));
+        iconGlyph = QStringLiteral("↻");
+        tooltip = m_i18n->trKey(QStringLiteral("updates.btn_tooltip_ready"));
     } else if (m_updater->hasActionableUpdate()) {
         stateProp = QStringLiteral("available");
+        iconGlyph = QStringLiteral("⬇");
         const auto info = m_updater->latestInfo();
-        label = m_i18n->trKey(QStringLiteral("updates.btn_available"));
-        if (info && !info->latestVersion.isEmpty()) {
-            label += QStringLiteral(" (%1)").arg(info->latestVersion);
-        }
+        const QString ver = info ? info->latestVersion : QString();
+        tooltip = m_i18n->trKey(QStringLiteral("updates.btn_tooltip_available")).arg(ver);
     }
 
-    m_updateBtn->setText(label);
+    m_updateBtn->setText(iconGlyph);
+    m_updateBtn->setToolTip(tooltip);
     if (m_updateBtn->property("updateState").toString() != stateProp) {
         m_updateBtn->setProperty("updateState", stateProp);
         m_updateBtn->style()->unpolish(m_updateBtn);
