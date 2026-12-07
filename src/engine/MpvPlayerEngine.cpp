@@ -429,27 +429,66 @@ void MpvPlayerEngine::applyVideoFilters(const VideoFilterSettings& filters) {
     setPropertyString("video-aspect-override", aspectOverrideFor(filters.aspectRatio));
 }
 
+QString MpvPlayerEngine::replayGainToMpvString(ReplayGainMode mode) {
+    switch (mode) {
+    case ReplayGainMode::Off:
+        return QStringLiteral("no");
+    case ReplayGainMode::Track:
+        return QStringLiteral("track");
+    case ReplayGainMode::Album:
+        return QStringLiteral("album");
+    }
+    return QStringLiteral("no");
+}
+
 QString MpvPlayerEngine::buildEqualizerFilterString(const AudioEqualizerSettings& eq) {
     QStringList chain;
     if (eq.enabled) {
+        QStringList eqBands;
         for (size_t i = 0; i < kEqFrequenciesHz.size(); ++i) {
             const double gain = (std::clamp)(eq.bandGainsDb[i], -12.0, 12.0);
             if (std::abs(gain) > 0.05) {
-                chain << QStringLiteral("lavfi=[equalizer=f=%1:t=q:w=1.4:g=%2]")
-                             .arg(kEqFrequenciesHz[i])
-                             .arg(gain, 0, 'f', 2);
+                eqBands << QStringLiteral("equalizer=f=%1:t=q:w=1.4:g=%2")
+                               .arg(kEqFrequenciesHz[i])
+                               .arg(gain, 0, 'f', 2);
             }
         }
+        if (!eqBands.isEmpty()) {
+            chain << QStringLiteral("@eq:lavfi=[%1]").arg(eqBands.join(QLatin1Char(',')));
+        }
     }
-    if (eq.normalize) {
-        chain << QStringLiteral("lavfi=[dynaudnorm=f=150:g=15]");
+
+    if (eq.compressorEnabled) {
+        const int s = (std::clamp)(eq.compressorStrength, 0, 100);
+        const double threshold = 0.25 - (static_cast<double>(s) / 100.0) * 0.18;
+        const double ratio = 2.0 + (static_cast<double>(s) / 100.0) * 6.0;
+        chain << QStringLiteral(
+                     "@comp:lavfi=[acompressor=threshold=%1:ratio=%2:attack=15:release=180]")
+                     .arg(threshold, 0, 'f', 3)
+                     .arg(ratio, 0, 'f', 1);
     }
+
+    const AudioNormMode effectiveNorm = (eq.normMode == AudioNormMode::Off && eq.normalize)
+                                            ? AudioNormMode::DynamicNorm
+                                            : eq.normMode;
+    switch (effectiveNorm) {
+    case AudioNormMode::Off:
+        break;
+    case AudioNormMode::DynamicNorm:
+        chain << QStringLiteral("@norm:lavfi=[dynaudnorm=f=150:g=15]");
+        break;
+    case AudioNormMode::LoudnormEbuR128:
+        chain << QStringLiteral("@norm:lavfi=[loudnorm=I=-16:TP=-1.5:LRA=11]");
+        break;
+    }
+
     return chain.join(QLatin1Char(','));
 }
 
 void MpvPlayerEngine::applyAudioEqualizer(const AudioEqualizerSettings& eq) {
     if (m_mpv) {
         setPropertyString("af", buildEqualizerFilterString(eq));
+        setPropertyString("replaygain", replayGainToMpvString(eq.replayGain));
     }
 }
 
