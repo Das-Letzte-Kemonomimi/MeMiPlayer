@@ -8,6 +8,10 @@
     "isLatest": false,
     "added": [
       {
+        "en": "Added OS media session integration (Linux D-Bus MPRIS2, Windows WM_APPCOMMAND/media keys, macOS Now Playing), Picture-in-Picture (PiP) floating mode, mouse/touchpad scroll & middle-click gestures, A-B loop with FFmpeg segment clip export, external JSON translation files (resources/i18n/en.json & pl.json), and Windows (MSVC + NSIS) / macOS (DMG) CI packaging.",
+        "pl": "Dodano integrację systemową multimediów (MPRIS2 D-Bus na Linuksie, klawisze/WM_APPCOMMAND na Windows, macOS Now Playing), pływający tryb Picture-in-Picture (PiP), gesty myszy i touchpada, pętlę A-B z eksportem klipu przez FFmpeg, zewnętrzne pliki tłumaczeń JSON oraz CI/pakowanie Windows (MSVC + NSIS) i macOS (DMG)."
+      },
+      {
         "en": "Redesigned Settings & main player chrome in Auralune glassmorphism style: categorized Settings sidebar, 6 selectable visual theme cards (Cyber-Kitsune, Tokyo Midnight, Sakura Blossom, Retro Synthwave, Lofi Chillroom, Crystal Light), Page Width (Wide/Centered) & App Icon cards, top navigation header pills, glowing transport deck with live DSP/HW badges, and live-filtered Playback Queue.",
         "pl": "Przebudowano Ustawienia i główne okno w stylu Auralune: kategoryzowany pasek boczny w Ustawieniach, 6 klikalnych kart motywów (Cyber-Kitsune, Tokyo Midnight, Sakura Blossom, Retro Synthwave, Lofi Chillroom, Crystal Light), karty szerokości widoku (Wide/Centered) i stylu ikon, górny pasek nawigacji, panel sterowania ze wskaźnikami DSP/HW oraz wyszukiwarkę w kolejce odtwarzania."
       },
