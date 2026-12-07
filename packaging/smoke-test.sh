@@ -7,6 +7,7 @@ if [[ ! -x "$BIN" ]]; then
     exit 1
 fi
 
+export QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-offscreen}"
 "$BIN" --version
 "$BIN" --help >/dev/null
 echo "✅ Smoke test passed for $BIN"
