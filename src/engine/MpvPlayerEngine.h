@@ -70,6 +70,8 @@ class MpvPlayerEngine final : public IPlayerEngine {
     void applySubtitleSettings(const SubtitleSettings& subs) override;
     void setHwAccelMode(HwAccelMode mode) override;
     void setYtDlpMaxHeight(int maxHeight) override;
+    void setGaplessEnabled(bool enabled) override;
+    void queueNextGapless(const QString& nextSource) override;
 
     void captureScreenshot(const QString& filePath) override;
 
@@ -107,9 +109,11 @@ class MpvPlayerEngine final : public IPlayerEngine {
     bool m_muted = false;
     double m_speed = 1.0;
     bool m_pausedForFile = false;
+    bool m_gaplessEnabled = true;
     double m_pendingStartSeconds = 0.0;
 
     QString m_currentSource;
+    QString m_queuedGaplessSource;
     MediaMetadata m_metadata;
     QList<TrackInfo> m_tracks;
     QList<ChapterInfo> m_chapters;

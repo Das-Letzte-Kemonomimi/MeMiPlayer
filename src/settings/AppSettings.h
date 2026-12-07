@@ -66,6 +66,9 @@ class AppSettings final : public QObject {
     [[nodiscard]] bool resumePlaybackEnabled() const;
     void setResumePlaybackEnabled(bool enabled);
 
+    [[nodiscard]] bool gaplessPlaybackEnabled() const;
+    void setGaplessPlaybackEnabled(bool enabled);
+
     [[nodiscard]] bool audioVisualizerEnabled() const;
     void setAudioVisualizerEnabled(bool enabled);
 

@@ -193,6 +193,8 @@ class IPlayerEngine : public QObject {
     virtual void applySubtitleSettings(const SubtitleSettings& subs) = 0;
     virtual void setHwAccelMode(HwAccelMode mode) = 0;
     virtual void setYtDlpMaxHeight(int maxHeight) = 0;
+    virtual void setGaplessEnabled(bool enabled) = 0;
+    virtual void queueNextGapless(const QString& nextSource) = 0;
 
     virtual void captureScreenshot(const QString& filePath) = 0;
 
@@ -207,6 +209,7 @@ class IPlayerEngine : public QObject {
     void tracksChanged(const QList<memi::engine::TrackInfo>& tracks);
     void chaptersChanged(const QList<memi::engine::ChapterInfo>& chapters);
     void mediaLoaded(const QString& source);
+    void gaplessTrackAdvanced(const QString& newSource);
     void endOfFileReached(memi::engine::EndOfFileStatus status);
     void errorOccurred(const QString& message);
     void screenshotSaved(const QString& filePath);

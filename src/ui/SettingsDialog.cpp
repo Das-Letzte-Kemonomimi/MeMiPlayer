@@ -110,6 +110,10 @@ SettingsDialog::SettingsDialog(settings::AppSettings* appSettings,
     m_resumeCheck->setChecked(m_appSettings->resumePlaybackEnabled());
     form->addRow(QString(), m_resumeCheck);
 
+    m_gaplessCheck = new QCheckBox(m_i18n->trKey(QStringLiteral("dlg.settings.gapless")), genPage);
+    m_gaplessCheck->setChecked(m_appSettings->gaplessPlaybackEnabled());
+    form->addRow(QString(), m_gaplessCheck);
+
     m_visualizerCheck =
         new QCheckBox(m_i18n->trKey(QStringLiteral("dlg.settings.visualizer")), genPage);
     m_visualizerCheck->setChecked(m_appSettings->audioVisualizerEnabled());
@@ -426,6 +430,7 @@ void SettingsDialog::applyAndSave() {
     m_appSettings->setHwAccelMode(
         static_cast<engine::HwAccelMode>(m_hwdecCombo->currentData().toInt()));
     m_appSettings->setResumePlaybackEnabled(m_resumeCheck->isChecked());
+    m_appSettings->setGaplessPlaybackEnabled(m_gaplessCheck->isChecked());
     m_appSettings->setAudioVisualizerEnabled(m_visualizerCheck->isChecked());
     m_appSettings->setScreenshotDirectory(m_screenshotDirEdit->text().trimmed());
     m_appSettings->setAutoUpdateCheckEnabled(m_autoUpdateCheck->isChecked());

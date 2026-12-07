@@ -392,10 +392,17 @@ void MainWindow::setupConnections() {
             &MainWindow::onSavePlaylist);
     connect(m_playlist, &playlist::PlaylistManager::currentItemChanged, this,
             &MainWindow::onCurrentPlaylistItemChanged);
-    connect(m_playlist, &playlist::PlaylistManager::shuffleChanged, m_controlsBar,
-            &PlayerControlsBar::setShuffle);
-    connect(m_playlist, &playlist::PlaylistManager::repeatModeChanged, m_controlsBar,
-            &PlayerControlsBar::setRepeatMode);
+    connect(m_playlist, &playlist::PlaylistManager::shuffleChanged, this, [this](bool enabled) {
+        m_controlsBar->setShuffle(enabled);
+        syncNextGaplessTrack();
+    });
+    connect(m_playlist, &playlist::PlaylistManager::repeatModeChanged, this,
+            [this](playlist::RepeatMode mode) {
+                m_controlsBar->setRepeatMode(mode);
+                syncNextGaplessTrack();
+            });
+    connect(m_playlist, &playlist::PlaylistManager::playlistModified, this,
+            &MainWindow::syncNextGaplessTrack);
 
     // Engine signals
     connect(m_engine, &engine::MpvPlayerEngine::stateChanged, this,
@@ -432,6 +439,11 @@ void MainWindow::setupConnections() {
     connect(m_engine, &engine::MpvPlayerEngine::speedChanged, m_controlsBar,
             &PlayerControlsBar::setSpeed);
     connect(m_engine, &engine::MpvPlayerEngine::mediaLoaded, this, &MainWindow::onMediaLoaded);
+    connect(m_engine, &engine::MpvPlayerEngine::gaplessTrackAdvanced, this, [this](const QString&) {
+        saveCurrentResumePosition();
+        m_suppressNextEngineLoad = true;
+        m_playlist->nextIndex(playlist::AdvanceReason::AutoEndOfFile);
+    });
     connect(m_engine, &engine::MpvPlayerEngine::metadataChanged, this,
             &MainWindow::onMetadataChanged);
     connect(m_engine, &engine::MpvPlayerEngine::tracksChanged, this, &MainWindow::onTracksChanged);
@@ -449,6 +461,7 @@ void MainWindow::applySavedSettings() {
     settings::ThemeManager::applyTheme(*qApp, m_settings->theme());
     m_engine->setHwAccelMode(m_settings->hwAccelMode());
     m_engine->setYtDlpMaxHeight(m_settings->ytDlpMaxHeight());
+    m_engine->setGaplessEnabled(m_settings->gaplessPlaybackEnabled());
     m_engine->setVolume(m_settings->volume());
     m_engine->setMuted(m_settings->isMuted());
     m_engine->setSpeed(m_settings->speed());
@@ -647,6 +660,18 @@ void MainWindow::onCurrentPlaylistItemChanged(int index, const playlist::MediaIt
     if (item.source.isEmpty()) {
         return;
     }
+
+    if (m_suppressNextEngineLoad) {
+        m_suppressNextEngineLoad = false;
+        m_framePreviewer->setSource(item.source);
+        m_spectrumExtractor->clear();
+        m_spectrumSource.clear();
+        m_settings->addRecentFile(item.source);
+        rebuildRecentMenu();
+        syncNextGaplessTrack();
+        return;
+    }
+
     saveCurrentResumePosition();
 
     double startPos = 0.0;
@@ -659,6 +684,7 @@ void MainWindow::onCurrentPlaylistItemChanged(int index, const playlist::MediaIt
     m_spectrumExtractor->clear();
     m_spectrumSource.clear();
     m_engine->load(item.source, startPos);
+    syncNextGaplessTrack();
 
     m_settings->addRecentFile(item.source);
     rebuildRecentMenu();
@@ -667,6 +693,32 @@ void MainWindow::onCurrentPlaylistItemChanged(int index, const playlist::MediaIt
         showToast(m_i18n->trKey(QStringLiteral("status.resumed"))
                       .arg(playlist::PlaylistModel::formatDuration(startPos)));
     }
+}
+
+void MainWindow::syncNextGaplessTrack() {
+    if (!m_engine || !m_playlist || !m_settings->gaplessPlaybackEnabled()) {
+        if (m_engine) {
+            m_engine->queueNextGapless({});
+        }
+        return;
+    }
+    const int nextIdx = m_playlist->peekNextIndex(playlist::AdvanceReason::AutoEndOfFile);
+    if (nextIdx < 0) {
+        m_engine->queueNextGapless({});
+        return;
+    }
+    const auto nextItem = m_playlist->model()->itemAt(nextIdx);
+    if (nextItem.source.isEmpty()) {
+        m_engine->queueNextGapless({});
+        return;
+    }
+    // Skip gapless pre-queue if user has a saved mid-track resume position
+    if (m_settings->resumePlaybackEnabled() && !nextItem.isNetworkStream &&
+        m_resumeStore.savedPosition(nextItem.source) >= 5.0) {
+        m_engine->queueNextGapless({});
+        return;
+    }
+    m_engine->queueNextGapless(nextItem.source);
 }
 
 void MainWindow::onMediaLoaded(const QString& source) {
@@ -1012,7 +1064,9 @@ void MainWindow::openSettingsAtTab(int tabIndex) {
         m_i18n->setLanguage(m_settings->language());
         settings::ThemeManager::applyTheme(*qApp, m_settings->theme());
         m_engine->setHwAccelMode(m_settings->hwAccelMode());
+        m_engine->setGaplessEnabled(m_settings->gaplessPlaybackEnabled());
         refreshBranding();
+        syncNextGaplessTrack();
         updateViewportMode();
     });
     dlg.exec();

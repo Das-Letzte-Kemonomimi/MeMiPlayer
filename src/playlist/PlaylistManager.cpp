@@ -328,6 +328,43 @@ int PlaylistManager::selectIndex(int index) {
     return index;
 }
 
+int PlaylistManager::peekNextIndex(AdvanceReason reason) const {
+    const int n = m_model->rowCount();
+    if (n <= 0) {
+        return -1;
+    }
+
+    const int cur = m_model->currentIndex();
+    if (reason == AdvanceReason::AutoEndOfFile && m_repeatMode == RepeatMode::One && cur >= 0) {
+        return cur;
+    }
+
+    if (m_shuffle) {
+        if (m_shuffleOrder.size() != n) {
+            return -1;
+        }
+        const int pos = m_shuffleOrder.indexOf(cur);
+        if (pos >= 0 && pos + 1 < m_shuffleOrder.size()) {
+            return m_shuffleOrder[pos + 1];
+        }
+        if (m_repeatMode == RepeatMode::All && !m_shuffleOrder.isEmpty()) {
+            return m_shuffleOrder.first();
+        }
+        return -1;
+    }
+
+    if (cur < 0) {
+        return 0;
+    }
+    if (cur + 1 < n) {
+        return cur + 1;
+    }
+    if (m_repeatMode == RepeatMode::All) {
+        return 0;
+    }
+    return -1;
+}
+
 int PlaylistManager::nextIndex(AdvanceReason reason) {
     const int n = m_model->rowCount();
     if (n <= 0) {

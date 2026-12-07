@@ -114,6 +114,14 @@ void AppSettings::setResumePlaybackEnabled(bool enabled) {
     m_settings->setValue(QStringLiteral("playback/resume_enabled"), enabled);
 }
 
+bool AppSettings::gaplessPlaybackEnabled() const {
+    return m_settings->value(QStringLiteral("playback/gapless_enabled"), true).toBool();
+}
+
+void AppSettings::setGaplessPlaybackEnabled(bool enabled) {
+    m_settings->setValue(QStringLiteral("playback/gapless_enabled"), enabled);
+}
+
 bool AppSettings::audioVisualizerEnabled() const {
     return m_settings->value(QStringLiteral("ui/audio_visualizer"), true).toBool();
 }

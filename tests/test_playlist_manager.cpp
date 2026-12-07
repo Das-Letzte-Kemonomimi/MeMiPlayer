@@ -36,13 +36,18 @@ class TestPlaylistManager : public QObject {
                        AddBehavior::PlayFirstAdded);
 
         QCOMPARE(mgr.repeatMode(), RepeatMode::Off);
+        QCOMPARE(mgr.peekNextIndex(AdvanceReason::AutoEndOfFile), 1);
+        QCOMPARE(mgr.currentIndex(), 0); // peek does not advance index
         QCOMPARE(mgr.nextIndex(AdvanceReason::AutoEndOfFile), 1);
+        QCOMPARE(mgr.peekNextIndex(AdvanceReason::AutoEndOfFile), -1);
         QCOMPARE(mgr.nextIndex(AdvanceReason::AutoEndOfFile), -1);
 
         mgr.setRepeatMode(RepeatMode::One);
+        QCOMPARE(mgr.peekNextIndex(AdvanceReason::AutoEndOfFile), 1);
         QCOMPARE(mgr.nextIndex(AdvanceReason::AutoEndOfFile), 1);
 
         mgr.setRepeatMode(RepeatMode::All);
+        QCOMPARE(mgr.peekNextIndex(AdvanceReason::AutoEndOfFile), 0);
         QCOMPARE(mgr.nextIndex(AdvanceReason::AutoEndOfFile), 0);
         QCOMPARE(mgr.previousIndex(), 1);
     }
