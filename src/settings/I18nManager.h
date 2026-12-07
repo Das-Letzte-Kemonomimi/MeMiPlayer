@@ -16,7 +16,7 @@ class I18nManager final : public QObject {
     Q_DISABLE_COPY_MOVE(I18nManager)
 
   public:
-    explicit I18nManager(AppLanguage initialLang = AppLanguage::Polish, QObject* parent = nullptr);
+    explicit I18nManager(AppLanguage initialLang = AppLanguage::English, QObject* parent = nullptr);
 
     [[nodiscard]] AppLanguage language() const noexcept { return m_language; }
     void setLanguage(AppLanguage lang);
@@ -31,7 +31,7 @@ class I18nManager final : public QObject {
     static const QHash<QString, QString>& polishTable();
     static const QHash<QString, QString>& englishTable();
 
-    AppLanguage m_language = AppLanguage::Polish;
+    AppLanguage m_language = AppLanguage::English;
 };
 
 } // namespace memi::settings

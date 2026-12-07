@@ -84,6 +84,30 @@ QString ThemeManager::styleSheetFor(ThemeMode mode) {
                 color: #ffffff;
                 border: 1px solid rgba(255, 255, 255, 130);
             }
+            QLabel#versionBadge {
+                background-color: rgba(124, 92, 255, 28);
+                border: 1px solid rgba(124, 92, 255, 95);
+                border-radius: 7px;
+                padding: 2px 7px;
+                color: #5b21b6;
+                font-family: monospace;
+                font-size: 11px;
+                font-weight: 700;
+            }
+            QLabel#devBadge {
+                background-color: rgba(244, 63, 94, 28);
+                border: 1px solid rgba(244, 63, 94, 110);
+                border-radius: 7px;
+                padding: 2px 6px;
+                color: #be123c;
+                font-size: 10px;
+                font-weight: 800;
+            }
+            QLabel#brandTitle {
+                font-weight: 700;
+                font-size: 13px;
+                color: #151828;
+            }
             QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox, QListView, QListWidget, QTableWidget,
             QTextBrowser, QTextEdit {
                 background-color: rgba(255, 255, 255, 225);
@@ -215,6 +239,30 @@ QString ThemeManager::styleSheetFor(ThemeMode mode) {
             background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #10b981, stop:1 #06b6d4);
             color: #ffffff;
             border: 1px solid rgba(255, 255, 255, 120);
+        }
+        QLabel#versionBadge {
+            background-color: rgba(124, 92, 255, 45);
+            border: 1px solid rgba(177, 99, 255, 115);
+            border-radius: 7px;
+            padding: 2px 7px;
+            color: #ddd6fe;
+            font-family: monospace;
+            font-size: 11px;
+            font-weight: 700;
+        }
+        QLabel#devBadge {
+            background-color: rgba(249, 68, 98, 45);
+            border: 1px solid rgba(249, 68, 98, 135);
+            border-radius: 7px;
+            padding: 2px 6px;
+            color: #fda4af;
+            font-size: 10px;
+            font-weight: 800;
+        }
+        QLabel#brandTitle {
+            font-weight: 700;
+            font-size: 13px;
+            color: #f8fafc;
         }
         QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox, QListView, QListWidget, QTableWidget,
         QTextBrowser, QTextEdit {

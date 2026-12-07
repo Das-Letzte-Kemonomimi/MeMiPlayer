@@ -18,6 +18,7 @@
 #include <QDragEnterEvent>
 #include <QDropEvent>
 #include <QFileDialog>
+#include <QHBoxLayout>
 #include <QIcon>
 #include <QMenuBar>
 #include <QMimeData>
@@ -225,11 +226,34 @@ void MainWindow::createMenusAndActions() {
     m_checkUpdatesAct = m_helpMenu->addAction(QString());
     m_aboutAct = m_helpMenu->addAction(QString());
 
-    m_updateBtn = new QToolButton(bar);
+    auto* cornerBox = new QWidget(bar);
+    auto* cornerLay = new QHBoxLayout(cornerBox);
+    cornerLay->setContentsMargins(0, 2, 6, 2);
+    cornerLay->setSpacing(6);
+
+    m_versionBadge = new QLabel(cornerBox);
+    m_versionBadge->setObjectName(QStringLiteral("versionBadge"));
+    m_devBadge = new QLabel(QStringLiteral("DEV"), cornerBox);
+    m_devBadge->setObjectName(QStringLiteral("devBadge"));
+    m_brandIconLbl = new QLabel(cornerBox);
+    m_brandIconLbl->setFixedSize(20, 20);
+    m_brandTitleLbl = new QLabel(QStringLiteral("MeMiPlayer"), cornerBox);
+    m_brandTitleLbl->setObjectName(QStringLiteral("brandTitle"));
+
+    m_updateBtn = new QToolButton(cornerBox);
     m_updateBtn->setObjectName(QStringLiteral("updateBtn"));
     m_updateBtn->setCursor(Qt::PointingHandCursor);
     m_updateBtn->setFocusPolicy(Qt::NoFocus);
-    bar->setCornerWidget(m_updateBtn, Qt::TopRightCorner);
+
+    cornerLay->addWidget(m_versionBadge);
+    cornerLay->addWidget(m_devBadge);
+    cornerLay->addSpacing(2);
+    cornerLay->addWidget(m_brandIconLbl);
+    cornerLay->addWidget(m_brandTitleLbl);
+    cornerLay->addSpacing(4);
+    cornerLay->addWidget(m_updateBtn);
+
+    bar->setCornerWidget(cornerBox, Qt::TopRightCorner);
 }
 
 void MainWindow::setupConnections() {
@@ -439,6 +463,7 @@ void MainWindow::applySavedSettings() {
     m_deinterlaceAct->setChecked(m_settings->videoFilters().deinterlace);
     m_toggleVisualizerAct->setChecked(m_forceVisualizer);
     rebuildRecentMenu();
+    refreshBranding();
 }
 
 void MainWindow::applyShortcuts() {
@@ -980,10 +1005,24 @@ void MainWindow::openSettingsAtTab(int tabIndex) {
         m_i18n->setLanguage(m_settings->language());
         settings::ThemeManager::applyTheme(*qApp, m_settings->theme());
         m_engine->setHwAccelMode(m_settings->hwAccelMode());
+        refreshBranding();
         updateViewportMode();
     });
     dlg.exec();
     refreshUpdateButton();
+}
+
+void MainWindow::refreshBranding() {
+    const QString iconRes = settings::AppSettings::iconResourcePath(m_settings->iconStyle());
+    setWindowIcon(QIcon(iconRes));
+    if (m_brandIconLbl) {
+        m_brandIconLbl->setPixmap(QIcon(iconRes).pixmap(20, 20));
+    }
+    if (m_updater && m_versionBadge && m_devBadge) {
+        const auto build = m_updater->buildInfo();
+        m_versionBadge->setText(QStringLiteral("v%1").arg(build.version));
+        m_devBadge->setVisible(build.channel == settings::UpdateChannel::Dev);
+    }
 }
 
 void MainWindow::onShowSettings() {
@@ -1030,7 +1069,7 @@ void MainWindow::onShowFormats() {
 }
 
 void MainWindow::onShowAbout() {
-    AboutDialog dlg(m_i18n, this);
+    AboutDialog dlg(m_i18n, this, settings::AppSettings::iconResourcePath(m_settings->iconStyle()));
     dlg.exec();
 }
 

@@ -9,16 +9,17 @@
 
 namespace memi::ui {
 
-AboutDialog::AboutDialog(settings::I18nManager* i18n, QWidget* parent) : QDialog(parent) {
+AboutDialog::AboutDialog(settings::I18nManager* i18n, QWidget* parent, const QString& iconPath)
+    : QDialog(parent) {
     setWindowTitle(i18n->trKey(QStringLiteral("dlg.about.title")));
-    resize(460, 240);
+    resize(480, 250);
 
     auto* root = new QVBoxLayout(this);
     auto* top = new QHBoxLayout();
 
     auto* logo = new QLabel(this);
     logo->setFixedSize(72, 72);
-    logo->setPixmap(QIcon(QStringLiteral(":/icons/memiplayer.svg")).pixmap(72, 72));
+    logo->setPixmap(QIcon(iconPath).pixmap(72, 72));
 
     auto* infoCol = new QVBoxLayout();
     auto* titleLbl = new QLabel(

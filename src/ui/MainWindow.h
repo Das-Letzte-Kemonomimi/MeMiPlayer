@@ -109,6 +109,7 @@ class MainWindow final : public QMainWindow {
     void setWindowOnTopFlag(bool onTop);
     void openSettingsAtTab(int tabIndex);
     void refreshUpdateButton();
+    void refreshBranding();
 
     settings::AppSettings* m_settings = nullptr;
     settings::ResumeHistoryStore m_resumeStore;
@@ -182,6 +183,10 @@ class MainWindow final : public QMainWindow {
     QAction* m_formatsAct = nullptr;
     QAction* m_checkUpdatesAct = nullptr;
     QAction* m_aboutAct = nullptr;
+    QLabel* m_versionBadge = nullptr;
+    QLabel* m_devBadge = nullptr;
+    QLabel* m_brandIconLbl = nullptr;
+    QLabel* m_brandTitleLbl = nullptr;
     QToolButton* m_updateBtn = nullptr;
     QAction* m_themeDarkAct = nullptr;
     QAction* m_themeLightAct = nullptr;

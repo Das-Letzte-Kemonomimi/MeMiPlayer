@@ -32,9 +32,20 @@ class TestSettingsResume : public QObject {
         const QString ini = tmp.filePath(QStringLiteral("settings.ini"));
 
         {
+            AppSettings defaults(tmp.filePath(QStringLiteral("defaults.ini")));
+            QCOMPARE(defaults.language(), AppLanguage::English);
+            QCOMPARE(defaults.iconStyle(), AppIconStyle::LineArt);
+            QCOMPARE(AppSettings::iconResourcePath(AppIconStyle::LineArt),
+                     QStringLiteral(":/icons/memiplayer_lineout.svg"));
+            QCOMPARE(AppSettings::iconResourcePath(AppIconStyle::NeonGlow),
+                     QStringLiteral(":/icons/memiplayer_glow.png"));
+        }
+
+        {
             AppSettings s(ini);
             s.setTheme(ThemeMode::Light);
-            s.setLanguage(AppLanguage::English);
+            s.setIconStyle(AppIconStyle::NeonGlow);
+            s.setLanguage(AppLanguage::Polish);
             s.setVolume(85);
             s.setSpeed(1.5);
             s.setHwAccelMode(HwAccelMode::Vaapi);
@@ -56,7 +67,8 @@ class TestSettingsResume : public QObject {
 
         AppSettings reloaded(ini);
         QCOMPARE(reloaded.theme(), ThemeMode::Light);
-        QCOMPARE(reloaded.language(), AppLanguage::English);
+        QCOMPARE(reloaded.iconStyle(), AppIconStyle::NeonGlow);
+        QCOMPARE(reloaded.language(), AppLanguage::Polish);
         QCOMPARE(reloaded.volume(), 85);
         QCOMPARE(reloaded.speed(), 1.5);
         QCOMPARE(reloaded.hwAccelMode(), HwAccelMode::Vaapi);
