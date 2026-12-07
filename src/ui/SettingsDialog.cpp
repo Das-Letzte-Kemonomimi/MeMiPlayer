@@ -1,14 +1,21 @@
 #include "ui/SettingsDialog.h"
 
+#include "settings/ThemeManager.h"
+
+#include <QApplication>
 #include <QDesktopServices>
-#include <QDialogButtonBox>
+#include <QEvent>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QFormLayout>
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QHeaderView>
+#include <QIcon>
 #include <QKeySequenceEdit>
+#include <QMouseEvent>
+#include <QScrollArea>
+#include <QStyle>
 #include <QUrl>
 #include <QVBoxLayout>
 
@@ -36,26 +43,231 @@ QString installKindDisplayName(settings::InstallKind kind, settings::I18nManager
     return {};
 }
 
+QFrame* makeSectionCard(QWidget* parent) {
+    auto* card = new QFrame(parent);
+    card->setObjectName(QStringLiteral("settingsCard"));
+    card->setAttribute(Qt::WA_StyledBackground, true);
+    return card;
+}
+
+QWidget* makePageTitleBanner(const QString& iconGlyph, const QString& title, QWidget* parent) {
+    auto* row = new QWidget(parent);
+    auto* lay = new QHBoxLayout(row);
+    lay->setContentsMargins(0, 0, 0, 6);
+    lay->setSpacing(10);
+
+    auto* iconBox = new QLabel(iconGlyph, row);
+    iconBox->setFixedSize(32, 32);
+    iconBox->setAlignment(Qt::AlignCenter);
+    iconBox->setStyleSheet(QStringLiteral("background-color: rgba(168, 85, 247, 50); "
+                                          "border: 1px solid rgba(192, 132, 252, 120); "
+                                          "border-radius: 9px; font-size: 15px;"));
+
+    auto* titleLbl = new QLabel(title, row);
+    titleLbl->setStyleSheet(QStringLiteral("font-size: 17px; font-weight: 700;"));
+
+    lay->addWidget(iconBox);
+    lay->addWidget(titleLbl);
+    lay->addStretch(1);
+    return row;
+}
+
+QScrollArea* wrapInScrollArea(QWidget* content, QWidget* parent) {
+    auto* scroll = new QScrollArea(parent);
+    scroll->setWidgetResizable(true);
+    scroll->setFrameShape(QFrame::NoFrame);
+    content->setObjectName(QStringLiteral("scrollContents"));
+    scroll->setWidget(content);
+    return scroll;
+}
+
+void setCardSelected(QFrame* frame, QLabel* badge, bool selected) {
+    if (badge) {
+        badge->setVisible(selected);
+    }
+    if (frame && frame->property("selected").toBool() != selected) {
+        frame->setProperty("selected", selected);
+        frame->style()->unpolish(frame);
+        frame->style()->polish(frame);
+        frame->update();
+    }
+}
+
 } // namespace
 
 SettingsDialog::SettingsDialog(settings::AppSettings* appSettings,
                                settings::ShortcutManager* shortcuts, settings::I18nManager* i18n,
                                QWidget* parent, settings::AppUpdater* updater)
     : QDialog(parent), m_appSettings(appSettings), m_shortcuts(shortcuts), m_i18n(i18n),
-      m_updater(updater ? updater : new settings::AppUpdater(appSettings, this)) {
+      m_updater(updater ? updater : new settings::AppUpdater(appSettings, this)),
+      m_initialPreset(appSettings->themePreset()), m_selectedPreset(m_initialPreset),
+      m_selectedIconStyle(appSettings->iconStyle()),
+      m_selectedLayoutMode(appSettings->layoutMode()) {
     setWindowTitle(m_i18n->trKey(QStringLiteral("dlg.settings.title")));
-    resize(640, 520);
+    setMinimumSize(760, 520);
+    resize(920, 630);
 
     auto* root = new QVBoxLayout(this);
-    m_tabs = new QTabWidget(this);
+    root->setContentsMargins(0, 0, 0, 0);
+    root->setSpacing(0);
 
-    // Tab 1: General & Engine
-    auto* genPage = new QWidget(this);
-    auto* form = new QFormLayout(genPage);
-    form->setContentsMargins(16, 16, 16, 16);
-    form->setSpacing(10);
+    root->addWidget(buildHeaderBar());
 
-    m_langCombo = new QComboBox(genPage);
+    auto* body = new QHBoxLayout();
+    body->setContentsMargins(0, 0, 0, 0);
+    body->setSpacing(0);
+
+    body->addWidget(buildSidebar());
+
+    m_stack = new QStackedWidget(this);
+    m_stack->addWidget(wrapInScrollArea(buildGeneralPage(), m_stack));
+    m_stack->addWidget(wrapInScrollArea(buildAppearancePage(), m_stack));
+    m_stack->addWidget(wrapInScrollArea(buildPlaybackPage(), m_stack));
+    m_stack->addWidget(buildShortcutsPage());
+    m_stack->addWidget(wrapInScrollArea(buildUpdatesPage(), m_stack));
+    m_stack->addWidget(wrapInScrollArea(buildAboutPage(), m_stack));
+    body->addWidget(m_stack, 1);
+
+    root->addLayout(body, 1);
+
+    // Bottom footer action bar
+    auto* footer = new QFrame(this);
+    footer->setObjectName(QStringLiteral("settingsHeaderBar"));
+    footer->setAttribute(Qt::WA_StyledBackground, true);
+    auto* footLay = new QHBoxLayout(footer);
+    footLay->setContentsMargins(20, 10, 20, 12);
+    footLay->setSpacing(10);
+
+    auto* cancelBtn = new QPushButton(m_i18n->trKey(QStringLiteral("common.cancel")), footer);
+    auto* okBtn = new QPushButton(m_i18n->trKey(QStringLiteral("common.ok")), footer);
+    okBtn->setObjectName(QStringLiteral("primaryCta"));
+    okBtn->setDefault(true);
+
+    footLay->addStretch(1);
+    footLay->addWidget(cancelBtn);
+    footLay->addWidget(okBtn);
+    root->addWidget(footer);
+
+    connect(cancelBtn, &QPushButton::clicked, this, &QDialog::reject);
+    connect(okBtn, &QPushButton::clicked, this, [this]() {
+        applyAndSave();
+        accept();
+    });
+    connect(this, &QDialog::rejected, this, [this]() {
+        if (m_selectedPreset != m_initialPreset && qApp) {
+            settings::ThemeManager::applyTheme(*qApp, m_initialPreset);
+        }
+    });
+
+    populateShortcutsTable();
+    populateChangelog();
+    refreshUpdatesTab();
+    refreshSelectionCards();
+    setCurrentTab(GeneralSection);
+}
+
+QWidget* SettingsDialog::buildHeaderBar() {
+    auto* header = new QFrame(this);
+    header->setObjectName(QStringLiteral("settingsHeaderBar"));
+    header->setAttribute(Qt::WA_StyledBackground, true);
+
+    auto* lay = new QHBoxLayout(header);
+    lay->setContentsMargins(18, 14, 18, 14);
+    lay->setSpacing(12);
+
+    auto* badgeIcon = new QLabel(QStringLiteral("⚙"), header);
+    badgeIcon->setFixedSize(36, 36);
+    badgeIcon->setAlignment(Qt::AlignCenter);
+    badgeIcon->setStyleSheet(
+        QStringLiteral("background: qlineargradient(x1:0, y1:0, x2:1, y2:1, "
+                       "stop:0 rgba(147, 51, 234, 95), stop:1 rgba(236, 72, 153, 85)); "
+                       "border: 1px solid rgba(192, 132, 252, 140); "
+                       "border-radius: 10px; font-size: 16px; color: #f8fafc;"));
+
+    auto* textCol = new QVBoxLayout();
+    textCol->setSpacing(2);
+    auto* titleLbl = new QLabel(m_i18n->trKey(QStringLiteral("dlg.settings.title")), header);
+    titleLbl->setStyleSheet(QStringLiteral("font-size: 16px; font-weight: 700;"));
+    auto* subLbl = new QLabel(m_i18n->trKey(QStringLiteral("dlg.settings.subtitle")), header);
+    subLbl->setObjectName(QStringLiteral("mutedSubtitle"));
+    textCol->addWidget(titleLbl);
+    textCol->addWidget(subLbl);
+
+    lay->addWidget(badgeIcon);
+    lay->addLayout(textCol, 1);
+    return header;
+}
+
+QWidget* SettingsDialog::buildSidebar() {
+    auto* sidebar = new QFrame(this);
+    sidebar->setObjectName(QStringLiteral("settingsSidebar"));
+    sidebar->setAttribute(Qt::WA_StyledBackground, true);
+    sidebar->setFixedWidth(220);
+
+    auto* lay = new QVBoxLayout(sidebar);
+    lay->setContentsMargins(12, 14, 12, 14);
+    lay->setSpacing(4);
+
+    m_navGroup = new QButtonGroup(this);
+    m_navGroup->setExclusive(true);
+
+    auto addHeader = [sidebar, lay](const QString& text) {
+        auto* lbl = new QLabel(text, sidebar);
+        lbl->setObjectName(QStringLiteral("sidebarSectionHeader"));
+        lay->addWidget(lbl);
+    };
+
+    auto addNavBtn = [this, sidebar, lay](int id, const QString& label) {
+        auto* btn = new QPushButton(label, sidebar);
+        btn->setObjectName(QStringLiteral("sidebarNavBtn"));
+        btn->setCheckable(true);
+        btn->setCursor(Qt::PointingHandCursor);
+        m_navGroup->addButton(btn, id);
+        lay->addWidget(btn);
+    };
+
+    addHeader(m_i18n->trKey(QStringLiteral("dlg.settings.sec.personal")));
+    addNavBtn(GeneralSection,
+              QStringLiteral("⚙  ") + m_i18n->trKey(QStringLiteral("dlg.settings.general")));
+    addNavBtn(AppearanceSection,
+              QStringLiteral("🎨  ") + m_i18n->trKey(QStringLiteral("dlg.settings.appearance")));
+
+    lay->addSpacing(8);
+    addHeader(m_i18n->trKey(QStringLiteral("dlg.settings.sec.playback")));
+    addNavBtn(PlaybackSection,
+              QStringLiteral("▶  ") + m_i18n->trKey(QStringLiteral("dlg.settings.playback")));
+    addNavBtn(ShortcutsSection,
+              QStringLiteral("⌨  ") + m_i18n->trKey(QStringLiteral("dlg.settings.shortcuts")));
+
+    lay->addSpacing(8);
+    addHeader(m_i18n->trKey(QStringLiteral("dlg.settings.sec.system")));
+    addNavBtn(UpdatesSection,
+              QStringLiteral("⟳  ") + m_i18n->trKey(QStringLiteral("dlg.settings.updates")));
+    addNavBtn(AboutSection,
+              QStringLiteral("ℹ  ") + m_i18n->trKey(QStringLiteral("dlg.settings.about")));
+
+    lay->addStretch(1);
+
+    connect(m_navGroup, &QButtonGroup::idClicked, this, &SettingsDialog::setCurrentTab);
+    return sidebar;
+}
+
+QWidget* SettingsDialog::buildGeneralPage() {
+    auto* page = new QWidget(this);
+    auto* lay = new QVBoxLayout(page);
+    lay->setContentsMargins(24, 20, 24, 20);
+    lay->setSpacing(14);
+
+    lay->addWidget(makePageTitleBanner(
+        QStringLiteral("⚙"), m_i18n->trKey(QStringLiteral("dlg.settings.general")), page));
+
+    // Language & Screenshots card
+    auto* langCard = makeSectionCard(page);
+    auto* form = new QFormLayout(langCard);
+    form->setContentsMargins(18, 16, 18, 16);
+    form->setSpacing(12);
+
+    m_langCombo = new QComboBox(langCard);
     m_langCombo->addItem(QStringLiteral("Polski"), static_cast<int>(settings::AppLanguage::Polish));
     m_langCombo->addItem(QStringLiteral("English"),
                          static_cast<int>(settings::AppLanguage::English));
@@ -63,29 +275,249 @@ SettingsDialog::SettingsDialog(settings::AppSettings* appSettings,
                                                                                              : 0);
     form->addRow(m_i18n->trKey(QStringLiteral("dlg.settings.lang")), m_langCombo);
 
-    m_themeCombo = new QComboBox(genPage);
-    m_themeCombo->addItem(m_i18n->trKey(QStringLiteral("action.theme_dark")),
-                          static_cast<int>(settings::ThemeMode::Dark));
-    m_themeCombo->addItem(m_i18n->trKey(QStringLiteral("action.theme_light")),
-                          static_cast<int>(settings::ThemeMode::Light));
-    m_themeCombo->setCurrentIndex(m_appSettings->theme() == settings::ThemeMode::Light ? 1 : 0);
-    form->addRow(m_i18n->trKey(QStringLiteral("dlg.settings.theme")), m_themeCombo);
+    auto* ssRow = new QHBoxLayout();
+    m_screenshotDirEdit = new QLineEdit(m_appSettings->screenshotDirectory(), langCard);
+    auto* ssBrowse = new QPushButton(m_i18n->trKey(QStringLiteral("common.browse")), langCard);
+    ssRow->addWidget(m_screenshotDirEdit, 1);
+    ssRow->addWidget(ssBrowse);
+    form->addRow(m_i18n->trKey(QStringLiteral("dlg.settings.screenshots")), ssRow);
+    lay->addWidget(langCard);
 
-    m_iconStyleCombo = new QComboBox(genPage);
-    m_iconStyleCombo->setIconSize(QSize(20, 20));
-    m_iconStyleCombo->addItem(
-        QIcon(settings::AppSettings::iconResourcePath(settings::AppIconStyle::LineArt)),
-        m_i18n->trKey(QStringLiteral("icon.style.lineout")),
-        static_cast<int>(settings::AppIconStyle::LineArt));
-    m_iconStyleCombo->addItem(
-        QIcon(settings::AppSettings::iconResourcePath(settings::AppIconStyle::NeonGlow)),
-        m_i18n->trKey(QStringLiteral("icon.style.glow")),
-        static_cast<int>(settings::AppIconStyle::NeonGlow));
-    m_iconStyleCombo->setCurrentIndex(
-        m_appSettings->iconStyle() == settings::AppIconStyle::NeonGlow ? 1 : 0);
-    form->addRow(m_i18n->trKey(QStringLiteral("dlg.settings.icon_style")), m_iconStyleCombo);
+    connect(ssBrowse, &QPushButton::clicked, this, [this]() {
+        const QString dir =
+            QFileDialog::getExistingDirectory(this, QString(), m_screenshotDirEdit->text());
+        if (!dir.isEmpty()) {
+            m_screenshotDirEdit->setText(dir);
+        }
+    });
 
-    m_hwdecCombo = new QComboBox(genPage);
+    // App Icon Style card selector
+    auto* iconCard = makeSectionCard(page);
+    auto* iconCardLay = new QVBoxLayout(iconCard);
+    iconCardLay->setContentsMargins(18, 16, 18, 16);
+    iconCardLay->setSpacing(10);
+
+    auto* iconHdr =
+        new QLabel(m_i18n->trKey(QStringLiteral("dlg.settings.icon_section")), iconCard);
+    iconHdr->setStyleSheet(
+        QStringLiteral("font-weight: 700; font-size: 12px; letter-spacing: 0.6px;"));
+    auto* iconDesc = new QLabel(m_i18n->trKey(QStringLiteral("dlg.settings.icon_desc")), iconCard);
+    iconDesc->setObjectName(QStringLiteral("mutedSubtitle"));
+    iconCardLay->addWidget(iconHdr);
+    iconCardLay->addWidget(iconDesc);
+
+    auto* cardsRow = new QHBoxLayout();
+    cardsRow->setSpacing(12);
+
+    const std::array<std::pair<settings::AppIconStyle, QString>, 2> iconChoices{{
+        {settings::AppIconStyle::LineArt, m_i18n->trKey(QStringLiteral("icon.style.lineout"))},
+        {settings::AppIconStyle::NeonGlow, m_i18n->trKey(QStringLiteral("icon.style.glow"))},
+    }};
+
+    for (const auto& [style, labelText] : iconChoices) {
+        auto* card = new QFrame(iconCard);
+        card->setObjectName(QStringLiteral("iconChoiceCard"));
+        card->setAttribute(Qt::WA_StyledBackground, true);
+        card->setCursor(Qt::PointingHandCursor);
+        card->setProperty("cardKind", QStringLiteral("icon"));
+        card->setProperty("cardValue", static_cast<int>(style));
+        card->installEventFilter(this);
+
+        auto* hLay = new QHBoxLayout(card);
+        hLay->setContentsMargins(14, 12, 14, 12);
+        hLay->setSpacing(12);
+
+        auto* previewLbl = new QLabel(card);
+        previewLbl->setFixedSize(40, 40);
+        previewLbl->setPixmap(QIcon(settings::AppSettings::iconResourcePath(style)).pixmap(40, 40));
+
+        auto* nameLbl = new QLabel(labelText, card);
+        nameLbl->setStyleSheet(QStringLiteral("font-weight: 600;"));
+        nameLbl->setWordWrap(true);
+
+        auto* badge = new QLabel(m_i18n->trKey(QStringLiteral("dlg.settings.current_badge")), card);
+        badge->setObjectName(QStringLiteral("currentBadge"));
+
+        hLay->addWidget(previewLbl);
+        hLay->addWidget(nameLbl, 1);
+        hLay->addWidget(badge, 0, Qt::AlignTop);
+
+        cardsRow->addWidget(card, 1);
+        m_iconCards.push_back({style, card, badge});
+    }
+
+    iconCardLay->addLayout(cardsRow);
+    lay->addWidget(iconCard);
+    lay->addStretch(1);
+    return page;
+}
+
+QWidget* SettingsDialog::buildAppearancePage() {
+    auto* page = new QWidget(this);
+    auto* lay = new QVBoxLayout(page);
+    lay->setContentsMargins(24, 20, 24, 20);
+    lay->setSpacing(16);
+
+    lay->addWidget(makePageTitleBanner(
+        QStringLiteral("🎨"), m_i18n->trKey(QStringLiteral("dlg.settings.appearance")), page));
+
+    // THEMES & APPEARANCE grid card (Auralune Screenshot 2 parity)
+    auto* themesCard = makeSectionCard(page);
+    auto* themesLay = new QVBoxLayout(themesCard);
+    themesLay->setContentsMargins(18, 16, 18, 18);
+    themesLay->setSpacing(10);
+
+    auto* hdr = new QLabel(m_i18n->trKey(QStringLiteral("dlg.settings.themes_header")), themesCard);
+    hdr->setStyleSheet(QStringLiteral("font-weight: 700; font-size: 12px; letter-spacing: 0.6px;"));
+    auto* desc = new QLabel(m_i18n->trKey(QStringLiteral("dlg.settings.themes_desc")), themesCard);
+    desc->setObjectName(QStringLiteral("mutedSubtitle"));
+    desc->setWordWrap(true);
+    themesLay->addWidget(hdr);
+    themesLay->addWidget(desc);
+
+    auto* grid = new QGridLayout();
+    grid->setHorizontalSpacing(12);
+    grid->setVerticalSpacing(12);
+
+    const auto& available = settings::ThemeManager::availableThemes();
+    const bool isPl = (m_i18n->language() == settings::AppLanguage::Polish);
+    for (int i = 0; i < available.size(); ++i) {
+        const auto& t = available.at(i);
+
+        auto* card = new QFrame(themesCard);
+        card->setObjectName(QStringLiteral("themeCard"));
+        card->setAttribute(Qt::WA_StyledBackground, true);
+        card->setCursor(Qt::PointingHandCursor);
+        card->setProperty("cardKind", QStringLiteral("theme"));
+        card->setProperty("cardValue", static_cast<int>(t.id));
+        card->installEventFilter(this);
+
+        auto* cLay = new QVBoxLayout(card);
+        cLay->setContentsMargins(14, 12, 14, 12);
+        cLay->setSpacing(8);
+
+        auto* topRow = new QHBoxLayout();
+        topRow->setSpacing(6);
+        auto* title = new QLabel(t.name, card);
+        title->setStyleSheet(QStringLiteral("font-weight: 700; font-size: 13px;"));
+        auto* badge = new QLabel(m_i18n->trKey(QStringLiteral("dlg.settings.current_badge")), card);
+        badge->setObjectName(QStringLiteral("currentBadge"));
+        topRow->addWidget(title, 1);
+        topRow->addWidget(badge);
+        cLay->addLayout(topRow);
+
+        auto* sub = new QLabel(isPl ? t.descriptionPl : t.descriptionEn, card);
+        sub->setObjectName(QStringLiteral("mutedSubtitle"));
+        sub->setWordWrap(true);
+        sub->setMinimumHeight(34);
+        cLay->addWidget(sub);
+
+        auto* swatchRow = new QHBoxLayout();
+        swatchRow->setSpacing(6);
+        for (const QString& hex : t.swatches) {
+            auto* dot = new QLabel(card);
+            dot->setFixedSize(16, 16);
+            dot->setStyleSheet(QStringLiteral("background-color: %1; border-radius: 5px; "
+                                              "border: 1px solid rgba(255, 255, 255, 95);")
+                                   .arg(hex));
+            swatchRow->addWidget(dot);
+        }
+        swatchRow->addStretch(1);
+        cLay->addLayout(swatchRow);
+
+        grid->addWidget(card, i / 3, i % 3);
+        m_themeCards.push_back({t.id, card, badge});
+    }
+
+    themesLay->addLayout(grid);
+    lay->addWidget(themesCard);
+
+    // PAGE WIDTH selector card (Centered vs Wide wireframe previews)
+    auto* widthCard = makeSectionCard(page);
+    auto* widthLay = new QVBoxLayout(widthCard);
+    widthLay->setContentsMargins(18, 16, 18, 18);
+    widthLay->setSpacing(10);
+
+    auto* wHdr = new QLabel(m_i18n->trKey(QStringLiteral("dlg.settings.page_width")), widthCard);
+    wHdr->setStyleSheet(
+        QStringLiteral("font-weight: 700; font-size: 12px; letter-spacing: 0.6px;"));
+    auto* wDesc =
+        new QLabel(m_i18n->trKey(QStringLiteral("dlg.settings.page_width_desc")), widthCard);
+    wDesc->setObjectName(QStringLiteral("mutedSubtitle"));
+    widthLay->addWidget(wHdr);
+    widthLay->addWidget(wDesc);
+
+    auto* widthRow = new QHBoxLayout();
+    widthRow->setSpacing(12);
+
+    const std::array<std::pair<settings::UiLayoutMode, QString>, 2> layoutChoices{{
+        {settings::UiLayoutMode::Centered,
+         m_i18n->trKey(QStringLiteral("dlg.settings.width_centered"))},
+        {settings::UiLayoutMode::Wide, m_i18n->trKey(QStringLiteral("dlg.settings.width_wide"))},
+    }};
+
+    for (const auto& [mode, labelText] : layoutChoices) {
+        auto* card = new QFrame(widthCard);
+        card->setObjectName(QStringLiteral("layoutChoiceCard"));
+        card->setAttribute(Qt::WA_StyledBackground, true);
+        card->setCursor(Qt::PointingHandCursor);
+        card->setProperty("cardKind", QStringLiteral("layout"));
+        card->setProperty("cardValue", static_cast<int>(mode));
+        card->installEventFilter(this);
+
+        auto* vLay = new QVBoxLayout(card);
+        vLay->setContentsMargins(14, 12, 14, 12);
+        vLay->setSpacing(8);
+
+        // Mini wireframe bar preview
+        auto* wireFrame = new QFrame(card);
+        wireFrame->setFixedHeight(44);
+        wireFrame->setStyleSheet(
+            QStringLiteral("background-color: rgba(15, 23, 42, 120); "
+                           "border: 1px solid rgba(148, 163, 184, 55); border-radius: 7px;"));
+        auto* wireLay = new QHBoxLayout(wireFrame);
+        wireLay->setContentsMargins(mode == settings::UiLayoutMode::Centered ? 48 : 8, 8,
+                                    mode == settings::UiLayoutMode::Centered ? 48 : 8, 8);
+        auto* innerBar = new QFrame(wireFrame);
+        innerBar->setStyleSheet(
+            QStringLiteral("background-color: rgba(6, 182, 212, 130); border-radius: 4px;"));
+        wireLay->addWidget(innerBar);
+        vLay->addWidget(wireFrame);
+
+        auto* lblRow = new QHBoxLayout();
+        auto* nameLbl = new QLabel(labelText, card);
+        nameLbl->setStyleSheet(QStringLiteral("font-weight: 600;"));
+        auto* badge = new QLabel(m_i18n->trKey(QStringLiteral("dlg.settings.current_badge")), card);
+        badge->setObjectName(QStringLiteral("currentBadge"));
+        lblRow->addWidget(nameLbl, 1);
+        lblRow->addWidget(badge);
+        vLay->addLayout(lblRow);
+
+        widthRow->addWidget(card, 1);
+        m_layoutCards.push_back({mode, card, badge});
+    }
+
+    widthLay->addLayout(widthRow);
+    lay->addWidget(widthCard);
+    lay->addStretch(1);
+    return page;
+}
+
+QWidget* SettingsDialog::buildPlaybackPage() {
+    auto* page = new QWidget(this);
+    auto* lay = new QVBoxLayout(page);
+    lay->setContentsMargins(24, 20, 24, 20);
+    lay->setSpacing(14);
+
+    lay->addWidget(makePageTitleBanner(
+        QStringLiteral("▶"), m_i18n->trKey(QStringLiteral("dlg.settings.playback")), page));
+
+    auto* card = makeSectionCard(page);
+    auto* form = new QFormLayout(card);
+    form->setContentsMargins(18, 16, 18, 16);
+    form->setSpacing(12);
+
+    m_hwdecCombo = new QComboBox(card);
     m_hwdecCombo->addItem(QStringLiteral("Auto (DXVA2 / D3D11VA / VAAPI / VideoToolbox)"),
                           static_cast<int>(engine::HwAccelMode::Auto));
     m_hwdecCombo->addItem(QStringLiteral("Disabled (Software)"),
@@ -106,62 +538,75 @@ SettingsDialog::SettingsDialog(settings::AppSettings* appSettings,
     m_hwdecCombo->setCurrentIndex(hwIdx >= 0 ? hwIdx : 0);
     form->addRow(m_i18n->trKey(QStringLiteral("dlg.settings.hwdec")), m_hwdecCombo);
 
-    m_resumeCheck = new QCheckBox(m_i18n->trKey(QStringLiteral("dlg.settings.resume")), genPage);
+    m_resumeCheck = new QCheckBox(m_i18n->trKey(QStringLiteral("dlg.settings.resume")), card);
     m_resumeCheck->setChecked(m_appSettings->resumePlaybackEnabled());
     form->addRow(QString(), m_resumeCheck);
 
-    m_gaplessCheck = new QCheckBox(m_i18n->trKey(QStringLiteral("dlg.settings.gapless")), genPage);
+    m_gaplessCheck = new QCheckBox(m_i18n->trKey(QStringLiteral("dlg.settings.gapless")), card);
     m_gaplessCheck->setChecked(m_appSettings->gaplessPlaybackEnabled());
     form->addRow(QString(), m_gaplessCheck);
 
     m_visualizerCheck =
-        new QCheckBox(m_i18n->trKey(QStringLiteral("dlg.settings.visualizer")), genPage);
+        new QCheckBox(m_i18n->trKey(QStringLiteral("dlg.settings.visualizer")), card);
     m_visualizerCheck->setChecked(m_appSettings->audioVisualizerEnabled());
     form->addRow(QString(), m_visualizerCheck);
 
-    auto* ssRow = new QHBoxLayout();
-    m_screenshotDirEdit = new QLineEdit(m_appSettings->screenshotDirectory(), genPage);
-    auto* ssBrowse = new QPushButton(m_i18n->trKey(QStringLiteral("common.browse")), genPage);
-    ssRow->addWidget(m_screenshotDirEdit, 1);
-    ssRow->addWidget(ssBrowse);
-    form->addRow(m_i18n->trKey(QStringLiteral("dlg.settings.screenshots")), ssRow);
+    lay->addWidget(card);
+    lay->addStretch(1);
+    return page;
+}
 
-    m_tabs->addTab(genPage, m_i18n->trKey(QStringLiteral("dlg.settings.general")));
+QWidget* SettingsDialog::buildShortcutsPage() {
+    auto* page = new QWidget(this);
+    auto* lay = new QVBoxLayout(page);
+    lay->setContentsMargins(24, 20, 24, 20);
+    lay->setSpacing(12);
 
-    // Tab 2: Shortcuts
-    auto* scPage = new QWidget(this);
-    auto* scLay = new QVBoxLayout(scPage);
-    scLay->setContentsMargins(12, 12, 12, 12);
-    m_shortcutTable = new QTableWidget(scPage);
+    lay->addWidget(makePageTitleBanner(
+        QStringLiteral("⌨"), m_i18n->trKey(QStringLiteral("dlg.settings.shortcuts")), page));
+
+    auto* card = makeSectionCard(page);
+    auto* cardLay = new QVBoxLayout(card);
+    cardLay->setContentsMargins(14, 14, 14, 14);
+    cardLay->setSpacing(10);
+
+    m_shortcutTable = new QTableWidget(card);
     m_shortcutTable->setColumnCount(2);
     m_shortcutTable->setHorizontalHeaderLabels(
-        {QStringLiteral("Action"), QStringLiteral("Shortcut")});
+        {m_i18n->trKey(QStringLiteral("dlg.settings.shortcuts_action")),
+         m_i18n->trKey(QStringLiteral("dlg.settings.shortcuts_key"))});
     m_shortcutTable->horizontalHeader()->setStretchLastSection(true);
     m_shortcutTable->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Stretch);
     m_shortcutTable->verticalHeader()->setVisible(false);
-    scLay->addWidget(m_shortcutTable, 1);
+    cardLay->addWidget(m_shortcutTable, 1);
 
     auto* resetScBtn =
-        new QPushButton(m_i18n->trKey(QStringLiteral("dlg.settings.reset_shortcuts")), scPage);
-    scLay->addWidget(resetScBtn, 0, Qt::AlignRight);
-    m_tabs->addTab(scPage, m_i18n->trKey(QStringLiteral("dlg.settings.shortcuts")));
+        new QPushButton(m_i18n->trKey(QStringLiteral("dlg.settings.reset_shortcuts")), card);
+    cardLay->addWidget(resetScBtn, 0, Qt::AlignRight);
+    connect(resetScBtn, &QPushButton::clicked, this, [this]() {
+        m_shortcuts->resetToDefaults();
+        populateShortcutsTable();
+    });
 
-    populateShortcutsTable();
+    lay->addWidget(card, 1);
+    return page;
+}
 
-    // Tab 3: Updates & Changelog (Auralune parity)
-    auto* updPage = new QWidget(this);
-    auto* updLay = new QVBoxLayout(updPage);
-    updLay->setContentsMargins(14, 14, 14, 14);
-    updLay->setSpacing(10);
+QWidget* SettingsDialog::buildUpdatesPage() {
+    auto* page = new QWidget(this);
+    auto* lay = new QVBoxLayout(page);
+    lay->setContentsMargins(24, 20, 24, 20);
+    lay->setSpacing(12);
+
+    lay->addWidget(makePageTitleBanner(
+        QStringLiteral("⟳"), m_i18n->trKey(QStringLiteral("dlg.settings.updates")), page));
 
     const settings::BuildInfo build = m_updater->buildInfo();
 
-    auto* buildCard = new QFrame(updPage);
-    buildCard->setObjectName(QStringLiteral("glassCard"));
-    buildCard->setAttribute(Qt::WA_StyledBackground, true);
+    auto* buildCard = makeSectionCard(page);
     auto* buildLay = new QVBoxLayout(buildCard);
-    buildLay->setContentsMargins(14, 12, 14, 12);
-    buildLay->setSpacing(8);
+    buildLay->setContentsMargins(16, 14, 16, 14);
+    buildLay->setSpacing(10);
 
     auto* infoGrid = new QGridLayout();
     infoGrid->setHorizontalSpacing(16);
@@ -195,17 +640,15 @@ SettingsDialog::SettingsDialog(settings::AppSettings* appSettings,
     topCtrlRow->addWidget(m_autoUpdateCheck, 1);
     topCtrlRow->addWidget(m_checkUpdatesBtn);
     buildLay->addLayout(topCtrlRow);
-    updLay->addWidget(buildCard);
+    lay->addWidget(buildCard);
 
-    m_updateStatusLbl = new QLabel(updPage);
+    m_updateStatusLbl = new QLabel(page);
     m_updateStatusLbl->setWordWrap(true);
-    updLay->addWidget(m_updateStatusLbl);
+    lay->addWidget(m_updateStatusLbl);
 
-    m_updateCard = new QFrame(updPage);
-    m_updateCard->setObjectName(QStringLiteral("glassCard"));
-    m_updateCard->setAttribute(Qt::WA_StyledBackground, true);
+    m_updateCard = makeSectionCard(page);
     auto* cardLay = new QVBoxLayout(m_updateCard);
-    cardLay->setContentsMargins(14, 12, 14, 12);
+    cardLay->setContentsMargins(16, 14, 16, 14);
     cardLay->setSpacing(8);
 
     m_updateTitleLbl = new QLabel(m_updateCard);
@@ -214,12 +657,12 @@ SettingsDialog::SettingsDialog(settings::AppSettings* appSettings,
 
     m_updateNotesLbl = new QLabel(m_updateCard);
     m_updateNotesLbl->setWordWrap(true);
-    m_updateNotesLbl->setStyleSheet(QStringLiteral("font-size: 12px; color: #cbd5e1;"));
+    m_updateNotesLbl->setObjectName(QStringLiteral("mutedSubtitle"));
     cardLay->addWidget(m_updateNotesLbl);
 
     m_updateHintLbl = new QLabel(m_updateCard);
     m_updateHintLbl->setWordWrap(true);
-    m_updateHintLbl->setStyleSheet(QStringLiteral("font-size: 11px; color: #94a3b8;"));
+    m_updateHintLbl->setObjectName(QStringLiteral("mutedSubtitle"));
     cardLay->addWidget(m_updateHintLbl);
 
     m_updateProgress = new QProgressBar(m_updateCard);
@@ -244,39 +687,16 @@ SettingsDialog::SettingsDialog(settings::AppSettings* appSettings,
     updBtnRow->addWidget(m_skipUpdateBtn);
     updBtnRow->addStretch(1);
     cardLay->addLayout(updBtnRow);
-    updLay->addWidget(m_updateCard);
+    lay->addWidget(m_updateCard);
 
-    auto* changelogHdr =
-        new QLabel(m_i18n->trKey(QStringLiteral("updates.changelog_title")), updPage);
+    auto* changelogHdr = new QLabel(m_i18n->trKey(QStringLiteral("updates.changelog_title")), page);
     changelogHdr->setStyleSheet(QStringLiteral("font-weight: 700; margin-top: 4px;"));
-    updLay->addWidget(changelogHdr);
+    lay->addWidget(changelogHdr);
 
-    m_changelogView = new QTextBrowser(updPage);
+    m_changelogView = new QTextBrowser(page);
     m_changelogView->setOpenExternalLinks(true);
-    m_changelogView->setMinimumHeight(130);
-    updLay->addWidget(m_changelogView, 1);
-
-    m_tabs->addTab(updPage, m_i18n->trKey(QStringLiteral("dlg.settings.updates")));
-
-    root->addWidget(m_tabs, 1);
-
-    auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
-    buttons->button(QDialogButtonBox::Ok)->setText(m_i18n->trKey(QStringLiteral("common.ok")));
-    buttons->button(QDialogButtonBox::Cancel)
-        ->setText(m_i18n->trKey(QStringLiteral("common.cancel")));
-    root->addWidget(buttons);
-
-    connect(ssBrowse, &QPushButton::clicked, this, [this]() {
-        const QString dir =
-            QFileDialog::getExistingDirectory(this, QString(), m_screenshotDirEdit->text());
-        if (!dir.isEmpty()) {
-            m_screenshotDirEdit->setText(dir);
-        }
-    });
-    connect(resetScBtn, &QPushButton::clicked, this, [this]() {
-        m_shortcuts->resetToDefaults();
-        populateShortcutsTable();
-    });
+    m_changelogView->setMinimumHeight(140);
+    lay->addWidget(m_changelogView, 1);
 
     connect(m_checkUpdatesBtn, &QPushButton::clicked, this,
             [this]() { m_updater->checkForUpdates(true); });
@@ -312,19 +732,134 @@ SettingsDialog::SettingsDialog(settings::AppSettings* appSettings,
                 refreshUpdatesTab();
             });
 
-    connect(buttons, &QDialogButtonBox::accepted, this, [this]() {
-        applyAndSave();
-        accept();
-    });
-    connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
+    return page;
+}
 
-    populateChangelog();
-    refreshUpdatesTab();
+QWidget* SettingsDialog::buildAboutPage() {
+    auto* page = new QWidget(this);
+    auto* lay = new QVBoxLayout(page);
+    lay->setContentsMargins(24, 20, 24, 20);
+    lay->setSpacing(14);
+
+    lay->addWidget(makePageTitleBanner(QStringLiteral("ℹ"),
+                                       m_i18n->trKey(QStringLiteral("dlg.settings.about")), page));
+
+    auto* card = makeSectionCard(page);
+    auto* cardLay = new QVBoxLayout(card);
+    cardLay->setContentsMargins(20, 20, 20, 20);
+    cardLay->setSpacing(14);
+
+    auto* top = new QHBoxLayout();
+    auto* logo = new QLabel(card);
+    logo->setFixedSize(68, 68);
+    logo->setPixmap(
+        QIcon(settings::AppSettings::iconResourcePath(m_selectedIconStyle)).pixmap(68, 68));
+
+    const settings::BuildInfo build = m_updater->buildInfo();
+    auto* infoCol = new QVBoxLayout();
+    infoCol->setSpacing(4);
+
+    auto* titleRow = new QHBoxLayout();
+    auto* nameLbl = new QLabel(QStringLiteral("MeMiPlayer"), card);
+    nameLbl->setStyleSheet(QStringLiteral("font-size: 20px; font-weight: 700;"));
+    auto* verBadge = new QLabel(QStringLiteral("v%1").arg(build.version), card);
+    verBadge->setObjectName(QStringLiteral("versionBadge"));
+    titleRow->addWidget(nameLbl);
+    titleRow->addWidget(verBadge);
+    if (build.channel == settings::UpdateChannel::Dev) {
+        auto* devBadge = new QLabel(QStringLiteral("DEV"), card);
+        devBadge->setObjectName(QStringLiteral("devBadge"));
+        titleRow->addWidget(devBadge);
+    }
+    titleRow->addStretch(1);
+    infoCol->addLayout(titleRow);
+
+    auto* descLbl = new QLabel(m_i18n->trKey(QStringLiteral("dlg.about.desc")), card);
+    descLbl->setWordWrap(true);
+    infoCol->addWidget(descLbl);
+
+    auto* stackLbl = new QLabel(
+        QStringLiteral("C++20 • Qt %1 • libmpv / FFmpeg • DXVA2 / D3D11VA / VAAPI / VideoToolbox")
+            .arg(QString::fromLatin1(qVersion())),
+        card);
+    stackLbl->setObjectName(QStringLiteral("mutedSubtitle"));
+    stackLbl->setWordWrap(true);
+    infoCol->addWidget(stackLbl);
+
+    top->addWidget(logo, 0, Qt::AlignTop);
+    top->addSpacing(14);
+    top->addLayout(infoCol, 1);
+    cardLay->addLayout(top);
+
+    auto* formatsBtn =
+        new QPushButton(m_i18n->trKey(QStringLiteral("dlg.settings.formats_btn")), card);
+    connect(formatsBtn, &QPushButton::clicked, this, &SettingsDialog::formatsRequested);
+    cardLay->addWidget(formatsBtn, 0, Qt::AlignLeft);
+
+    lay->addWidget(card);
+    lay->addStretch(1);
+    return page;
+}
+
+bool SettingsDialog::eventFilter(QObject* watched, QEvent* event) {
+    if (event->type() == QEvent::MouseButtonPress) {
+        auto* mouseEv = static_cast<QMouseEvent*>(event);
+        if (mouseEv->button() == Qt::LeftButton) {
+            const QString kind = watched->property("cardKind").toString();
+            const int val = watched->property("cardValue").toInt();
+            if (kind == QStringLiteral("theme")) {
+                selectThemePreset(static_cast<settings::ThemePreset>(val), true);
+                return true;
+            }
+            if (kind == QStringLiteral("icon")) {
+                selectIconStyle(static_cast<settings::AppIconStyle>(val));
+                return true;
+            }
+            if (kind == QStringLiteral("layout")) {
+                selectLayoutMode(static_cast<settings::UiLayoutMode>(val));
+                return true;
+            }
+        }
+    }
+    return QDialog::eventFilter(watched, event);
+}
+
+void SettingsDialog::selectThemePreset(settings::ThemePreset preset, bool livePreview) {
+    m_selectedPreset = preset;
+    refreshSelectionCards();
+    if (livePreview && qApp) {
+        settings::ThemeManager::applyTheme(*qApp, m_selectedPreset);
+    }
+}
+
+void SettingsDialog::selectIconStyle(settings::AppIconStyle style) {
+    m_selectedIconStyle = style;
+    refreshSelectionCards();
+}
+
+void SettingsDialog::selectLayoutMode(settings::UiLayoutMode mode) {
+    m_selectedLayoutMode = mode;
+    refreshSelectionCards();
+}
+
+void SettingsDialog::refreshSelectionCards() {
+    for (const auto& card : m_themeCards) {
+        setCardSelected(card.frame, card.badge, card.preset == m_selectedPreset);
+    }
+    for (const auto& card : m_iconCards) {
+        setCardSelected(card.frame, card.badge, card.style == m_selectedIconStyle);
+    }
+    for (const auto& card : m_layoutCards) {
+        setCardSelected(card.frame, card.badge, card.mode == m_selectedLayoutMode);
+    }
 }
 
 void SettingsDialog::setCurrentTab(int index) {
-    if (index >= 0 && index < m_tabs->count()) {
-        m_tabs->setCurrentIndex(index);
+    if (index >= 0 && index < m_stack->count()) {
+        m_stack->setCurrentIndex(index);
+        if (auto* btn = m_navGroup->button(index)) {
+            btn->setChecked(true);
+        }
     }
 }
 
@@ -424,9 +959,9 @@ void SettingsDialog::populateShortcutsTable() {
 void SettingsDialog::applyAndSave() {
     m_appSettings->setLanguage(
         static_cast<settings::AppLanguage>(m_langCombo->currentData().toInt()));
-    m_appSettings->setTheme(static_cast<settings::ThemeMode>(m_themeCombo->currentData().toInt()));
-    m_appSettings->setIconStyle(
-        static_cast<settings::AppIconStyle>(m_iconStyleCombo->currentData().toInt()));
+    m_appSettings->setThemePreset(m_selectedPreset);
+    m_appSettings->setIconStyle(m_selectedIconStyle);
+    m_appSettings->setLayoutMode(m_selectedLayoutMode);
     m_appSettings->setHwAccelMode(
         static_cast<engine::HwAccelMode>(m_hwdecCombo->currentData().toInt()));
     m_appSettings->setResumePlaybackEnabled(m_resumeCheck->isChecked());
