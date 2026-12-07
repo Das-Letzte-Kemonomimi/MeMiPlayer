@@ -1,5 +1,16 @@
 [
   {
+    "version": "1.0.1-dev",
+    "codename": "Development Channel",
+    "date": "2026-12-07",
+    "author": "Das Letzte Kemonomimi",
+    "isDev": true,
+    "isLatest": false,
+    "added": [],
+    "changed": [],
+    "fixed": []
+  },
+  {
     "version": "1.0.0",
     "codename": "Universal Media Core",
     "date": "2026-12-07",
