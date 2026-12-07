@@ -108,6 +108,8 @@ class AppUpdater final : public QObject {
     [[nodiscard]] static bool validateGithubHttpsUrl(const QString& url);
     [[nodiscard]] static QString digestSha256(const QString& digestField);
     [[nodiscard]] static QString parseSha256Sums(const QString& sumsText, const QString& fileName);
+    [[nodiscard]] static bool verifyPayloadSha256(const QByteArray& payload,
+                                                  const QString& expectedSha256);
     [[nodiscard]] static QString extractCommitFromNotes(const QString& notes);
     [[nodiscard]] static bool commitsMatch(const QString& a, const QString& b);
     [[nodiscard]] static int compareSemver(const QString& a, const QString& b);

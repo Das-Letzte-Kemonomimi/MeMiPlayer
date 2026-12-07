@@ -271,6 +271,17 @@ QString AppUpdater::parseSha256Sums(const QString& sumsText, const QString& file
     return {};
 }
 
+bool AppUpdater::verifyPayloadSha256(const QByteArray& payload, const QString& expectedSha256) {
+    const QString expected = expectedSha256.trimmed().toLower();
+    if (payload.isEmpty() || !isHexSha256(expected)) {
+        return false;
+    }
+    const QString actual =
+        QString::fromLatin1(QCryptographicHash::hash(payload, QCryptographicHash::Sha256).toHex())
+            .toLower();
+    return actual == expected;
+}
+
 QString AppUpdater::extractCommitFromNotes(const QString& notes) {
     static const QRegularExpression re(QStringLiteral("([0-9a-fA-F]{7,40})"));
     for (const QString& line : notes.split(QLatin1Char('\n'))) {
@@ -520,8 +531,10 @@ void AppUpdater::fetchRelease(bool /*force*/) {
             }
         }
 
+        const bool hasChecksumSource =
+            !info.expectedSha256.isEmpty() || validateGithubHttpsUrl(info.checksumsUrl);
         info.canSelfInstall = info.available && canSelfInstall(build.installKind, build.channel) &&
-                              validateGithubHttpsUrl(info.assetUrl);
+                              validateGithubHttpsUrl(info.assetUrl) && hasChecksumSource;
 
         m_latestInfo = info;
         saveCachedInfo(info);
@@ -556,8 +569,15 @@ void AppUpdater::installUpdate() {
 }
 
 void AppUpdater::resolveChecksumsAndDownload(const UpdateInfo& info, const QString& targetPath) {
-    if (!info.expectedSha256.isEmpty() || !validateGithubHttpsUrl(info.checksumsUrl)) {
+    if (!info.expectedSha256.isEmpty()) {
         downloadAssetToStaging(info, info.expectedSha256, targetPath);
+        return;
+    }
+    if (!validateGithubHttpsUrl(info.checksumsUrl)) {
+        m_installing = false;
+        emit installFinished(
+            false, QStringLiteral("Missing verified SHA-256 checksum source for this release."));
+        emit stateChanged();
         return;
     }
 
@@ -569,12 +589,25 @@ void AppUpdater::resolveChecksumsAndDownload(const UpdateInfo& info, const QStri
         if (reply->error() == QNetworkReply::NoError) {
             sha = parseSha256Sums(QString::fromUtf8(reply->readAll()), info.assetName);
         }
+        if (sha.isEmpty()) {
+            m_installing = false;
+            emit installFinished(
+                false, QStringLiteral("Could not resolve SHA-256 checksum from SHA256SUMS."));
+            emit stateChanged();
+            return;
+        }
         downloadAssetToStaging(info, sha, targetPath);
     });
 }
 
 void AppUpdater::downloadAssetToStaging(const UpdateInfo& info, const QString& expectedSha256,
                                         const QString& targetPath) {
+    if (!isHexSha256(expectedSha256.trimmed().toLower())) {
+        m_installing = false;
+        emit installFinished(false, QStringLiteral("Refusing unverified update without SHA-256."));
+        emit stateChanged();
+        return;
+    }
     QDir().mkpath(QFileInfo(targetPath).absolutePath());
     const QString tmpPath = stagingPath(targetPath);
     QFile::remove(tmpPath);
@@ -610,17 +643,11 @@ void AppUpdater::downloadAssetToStaging(const UpdateInfo& info, const QString& e
                 return;
             }
 
-            if (!expectedSha256.isEmpty()) {
-                const QString actualSha =
-                    QString::fromLatin1(
-                        QCryptographicHash::hash(payload, QCryptographicHash::Sha256).toHex())
-                        .toLower();
-                if (actualSha != expectedSha256.toLower()) {
-                    QFile::remove(tmpPath);
-                    emit installFinished(false, QStringLiteral("SHA-256 verification failed."));
-                    emit stateChanged();
-                    return;
-                }
+            if (!verifyPayloadSha256(payload, expectedSha256)) {
+                QFile::remove(tmpPath);
+                emit installFinished(false, QStringLiteral("SHA-256 verification failed."));
+                emit stateChanged();
+                return;
             }
 
             {

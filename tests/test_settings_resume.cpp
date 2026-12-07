@@ -6,6 +6,7 @@
 #include "settings/ResumeHistoryStore.h"
 #include "settings/ShortcutManager.h"
 
+#include <QCryptographicHash>
 #include <QTemporaryDir>
 #include <QtTest>
 
@@ -187,6 +188,13 @@ class TestSettingsResume : public QObject {
             f.write("NOTELF");
         }
         QVERIFY(!AppUpdater::looksLikeElfAppImage(badElf));
+
+        const QByteArray samplePayload("memiplayer-test");
+        const QString sampleHash = QString::fromLatin1(
+            QCryptographicHash::hash(samplePayload, QCryptographicHash::Sha256).toHex());
+        QVERIFY(AppUpdater::verifyPayloadSha256(samplePayload, sampleHash));
+        QVERIFY(!AppUpdater::verifyPayloadSha256(samplePayload, {}));
+        QVERIFY(!AppUpdater::verifyPayloadSha256(samplePayload, QStringLiteral("deadbeef")));
     }
 
     void testEngineHelpersAndFft() {
