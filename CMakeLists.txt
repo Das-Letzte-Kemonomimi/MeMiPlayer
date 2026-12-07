@@ -48,6 +48,10 @@ find_package(Qt6 6.4 REQUIRED COMPONENTS
     Svg
 )
 
+if(UNIX AND NOT APPLE)
+    find_package(Qt6 6.4 QUIET COMPONENTS DBus)
+endif()
+
 if(MEMIPLAYER_BUILD_TESTS)
     find_package(Qt6 6.4 REQUIRED COMPONENTS Test)
     enable_testing()
@@ -119,9 +123,16 @@ qt_add_library(memiplayer_core STATIC
     src/settings/I18nManager.cpp
     src/settings/ThemeManager.h
     src/settings/ThemeManager.cpp
+    src/platform/MediaSessionBridge.h
+    src/platform/MediaSessionBridge.cpp
+    src/platform/MediaSessionMpris_p.h
     src/app/CliParser.h
     src/app/CliParser.cpp
 )
+if(APPLE)
+    enable_language(OBJCXX)
+    target_sources(memiplayer_core PRIVATE src/platform/MediaSessionBridgeMac.mm)
+endif()
 add_library(MemiPlayer::Core ALIAS memiplayer_core)
 
 target_include_directories(memiplayer_core PUBLIC
@@ -142,6 +153,13 @@ target_link_libraries(memiplayer_core PUBLIC
     Qt6::Svg
     ${MEMIPLAYER_MPV_TARGET}
 )
+if(TARGET Qt6::DBus)
+    target_link_libraries(memiplayer_core PUBLIC Qt6::DBus)
+    target_compile_definitions(memiplayer_core PUBLIC MEMIPLAYER_HAS_DBUS=1)
+endif()
+if(APPLE)
+    target_link_libraries(memiplayer_core PUBLIC "-framework MediaPlayer" "-framework Foundation")
+endif()
 
 if(MEMIPLAYER_ENABLE_WARNINGS)
     target_compile_options(memiplayer_core PRIVATE

@@ -5,6 +5,7 @@
 #include "engine/FramePreviewer.h"
 #include "engine/MpvPlayerEngine.h"
 #include "engine/VideoWidget.h"
+#include "platform/MediaSessionBridge.h"
 #include "playlist/PlaylistManager.h"
 #include "settings/AppSettings.h"
 #include "settings/AppUpdater.h"
@@ -117,6 +118,7 @@ class MainWindow final : public QMainWindow {
     void refreshDspBadges();
     void refreshHeaderQueueLabel();
     void applyLayoutMode();
+    void syncMediaSession();
     void syncNextGaplessTrack();
 
     settings::AppSettings* m_settings = nullptr;
@@ -124,6 +126,7 @@ class MainWindow final : public QMainWindow {
     settings::ShortcutManager* m_shortcuts = nullptr;
     settings::I18nManager* m_i18n = nullptr;
     settings::AppUpdater* m_updater = nullptr;
+    platform::MediaSessionBridge* m_mediaSession = nullptr;
 
     engine::MpvPlayerEngine* m_engine = nullptr;
     engine::FramePreviewer* m_framePreviewer = nullptr;
