@@ -9,12 +9,14 @@ namespace memi::ui {
 PlaylistPanel::PlaylistPanel(playlist::PlaylistManager* manager, settings::I18nManager* i18n,
                              QWidget* parent)
     : QWidget(parent), m_manager(manager), m_i18n(i18n) {
+    setObjectName(QStringLiteral("glassPanel"));
+    setAttribute(Qt::WA_StyledBackground, true);
     setMinimumWidth(240);
     setMaximumWidth(420);
 
     auto* root = new QVBoxLayout(this);
-    root->setContentsMargins(8, 8, 8, 8);
-    root->setSpacing(6);
+    root->setContentsMargins(10, 10, 10, 10);
+    root->setSpacing(8);
 
     m_titleLabel = new QLabel(this);
     m_titleLabel->setStyleSheet(QStringLiteral("font-weight: bold; font-size: 13px;"));
@@ -40,9 +42,9 @@ PlaylistPanel::PlaylistPanel(playlist::PlaylistManager* manager, settings::I18nM
     m_removeBtn = makeBtn(QStringLiteral("−"));
     m_upBtn = makeBtn(QStringLiteral("↑"));
     m_downBtn = makeBtn(QStringLiteral("↓"));
-    m_loadBtn = makeBtn(QStringLiteral("📂"));
-    m_saveBtn = makeBtn(QStringLiteral("💾"));
-    m_clearBtn = makeBtn(QStringLiteral("🗑"));
+    m_loadBtn = makeBtn(QStringLiteral("⏏"));
+    m_saveBtn = makeBtn(QStringLiteral("⤓"));
+    m_clearBtn = makeBtn(QStringLiteral("✕"));
 
     row->addWidget(m_addBtn);
     row->addWidget(m_removeBtn);

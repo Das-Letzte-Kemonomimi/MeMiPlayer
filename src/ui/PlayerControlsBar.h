@@ -50,6 +50,7 @@ class PlayerControlsBar final : public QWidget {
     void speedSelected(double rate);
     void shuffleToggled();
     void repeatCycled();
+    void convertClicked();
     void playlistToggled();
     void miniPlayerToggled();
     void alwaysOnTopToggled();
@@ -73,6 +74,7 @@ class PlayerControlsBar final : public QWidget {
     QSlider* m_volumeSlider = nullptr;
     QLabel* m_volumeLabel = nullptr;
 
+    QToolButton* m_convertBtn = nullptr;
     QToolButton* m_playlistBtn = nullptr;
     QToolButton* m_onTopBtn = nullptr;
     QToolButton* m_miniBtn = nullptr;

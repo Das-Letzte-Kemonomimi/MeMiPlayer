@@ -21,9 +21,10 @@ SeekPreviewSlider::SeekPreviewSlider(QWidget* parent)
     setSingleStep(50);
     setPageStep(250);
 
-    m_popup->setStyleSheet(QStringLiteral(
-        "QFrame { background-color: #141925; border: 1px solid #7c5cff; border-radius: 6px; }"
-        "QLabel { color: #e6ebf5; background: transparent; border: none; }"));
+    m_popup->setStyleSheet(
+        QStringLiteral("QFrame { background-color: rgba(18, 20, 36, 232); "
+                       "border: 1px solid rgba(177, 99, 255, 165); border-radius: 10px; }"
+                       "QLabel { color: #f8fafc; background: transparent; border: none; }"));
     auto* lay = new QVBoxLayout(m_popup.get());
     lay->setContentsMargins(6, 6, 6, 6);
     lay->setSpacing(4);

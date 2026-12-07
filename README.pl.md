@@ -28,9 +28,9 @@
 
   <br />
 
-  <img src="docs/media/screenshot_visualizer.png" alt="MeMiPlayer w ciemnym motywie z wizualizatorem FFT i kolejką odtwarzania" width="840" />
+  <img src="docs/media/screenshot_visualizer.png" alt="MeMiPlayer w ciemnym motywie glassmorphism z wizualizatorem FFT i kolejką odtwarzania" width="840" />
   <br />
-  <sub><b>Domyślny motyw ciemny i wizualizator FFT na żywo:</b> bezstratne odtwarzanie FLAC z 32-pasmowym analizatorem widma FFT, odbiciem lustrzanym, panelem kolejki, podglądem klatek na pasku postępu i akceleracją sprzętową libmpv.</sub>
+  <sub><b>Obsydianowy interfejs Glassmorphism i wizualizator FFT na żywo:</b> półprzezroczyste karty z fioletowo-cyjanowym podświetleniem, bezstratne odtwarzanie FLAC z 32-pasmowym analizatorem widma FFT, odbiciem lustrzanym, kolejką odtwarzania, szybkim przyciskiem konwersji oraz akceleracją sprzętową libmpv.</sub>
 </div>
 
 ---
@@ -41,12 +41,12 @@
 <table>
   <tr>
     <td align="center" width="50%">
-      <img src="docs/media/screenshot_light_theme.png" alt="MeMiPlayer w jasnym motywie z kolejką odtwarzania" width="100%" />
-      <br /><sub><b>Motyw jasny i kolejka odtwarzania:</b> natychmiastowe przełączanie między motywem ciemnym (domyślnym) i jasnym oraz językiem polskim i angielskim.</sub>
+      <img src="docs/media/screenshot_light_theme.png" alt="MeMiPlayer w jasnym motywie glassmorphism z kolejką odtwarzania" width="100%" />
+      <br /><sub><b>Jasny motyw Glassmorphism i kolejka:</b> natychmiastowe przełączanie między domyślnym ciemnym motywem a jasnym szkłem oraz językiem polskim i angielskim.</sub>
     </td>
     <td align="center" width="50%">
-      <img src="docs/media/screenshot_formats.png" alt="Inspektor obsługiwanych formatów i kodeków (536 dekoderów, 381 kontenerów)" width="100%" />
-      <br /><sub><b>Inspektor formatów i kodeków na żywo:</b> przeszukiwalna lista 536 dekoderów oraz 381 kontenerów/demukserów FFmpeg/libmpv pod <i>Pomoc → Obsługiwane formaty i kodeki</i>.</sub>
+      <img src="docs/media/screenshot_convert.png" alt="Wieloformatowy konwerter wideo i audio z szybkimi presetami" width="100%" />
+      <br /><sub><b>Konwerter 15 formatów Wideo i Audio:</b> szybkie przełączniki i presety (MP4 H.264/HEVC, MKV Copy/AV1, WebM VP9, ProRes, GIF, MP3, AAC, FLAC, Opus, OGG, WAV, ALAC) oraz 3 profile jakości.</sub>
     </td>
   </tr>
   <tr>
@@ -60,8 +60,12 @@
     </td>
   </tr>
   <tr>
-    <td align="center" colspan="2">
-      <img src="docs/media/screenshot_settings.png" alt="Okno ustawień akceleracji sprzętowej i skrótów klawiszowych" width="62%" />
+    <td align="center" width="50%">
+      <img src="docs/media/screenshot_formats.png" alt="Inspektor obsługiwanych formatów i kodeków" width="100%" />
+      <br /><sub><b>Inspektor formatów i kodeków na żywo:</b> przeszukiwalna lista wszystkich dekoderów oraz kontenerów/demukserów FFmpeg/libmpv pod <i>Pomoc → Obsługiwane formaty i kodeki</i>.</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/media/screenshot_settings.png" alt="Okno ustawień akceleracji sprzętowej i skrótów klawiszowych" width="100%" />
       <br /><sub><b>Ustawienia silnika i skrótów:</b> wybór akceleracji sprzętowej (DXVA2 / D3D11VA / VAAPI / VDPAU / VideoToolbox / NVDEC), zapamiętywanie pozycji oraz edytor skrótów klawiszowych.</sub>
     </td>
   </tr>
@@ -91,7 +95,7 @@ curl -fsSL https://raw.githubusercontent.com/Das-Letzte-Kemonomimi/MeMiPlayer/de
 - **DSP Audio i Wideo**: 10-pasmowy equalizer graficzny + normalizacja głośności, downmix dźwięku przestrzennego, filtry jasności/kontrastu/nasycenia/deinterlacingu/proporcji oraz zrzuty ekranu PNG.
 - **Napisy i synchronizacja**: Automatyczne wykrywanie zewnętrznych napisów (`sub-auto=all`), wybór ścieżki, zmiana czcionki, rozmiaru, koloru oraz korekcja opóźnienia napisów i dźwięku.
 - **Playlisty i kolejka**: Odczyt/zapis **M3U, M3U8, PLS, XSPF** oraz odczyt **CUE, ASX, WPL**; zmiana kolejności, „Odtwórz jako następny”, tryb losowy, powtarzanie (Wył. / Lista / Utwór), drag & drop, flagi CLI i skojarzenia MIME (`.desktop`).
-- **Funkcje dodatkowe (Etap 2)**: Wizualizator widma FFT w czasie rzeczywistym, streaming URL i YouTube przez `yt-dlp`, konwerter/rejestrator strumieni FFmpeg, konfigurowalne skróty klawiszowe, motywy Ciemny/Jasny oraz interfejs Polski/Angielski (`I18nManager`).
+- **Funkcje dodatkowe (Etap 2)**: Wizualizator widma FFT w czasie rzeczywistym, interfejs glassmorphism (Ciemny/Jasny), streaming URL i YouTube przez `yt-dlp`, szybki konwerter 15 formatów Wideo/Audio (`MP4 H.264/HEVC`, `MKV Copy/AV1`, `WebM VP9`, `ProRes`, `GIF`, `MP3`, `AAC`, `FLAC`, `Opus`, `OGG`, `WAV`, `ALAC`) z profilami jakości, konfigurowalne skróty klawiszowe oraz interfejs Polski/Angielski (`I18nManager`).
 - **Tryby okna**: Pełny ekran z automatycznie ukrywanym paskiem sterowania, tryb zawsze na wierzchu oraz kompaktowy tryb Mini-Playera.
 
 ---

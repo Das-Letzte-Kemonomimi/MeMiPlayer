@@ -83,58 +83,77 @@ void AudioVisualizerWidget::paintEvent(QPaintEvent* event) {
 
     const QRectF r = rect();
     QLinearGradient bg(r.topLeft(), r.bottomRight());
-    bg.setColorAt(0.0, QColor(12, 15, 24));
-    bg.setColorAt(0.5, QColor(18, 22, 36));
-    bg.setColorAt(1.0, QColor(10, 13, 20));
+    bg.setColorAt(0.0, QColor(9, 10, 18));
+    bg.setColorAt(0.5, QColor(15, 18, 36));
+    bg.setColorAt(1.0, QColor(9, 11, 21));
     p.fillRect(r, bg);
 
-    // Subtle ambient glow behind spectrum
-    QRadialGradient glow(r.center(), std::max(r.width(), r.height()) * 0.45);
-    glow.setColorAt(0.0, QColor(124, 92, 255, 48));
-    glow.setColorAt(0.6, QColor(56, 189, 248, 20));
-    glow.setColorAt(1.0, Qt::transparent);
-    p.fillRect(r, glow);
+    // Auralune-style layered ambient glass glow blobs
+    QRadialGradient leftOrb(QPointF(r.width() * 0.25, r.height() * 0.35),
+                            (std::max)(r.width(), r.height()) * 0.45);
+    leftOrb.setColorAt(0.0, QColor(177, 99, 255, 62));
+    leftOrb.setColorAt(0.6, QColor(249, 68, 98, 24));
+    leftOrb.setColorAt(1.0, Qt::transparent);
+    p.fillRect(r, leftOrb);
 
-    // Track header
+    QRadialGradient rightOrb(QPointF(r.width() * 0.78, r.height() * 0.62),
+                             (std::max)(r.width(), r.height()) * 0.42);
+    rightOrb.setColorAt(0.0, QColor(6, 182, 212, 52));
+    rightOrb.setColorAt(0.6, QColor(16, 185, 129, 20));
+    rightOrb.setColorAt(1.0, Qt::transparent);
+    p.fillRect(r, rightOrb);
+
+    // Frosted glassmorphic track header card
     if (!m_title.isEmpty()) {
-        p.setPen(QColor(236, 242, 252));
+        const qreal cardW = (std::min)(r.width() - 48.0, 560.0);
+        const qreal cardH = m_subtitle.isEmpty() ? 52.0 : 76.0;
+        const QRectF glassCard((r.width() - cardW) * 0.5, 22.0, cardW, cardH);
+
+        p.setBrush(QColor(25, 28, 48, 155));
+        p.setPen(QPen(QColor(255, 255, 255, 32), 1.0));
+        p.drawRoundedRect(glassCard, 14.0, 14.0);
+
+        p.setPen(QColor(248, 250, 252));
         QFont titleFont = font();
-        titleFont.setPointSize(16);
+        titleFont.setPointSize(15);
         titleFont.setBold(true);
         p.setFont(titleFont);
-        p.drawText(QRectF(24, 24, r.width() - 48, 34), Qt::AlignCenter, m_title);
+        p.drawText(QRectF(glassCard.left() + 16, glassCard.top() + 10, cardW - 32, 30),
+                   Qt::AlignCenter, m_title);
 
         if (!m_subtitle.isEmpty()) {
             p.setPen(QColor(148, 163, 184));
             QFont subFont = font();
             subFont.setPointSize(11);
             p.setFont(subFont);
-            p.drawText(QRectF(24, 60, r.width() - 48, 24), Qt::AlignCenter, m_subtitle);
+            p.drawText(QRectF(glassCard.left() + 16, glassCard.top() + 42, cardW - 32, 22),
+                       Qt::AlignCenter, m_subtitle);
         }
     } else {
         QSvgRenderer svg(QStringLiteral(":/icons/memiplayer.svg"));
-        const qreal iconSize = std::min(r.width(), r.height()) * 0.25;
-        QRectF iconRect((r.width() - iconSize) * 0.5, (r.height() - iconSize) * 0.42, iconSize,
-                        iconSize);
+        const qreal iconSize = (std::min)(r.width(), r.height()) * 0.25;
+        const QRectF iconRect((r.width() - iconSize) * 0.5, (r.height() - iconSize) * 0.42,
+                              iconSize, iconSize);
         svg.render(&p, iconRect);
     }
 
     // Spectrum bars
     const int n = static_cast<int>(m_displayBands.size());
-    const qreal marginX = std::max<qreal>(28.0, r.width() * 0.08);
-    const qreal areaW = std::max<qreal>(40.0, r.width() - 2.0 * marginX);
-    const qreal baseY = r.height() * 0.78;
-    const qreal maxBarH = r.height() * 0.42;
+    const qreal marginX = (std::max)(qreal{28.0}, r.width() * 0.08);
+    const qreal areaW = (std::max)(qreal{40.0}, r.width() - 2.0 * marginX);
+    const qreal baseY = r.height() * 0.80;
+    const qreal maxBarH = r.height() * 0.40;
     const qreal step = areaW / static_cast<qreal>(n);
-    const qreal barW = std::max<qreal>(3.0, step * 0.62);
+    const qreal barW = (std::max)(qreal{3.0}, step * 0.62);
 
     QLinearGradient barGrad(0, baseY - maxBarH, 0, baseY);
-    barGrad.setColorAt(0.0, QColor(52, 211, 153));
-    barGrad.setColorAt(0.45, QColor(56, 189, 248));
-    barGrad.setColorAt(1.0, QColor(124, 92, 255));
+    barGrad.setColorAt(0.0, QColor(16, 185, 129));
+    barGrad.setColorAt(0.45, QColor(6, 182, 212));
+    barGrad.setColorAt(1.0, QColor(177, 99, 255));
 
     for (int i = 0; i < n; ++i) {
-        const qreal amp = std::clamp<qreal>(m_displayBands[static_cast<size_t>(i)], 0.02, 1.0);
+        const qreal val = static_cast<qreal>(m_displayBands[static_cast<size_t>(i)]);
+        const qreal amp = (std::clamp)(val, qreal{0.02}, qreal{1.0});
         const qreal barH = amp * maxBarH;
         const qreal x = marginX + i * step + (step - barW) * 0.5;
 

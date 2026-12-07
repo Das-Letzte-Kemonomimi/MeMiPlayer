@@ -112,9 +112,44 @@ class TestSettingsResume : public QObject {
         QVERIFY(filter.contains(QStringLiteral("equalizer=f=31")));
         QVERIFY(filter.contains(QStringLiteral("dynaudnorm")));
 
+        QCOMPARE(MediaConverter::allFormats().size(), 15);
+        QCOMPARE(MediaConverter::specFor(ConvertFormat::FlacAudio).extension,
+                 QStringLiteral("flac"));
+        QCOMPARE(MediaConverter::replaceExtension(QStringLiteral("/tmp/video.mp4"),
+                                                  QStringLiteral("opus")),
+                 QStringLiteral("/tmp/video.opus"));
+
         const QStringList args = MediaConverter::buildFfmpegArgs(
             QStringLiteral("in.mkv"), QStringLiteral("out.mp4"), ConvertFormat::Mp4Copy);
         QVERIFY(args.contains(QStringLiteral("-nostdin")));
+        QVERIFY(args.contains(QStringLiteral("copy")));
+
+        const QStringList hevcArgs =
+            MediaConverter::buildFfmpegArgs(QStringLiteral("in.mkv"), QStringLiteral("out.mp4"),
+                                            ConvertFormat::Mp4Hevc, ConvertQuality::High);
+        QVERIFY(hevcArgs.contains(QStringLiteral("libx265")));
+
+        const QStringList av1Args =
+            MediaConverter::buildFfmpegArgs(QStringLiteral("in.mkv"), QStringLiteral("out.mkv"),
+                                            ConvertFormat::MkvAv1, ConvertQuality::Fast);
+        QVERIFY(av1Args.contains(QStringLiteral("libsvtav1")));
+
+        const QStringList opusArgs =
+            MediaConverter::buildFfmpegArgs(QStringLiteral("in.mkv"), QStringLiteral("out.opus"),
+                                            ConvertFormat::OpusAudio, ConvertQuality::High);
+        QVERIFY(opusArgs.contains(QStringLiteral("libopus")));
+        QVERIFY(opusArgs.contains(QStringLiteral("-vn")));
+
+        const QStringList gifArgs = MediaConverter::buildFfmpegArgs(
+            QStringLiteral("in.mp4"), QStringLiteral("out.gif"), ConvertFormat::GifAnim);
+        QVERIFY(gifArgs.join(QLatin1Char(' ')).contains(QStringLiteral("paletteuse")));
+        QVERIFY(MediaConverter::buildFfmpegArgs(QStringLiteral("in.flac"),
+                                                QStringLiteral("out.wav"), ConvertFormat::WavAudio)
+                    .contains(QStringLiteral("pcm_s16le")));
+        QVERIFY(MediaConverter::buildFfmpegArgs(QStringLiteral("in.flac"),
+                                                QStringLiteral("out.m4a"), ConvertFormat::AlacAudio)
+                    .contains(QStringLiteral("alac")));
+
         QCOMPARE(MediaConverter::parseFfmpegTimeSeconds(
                      QStringLiteral("frame=12 time=00:01:15.50 bitrate=1200kbits/s")),
                  75.5);

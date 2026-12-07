@@ -8,6 +8,14 @@
     "isLatest": false,
     "added": [
       {
+        "en": "Added an obsidian glassmorphism UI restyle (Dark & Light themes, frosted translucent panels, ambient visualizer glow) and a quick Convert button in the transport bar and context menu.",
+        "pl": "Odświeżono interfejs w stylu glassmorphism (ciemny i jasny motyw, półprzezroczyste karty, podświetlenie wizualizatora) oraz dodano szybki przycisk Konwersji na pasku sterowania i w menu kontekstowym."
+      },
+      {
+        "en": "Upgraded MediaConverter & ConvertDialog to support 15 Video & Audio formats (MP4 H.264/HEVC/Copy, MKV Copy/AV1, WebM VP9, MOV ProRes, Animated GIF, MP3, AAC/M4A, FLAC, Opus, OGG Vorbis, WAV, ALAC) with Video/Audio tabs, quick preset chips, auto-extension updates, and Fast/Balanced/High quality presets.",
+        "pl": "Rozbudowano konwerter o 15 formatów Wideo i Audio (MP4 H.264/HEVC/Copy, MKV Copy/AV1, WebM VP9, MOV ProRes, animowany GIF, MP3, AAC/M4A, FLAC, Opus, OGG Vorbis, WAV, ALAC) z przełącznikiem Wideo/Audio, szybkimi presetami, automatycznym rozszerzeniem pliku wyjściowego i 3 profilami jakości."
+      },
+      {
         "en": "Added support for XSPF, CUE, ASX, and WPL playlists, 120+ media/lossless/DSD/tracker/disc extensions, DVD/Blu-ray ISO and BDMV/VIDEO_TS folders, and a searchable Supported Formats & Codecs inspector under Help.",
         "pl": "Dodano obsługę playlist XSPF, CUE, ASX i WPL, ponad 120 rozszerzeń wideo/audio/DSD/tracker/płyt, folderów BDMV/VIDEO_TS i obrazów ISO oraz wyszukiwarkę obsługiwanych formatów i kodeków w menu Pomoc."
       }

@@ -51,10 +51,11 @@ MainWindow::MainWindow(const app::CliOptions& cliOpts, QWidget* parent)
 
     auto* central = new QWidget(this);
     auto* centralLay = new QVBoxLayout(central);
-    centralLay->setContentsMargins(0, 0, 0, 0);
-    centralLay->setSpacing(0);
+    centralLay->setContentsMargins(10, 8, 10, 10);
+    centralLay->setSpacing(8);
 
     m_splitter = new QSplitter(Qt::Horizontal, central);
+    m_splitter->setHandleWidth(8);
     m_viewportStack = new QStackedWidget(m_splitter);
     m_videoWidget = new engine::VideoWidget(m_engine, m_viewportStack);
     m_visualizer = new AudioVisualizerWidget(m_spectrumExtractor, m_viewportStack);
@@ -316,6 +317,8 @@ void MainWindow::setupConnections() {
             &playlist::PlaylistManager::cycleRepeatMode);
     connect(m_controlsBar, &PlayerControlsBar::playlistToggled, this,
             &MainWindow::onTogglePlaylist);
+    connect(m_controlsBar, &PlayerControlsBar::convertClicked, this,
+            &MainWindow::onShowConvertDialog);
     connect(m_controlsBar, &PlayerControlsBar::alwaysOnTopToggled, this,
             &MainWindow::onToggleAlwaysOnTop);
     connect(m_controlsBar, &PlayerControlsBar::miniPlayerToggled, this,
@@ -969,6 +972,7 @@ void MainWindow::onContextMenuRequested(const QPoint& globalPos) {
     menu.addAction(m_eqAct);
     menu.addAction(m_videoEffectsAct);
     menu.addAction(m_subSettingsAct);
+    menu.addAction(m_convertAct);
     menu.addAction(m_screenshotAct);
     menu.addSeparator();
     menu.addAction(m_fullscreenAct);

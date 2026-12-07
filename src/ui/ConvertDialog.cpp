@@ -1,10 +1,9 @@
 #include "ui/ConvertDialog.h"
 
-#include <QDialogButtonBox>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QFormLayout>
-#include <QHBoxLayout>
+#include <QFrame>
 #include <QVBoxLayout>
 
 namespace memi::ui {
@@ -14,50 +13,105 @@ ConvertDialog::ConvertDialog(const QString& initialSource, double durationSecond
     : QDialog(parent), m_i18n(i18n), m_converter(new engine::MediaConverter(this)),
       m_durationSeconds(durationSeconds) {
     setWindowTitle(m_i18n->trKey(QStringLiteral("dlg.convert.title")));
-    resize(540, 240);
+    resize(640, 400);
 
     auto* root = new QVBoxLayout(this);
-    auto* form = new QFormLayout();
+    root->setContentsMargins(16, 16, 16, 16);
+    root->setSpacing(12);
+
+    // Card 1: Source & Destination paths
+    auto* ioCard = new QFrame(this);
+    ioCard->setObjectName(QStringLiteral("glassCard"));
+    ioCard->setAttribute(Qt::WA_StyledBackground, true);
+    auto* ioForm = new QFormLayout(ioCard);
+    ioForm->setContentsMargins(14, 14, 14, 14);
+    ioForm->setSpacing(10);
 
     auto* srcRow = new QHBoxLayout();
-    m_sourceEdit = new QLineEdit(initialSource, this);
-    auto* srcBrowse = new QPushButton(m_i18n->trKey(QStringLiteral("common.browse")), this);
+    m_sourceEdit = new QLineEdit(initialSource, ioCard);
+    auto* srcBrowse = new QPushButton(m_i18n->trKey(QStringLiteral("common.browse")), ioCard);
     srcRow->addWidget(m_sourceEdit, 1);
     srcRow->addWidget(srcBrowse);
-    form->addRow(m_i18n->trKey(QStringLiteral("dlg.convert.source")), srcRow);
+    ioForm->addRow(m_i18n->trKey(QStringLiteral("dlg.convert.source")), srcRow);
 
     auto* dstRow = new QHBoxLayout();
     QString defaultOut;
-    if (!initialSource.isEmpty()) {
+    if (!initialSource.isEmpty() && !initialSource.contains(QStringLiteral("://"))) {
         const QFileInfo fi(initialSource);
-        if (fi.exists()) {
-            defaultOut = fi.absolutePath() + QLatin1Char('/') + fi.completeBaseName() +
-                         QStringLiteral("_converted.mp4");
+        if (!fi.completeBaseName().isEmpty()) {
+            const QString dir = fi.path().isEmpty() || fi.path() == QStringLiteral(".")
+                                    ? fi.absolutePath()
+                                    : fi.path();
+            defaultOut =
+                dir + QLatin1Char('/') + fi.completeBaseName() + QStringLiteral("_converted.mp4");
         }
     }
-    m_destEdit = new QLineEdit(defaultOut, this);
-    auto* dstBrowse = new QPushButton(m_i18n->trKey(QStringLiteral("common.browse")), this);
+    m_destEdit = new QLineEdit(defaultOut, ioCard);
+    auto* dstBrowse = new QPushButton(m_i18n->trKey(QStringLiteral("common.browse")), ioCard);
     dstRow->addWidget(m_destEdit, 1);
     dstRow->addWidget(dstBrowse);
-    form->addRow(m_i18n->trKey(QStringLiteral("dlg.convert.dest")), dstRow);
+    ioForm->addRow(m_i18n->trKey(QStringLiteral("dlg.convert.dest")), dstRow);
+    root->addWidget(ioCard);
 
-    m_formatCombo = new QComboBox(this);
-    m_formatCombo->addItem(QStringLiteral("MP4 (Stream Copy - Fast)"),
-                           static_cast<int>(engine::ConvertFormat::Mp4Copy));
-    m_formatCombo->addItem(QStringLiteral("MP4 (H.264 + AAC)"),
-                           static_cast<int>(engine::ConvertFormat::Mp4H264));
-    m_formatCombo->addItem(QStringLiteral("MKV (Stream Copy)"),
-                           static_cast<int>(engine::ConvertFormat::MkvCopy));
-    m_formatCombo->addItem(QStringLiteral("WebM (VP9 + Opus)"),
-                           static_cast<int>(engine::ConvertFormat::WebmVp9));
-    m_formatCombo->addItem(QStringLiteral("MP3 Audio"),
-                           static_cast<int>(engine::ConvertFormat::Mp3Audio));
-    m_formatCombo->addItem(QStringLiteral("FLAC Lossless Audio"),
-                           static_cast<int>(engine::ConvertFormat::FlacAudio));
-    form->addRow(m_i18n->trKey(QStringLiteral("dlg.convert.format")), m_formatCombo);
+    // Card 2: Video / Audio category, quick format chips, full format list, and quality preset
+    auto* formatCard = new QFrame(this);
+    formatCard->setObjectName(QStringLiteral("glassCard"));
+    formatCard->setAttribute(Qt::WA_StyledBackground, true);
+    auto* formatLay = new QVBoxLayout(formatCard);
+    formatLay->setContentsMargins(14, 14, 14, 14);
+    formatLay->setSpacing(10);
 
-    root->addLayout(form);
+    auto* catRow = new QHBoxLayout();
+    catRow->setSpacing(8);
+    m_videoTabBtn = new QToolButton(formatCard);
+    m_videoTabBtn->setObjectName(QStringLiteral("formatChip"));
+    m_videoTabBtn->setText(m_i18n->trKey(QStringLiteral("dlg.convert.video_tab")));
+    m_videoTabBtn->setCheckable(true);
+    m_videoTabBtn->setChecked(true);
 
+    m_audioTabBtn = new QToolButton(formatCard);
+    m_audioTabBtn->setObjectName(QStringLiteral("formatChip"));
+    m_audioTabBtn->setText(m_i18n->trKey(QStringLiteral("dlg.convert.audio_tab")));
+    m_audioTabBtn->setCheckable(true);
+
+    auto* catGroup = new QButtonGroup(this);
+    catGroup->setExclusive(true);
+    catGroup->addButton(m_videoTabBtn, static_cast<int>(engine::ConvertCategory::Video));
+    catGroup->addButton(m_audioTabBtn, static_cast<int>(engine::ConvertCategory::Audio));
+
+    catRow->addWidget(m_videoTabBtn);
+    catRow->addWidget(m_audioTabBtn);
+    catRow->addStretch(1);
+    formatLay->addLayout(catRow);
+
+    auto* presetLabel =
+        new QLabel(m_i18n->trKey(QStringLiteral("dlg.convert.quick_presets")), formatCard);
+    formatLay->addWidget(presetLabel);
+
+    m_presetGroup = new QButtonGroup(this);
+    m_presetGroup->setExclusive(true);
+    m_presetRow = new QHBoxLayout();
+    m_presetRow->setSpacing(6);
+    formatLay->addLayout(m_presetRow);
+
+    auto* detailsForm = new QFormLayout();
+    detailsForm->setSpacing(8);
+    m_formatCombo = new QComboBox(formatCard);
+    detailsForm->addRow(m_i18n->trKey(QStringLiteral("dlg.convert.format")), m_formatCombo);
+
+    m_qualityCombo = new QComboBox(formatCard);
+    m_qualityCombo->addItem(m_i18n->trKey(QStringLiteral("dlg.convert.quality_fast")),
+                            static_cast<int>(engine::ConvertQuality::Fast));
+    m_qualityCombo->addItem(m_i18n->trKey(QStringLiteral("dlg.convert.quality_balanced")),
+                            static_cast<int>(engine::ConvertQuality::Balanced));
+    m_qualityCombo->addItem(m_i18n->trKey(QStringLiteral("dlg.convert.quality_high")),
+                            static_cast<int>(engine::ConvertQuality::High));
+    m_qualityCombo->setCurrentIndex(1); // Balanced default
+    detailsForm->addRow(m_i18n->trKey(QStringLiteral("dlg.convert.quality")), m_qualityCombo);
+    formatLay->addLayout(detailsForm);
+    root->addWidget(formatCard);
+
+    // Card 3: Progress & status
     m_progress = new QProgressBar(this);
     m_progress->setRange(0, 100);
     m_progress->setValue(0);
@@ -68,6 +122,7 @@ ConvertDialog::ConvertDialog(const QString& initialSource, double durationSecond
 
     auto* actionRow = new QHBoxLayout();
     m_startBtn = new QPushButton(m_i18n->trKey(QStringLiteral("dlg.convert.start")), this);
+    m_startBtn->setObjectName(QStringLiteral("primaryCta"));
     m_cancelBtn = new QPushButton(m_i18n->trKey(QStringLiteral("dlg.convert.cancel")), this);
     m_cancelBtn->setEnabled(false);
     auto* closeBtn = new QPushButton(m_i18n->trKey(QStringLiteral("common.close")), this);
@@ -78,18 +133,49 @@ ConvertDialog::ConvertDialog(const QString& initialSource, double durationSecond
     actionRow->addWidget(closeBtn);
     root->addLayout(actionRow);
 
+    setCategory(engine::ConvertCategory::Video);
+
+    connect(m_videoTabBtn, &QToolButton::clicked, this,
+            [this]() { setCategory(engine::ConvertCategory::Video); });
+    connect(m_audioTabBtn, &QToolButton::clicked, this,
+            [this]() { setCategory(engine::ConvertCategory::Audio); });
+
+    connect(m_formatCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), this,
+            [this](int idx) {
+                if (idx < 0) {
+                    return;
+                }
+                const auto fmt =
+                    static_cast<engine::ConvertFormat>(m_formatCombo->currentData().toInt());
+                updateDestinationExtension(fmt);
+                for (auto* btn : m_presetButtons) {
+                    const int id = m_presetGroup->id(btn);
+                    btn->setChecked(id == static_cast<int>(fmt));
+                }
+            });
+
     connect(srcBrowse, &QPushButton::clicked, this, [this]() {
         const QString f = QFileDialog::getOpenFileName(this);
         if (!f.isEmpty()) {
             m_sourceEdit->setText(f);
+            if (m_destEdit->text().trimmed().isEmpty()) {
+                const QFileInfo fi(f);
+                const auto spec = engine::MediaConverter::specFor(currentFormat());
+                m_destEdit->setText(fi.absolutePath() + QLatin1Char('/') + fi.completeBaseName() +
+                                    QStringLiteral("_converted.") + spec.extension);
+            }
         }
     });
     connect(dstBrowse, &QPushButton::clicked, this, [this]() {
-        const QString f = QFileDialog::getSaveFileName(this);
+        const auto spec = engine::MediaConverter::specFor(currentFormat());
+        const QString filter =
+            QStringLiteral("%1 (*.%2);;All Files (*)").arg(spec.id.toUpper(), spec.extension);
+        const QString f = QFileDialog::getSaveFileName(this, QString(), m_destEdit->text(), filter);
         if (!f.isEmpty()) {
             m_destEdit->setText(f);
         }
     });
+
     connect(m_startBtn, &QPushButton::clicked, this, &ConvertDialog::onStartClicked);
     connect(m_cancelBtn, &QPushButton::clicked, this, &ConvertDialog::onCancelClicked);
     connect(closeBtn, &QPushButton::clicked, this, &QDialog::reject);
@@ -108,15 +194,107 @@ ConvertDialog::ConvertDialog(const QString& initialSource, double durationSecond
             });
 }
 
+void ConvertDialog::setCategory(engine::ConvertCategory category) {
+    m_category = category;
+    m_formatCombo->blockSignals(true);
+    m_formatCombo->clear();
+
+    const QList<engine::ConvertFormatSpec> specs = engine::MediaConverter::allFormats();
+    for (const auto& spec : specs) {
+        if (spec.category == category) {
+            m_formatCombo->addItem(spec.label, static_cast<int>(spec.format));
+        }
+    }
+    m_formatCombo->blockSignals(false);
+
+    rebuildQuickPresets(category);
+
+    const engine::ConvertFormat defaultFmt = (category == engine::ConvertCategory::Video)
+                                                 ? engine::ConvertFormat::Mp4H264
+                                                 : engine::ConvertFormat::Mp3Audio;
+    selectFormat(defaultFmt);
+}
+
+void ConvertDialog::rebuildQuickPresets(engine::ConvertCategory category) {
+    for (auto* btn : m_presetButtons) {
+        m_presetGroup->removeButton(btn);
+        m_presetRow->removeWidget(btn);
+        btn->deleteLater();
+    }
+    m_presetButtons.clear();
+
+    while (QLayoutItem* item = m_presetRow->takeAt(0)) {
+        delete item;
+    }
+
+    struct ChipDef {
+        engine::ConvertFormat fmt;
+        const char* title;
+    };
+    const QList<ChipDef> videoChips = {
+        {engine::ConvertFormat::Mp4H264, "MP4 H.264"}, {engine::ConvertFormat::Mp4Hevc, "MP4 HEVC"},
+        {engine::ConvertFormat::MkvCopy, "MKV Copy"},  {engine::ConvertFormat::WebmVp9, "WebM VP9"},
+        {engine::ConvertFormat::MovProRes, "ProRes"},  {engine::ConvertFormat::GifAnim, "GIF"},
+    };
+    const QList<ChipDef> audioChips = {
+        {engine::ConvertFormat::Mp3Audio, "MP3"},   {engine::ConvertFormat::AacAudio, "AAC / M4A"},
+        {engine::ConvertFormat::FlacAudio, "FLAC"}, {engine::ConvertFormat::OpusAudio, "Opus"},
+        {engine::ConvertFormat::OggVorbis, "OGG"},  {engine::ConvertFormat::WavAudio, "WAV"},
+    };
+
+    const QList<ChipDef>& chips =
+        (category == engine::ConvertCategory::Video) ? videoChips : audioChips;
+
+    for (const auto& chip : chips) {
+        auto* btn = new QToolButton(this);
+        btn->setObjectName(QStringLiteral("formatChip"));
+        btn->setText(QString::fromLatin1(chip.title));
+        btn->setCheckable(true);
+        const auto fmt = chip.fmt;
+        connect(btn, &QToolButton::clicked, this, [this, fmt]() { selectFormat(fmt); });
+        m_presetGroup->addButton(btn, static_cast<int>(fmt));
+        m_presetRow->addWidget(btn);
+        m_presetButtons.append(btn);
+    }
+    m_presetRow->addStretch(1);
+}
+
+void ConvertDialog::selectFormat(engine::ConvertFormat format) {
+    const int idx = m_formatCombo->findData(static_cast<int>(format));
+    if (idx >= 0) {
+        m_formatCombo->setCurrentIndex(idx);
+    }
+    for (auto* btn : m_presetButtons) {
+        btn->setChecked(m_presetGroup->id(btn) == static_cast<int>(format));
+    }
+    updateDestinationExtension(format);
+}
+
+void ConvertDialog::updateDestinationExtension(engine::ConvertFormat format) {
+    const QString currentDst = m_destEdit->text().trimmed();
+    if (currentDst.isEmpty()) {
+        return;
+    }
+    const auto spec = engine::MediaConverter::specFor(format);
+    m_destEdit->setText(engine::MediaConverter::replaceExtension(currentDst, spec.extension));
+}
+
+engine::ConvertFormat ConvertDialog::currentFormat() const {
+    return static_cast<engine::ConvertFormat>(m_formatCombo->currentData().toInt());
+}
+
+engine::ConvertQuality ConvertDialog::currentQuality() const {
+    return static_cast<engine::ConvertQuality>(m_qualityCombo->currentData().toInt());
+}
+
 void ConvertDialog::onStartClicked() {
     const QString src = m_sourceEdit->text().trimmed();
     const QString dst = m_destEdit->text().trimmed();
     if (src.isEmpty() || dst.isEmpty()) {
         return;
     }
-    const auto fmt = static_cast<engine::ConvertFormat>(m_formatCombo->currentData().toInt());
     m_progress->setValue(0);
-    if (m_converter->start(src, dst, fmt, m_durationSeconds)) {
+    if (m_converter->start(src, dst, currentFormat(), currentQuality(), m_durationSeconds)) {
         m_startBtn->setEnabled(false);
         m_cancelBtn->setEnabled(true);
     }

@@ -12,8 +12,10 @@ namespace memi::ui {
 
 PlayerControlsBar::PlayerControlsBar(settings::I18nManager* i18n, QWidget* parent)
     : QWidget(parent), m_i18n(i18n) {
+    setObjectName(QStringLiteral("glassPanel"));
+    setAttribute(Qt::WA_StyledBackground, true);
     auto* root = new QVBoxLayout(this);
-    root->setContentsMargins(10, 6, 10, 8);
+    root->setContentsMargins(12, 8, 12, 10);
     root->setSpacing(6);
 
     // Seek row
@@ -65,6 +67,7 @@ PlayerControlsBar::PlayerControlsBar(settings::I18nManager* i18n, QWidget* paren
     m_volumeLabel = new QLabel(QStringLiteral("100%"), this);
     m_volumeLabel->setFixedWidth(38);
 
+    m_convertBtn = makeBtn(QStringLiteral("⇄"));
     m_playlistBtn = makeBtn(QStringLiteral("☰"), true);
     m_onTopBtn = makeBtn(QStringLiteral("📌"), true);
     m_miniBtn = makeBtn(QStringLiteral("❐"), true);
@@ -83,6 +86,7 @@ PlayerControlsBar::PlayerControlsBar(settings::I18nManager* i18n, QWidget* paren
     btnRow->addWidget(m_volumeSlider);
     btnRow->addWidget(m_volumeLabel);
     btnRow->addSpacing(6);
+    btnRow->addWidget(m_convertBtn);
     btnRow->addWidget(m_playlistBtn);
     btnRow->addWidget(m_onTopBtn);
     btnRow->addWidget(m_miniBtn);
@@ -107,6 +111,7 @@ PlayerControlsBar::PlayerControlsBar(settings::I18nManager* i18n, QWidget* paren
     });
     connect(m_speedCombo, QOverload<int>::of(&QComboBox::activated), this,
             [this](int idx) { emit speedSelected(m_speedCombo->itemData(idx).toDouble()); });
+    connect(m_convertBtn, &QToolButton::clicked, this, &PlayerControlsBar::convertClicked);
     connect(m_playlistBtn, &QToolButton::clicked, this, &PlayerControlsBar::playlistToggled);
     connect(m_onTopBtn, &QToolButton::clicked, this, &PlayerControlsBar::alwaysOnTopToggled);
     connect(m_miniBtn, &QToolButton::clicked, this, &PlayerControlsBar::miniPlayerToggled);
@@ -208,6 +213,7 @@ void PlayerControlsBar::setMiniMode(bool mini) {
     m_shuffleBtn->setVisible(!mini);
     m_repeatBtn->setVisible(!mini);
     m_speedCombo->setVisible(!mini);
+    m_convertBtn->setVisible(!mini);
     m_playlistBtn->setVisible(!mini);
     m_volumeLabel->setVisible(!mini);
 }
@@ -248,6 +254,8 @@ void PlayerControlsBar::retranslate() {
     }
     m_repeatBtn->setToolTip(m_i18n->trKey(repKey));
     m_repeatBtn->setAccessibleName(m_repeatBtn->toolTip());
+    m_convertBtn->setToolTip(m_i18n->trKey(QStringLiteral("action.convert")));
+    m_convertBtn->setAccessibleName(m_convertBtn->toolTip());
     m_playlistBtn->setToolTip(m_i18n->trKey(QStringLiteral("ctrl.playlist")));
     m_playlistBtn->setAccessibleName(m_playlistBtn->toolTip());
     m_onTopBtn->setToolTip(m_i18n->trKey(QStringLiteral("ctrl.ontop")));
