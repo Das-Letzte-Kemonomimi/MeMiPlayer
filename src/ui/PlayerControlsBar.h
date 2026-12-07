@@ -19,6 +19,7 @@ namespace memi::ui {
  */
 class PlayerControlsBar final : public QWidget {
     Q_OBJECT
+    Q_DISABLE_COPY_MOVE(PlayerControlsBar)
 
   public:
     explicit PlayerControlsBar(settings::I18nManager* i18n, QWidget* parent = nullptr);

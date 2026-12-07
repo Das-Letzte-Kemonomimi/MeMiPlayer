@@ -10,7 +10,7 @@ namespace memi::playlist {
 PlaylistModel::PlaylistModel(QObject* parent) : QAbstractListModel(parent) {}
 
 int PlaylistModel::rowCount(const QModelIndex& parent) const {
-    return parent.isValid() ? 0 : m_items.size();
+    return parent.isValid() ? 0 : static_cast<int>(m_items.size());
 }
 
 QVariant PlaylistModel::data(const QModelIndex& index, int role) const {
@@ -54,7 +54,7 @@ void PlaylistModel::setItems(const QList<MediaItem>& items) {
     m_items = items;
     m_currentIndex = m_items.isEmpty()
                          ? -1
-                         : std::clamp(m_currentIndex, 0, static_cast<int>(m_items.size()) - 1);
+                         : (std::clamp)(m_currentIndex, 0, static_cast<int>(m_items.size()) - 1);
     endResetModel();
 }
 
@@ -62,15 +62,15 @@ void PlaylistModel::appendItems(const QList<MediaItem>& items) {
     if (items.isEmpty()) {
         return;
     }
-    const int first = m_items.size();
-    const int last = first + items.size() - 1;
+    const int first = static_cast<int>(m_items.size());
+    const int last = first + static_cast<int>(items.size()) - 1;
     beginInsertRows(QModelIndex(), first, last);
     m_items.append(items);
     endInsertRows();
 }
 
 void PlaylistModel::insertItem(int index, const MediaItem& item) {
-    const int clamped = std::clamp(index, 0, static_cast<int>(m_items.size()));
+    const int clamped = (std::clamp)(index, 0, static_cast<int>(m_items.size()));
     beginInsertRows(QModelIndex(), clamped, clamped);
     m_items.insert(clamped, item);
     if (m_currentIndex >= clamped) {
@@ -88,7 +88,7 @@ void PlaylistModel::removeAt(int index) {
     if (m_items.isEmpty()) {
         m_currentIndex = -1;
     } else if (m_currentIndex == index) {
-        m_currentIndex = std::min(index, static_cast<int>(m_items.size()) - 1);
+        m_currentIndex = (std::min)(index, static_cast<int>(m_items.size()) - 1);
     } else if (m_currentIndex > index) {
         --m_currentIndex;
     }

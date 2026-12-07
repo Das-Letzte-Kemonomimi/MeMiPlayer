@@ -21,11 +21,9 @@ bool MediaConverter::isRunning() const {
 
 QStringList MediaConverter::buildFfmpegArgs(const QString& inputSource, const QString& outputFile,
                                             ConvertFormat format) {
-    QStringList args{
-        QStringLiteral("-y"),
-        QStringLiteral("-hide_banner"),
-        QStringLiteral("-i"),
-        inputSource,
+    QStringList args = {
+        QStringLiteral("-nostdin"), QStringLiteral("-y"), QStringLiteral("-hide_banner"),
+        QStringLiteral("-i"),       inputSource,
     };
 
     switch (format) {
@@ -63,7 +61,7 @@ QStringList MediaConverter::buildFfmpegArgs(const QString& inputSource, const QS
 }
 
 double MediaConverter::parseFfmpegTimeSeconds(const QString& line) {
-    static const QRegularExpression rx(QStringLiteral(R"(time=(\d+):(\d+):(\d+(?:\.\d+)?))"));
+    static const QRegularExpression rx(QStringLiteral(R"rx(time=(\d+):(\d+):(\d+(?:\.\d+)?))rx"));
     const QRegularExpressionMatch match = rx.match(line);
     if (!match.hasMatch()) {
         return -1.0;
@@ -101,7 +99,7 @@ bool MediaConverter::start(const QString& inputSource, const QString& outputFile
             if (t >= 0.0) {
                 int pct = 0;
                 if (m_totalDuration > 0.1) {
-                    pct = std::clamp(static_cast<int>((t / m_totalDuration) * 100.0), 0, 99);
+                    pct = (std::clamp)(static_cast<int>((t / m_totalDuration) * 100.0), 0, 99);
                 }
                 emit progressChanged(pct, line.trimmed());
             }

@@ -13,6 +13,7 @@ namespace memi::ui {
 
 class VideoEffectsDialog final : public QDialog {
     Q_OBJECT
+    Q_DISABLE_COPY_MOVE(VideoEffectsDialog)
 
   public:
     VideoEffectsDialog(const engine::VideoFilterSettings& initial, settings::I18nManager* i18n,

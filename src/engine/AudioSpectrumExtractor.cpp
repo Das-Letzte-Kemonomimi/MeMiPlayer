@@ -7,10 +7,13 @@
 #include <algorithm>
 #include <cmath>
 #include <complex>
+#include <cstdint>
+#include <cstring>
 
 namespace memi::engine {
 
 namespace {
+
 constexpr double kPi = 3.14159265358979323846;
 
 void fftInPlace(std::vector<std::complex<float>>& data) {
@@ -41,6 +44,7 @@ void fftInPlace(std::vector<std::complex<float>>& data) {
         }
     }
 }
+
 } // namespace
 
 AudioSpectrumExtractor::AudioSpectrumExtractor(QObject* parent) : QObject(parent) {}
@@ -77,23 +81,16 @@ void AudioSpectrumExtractor::loadSource(const QString& source) {
 
     auto* proc = new QProcess(this);
     m_process = proc;
-    // Cap pre-analysis at 12 minutes so huge mixes never bloat RAM
-    const QStringList args{
-        QStringLiteral("-hide_banner"),
-        QStringLiteral("-loglevel"),
-        QStringLiteral("error"),
-        QStringLiteral("-t"),
-        QStringLiteral("720"),
-        QStringLiteral("-i"),
-        localPath,
-        QStringLiteral("-vn"),
-        QStringLiteral("-ac"),
-        QStringLiteral("1"),
-        QStringLiteral("-ar"),
-        QString::number(kSampleRate),
-        QStringLiteral("-f"),
-        QStringLiteral("s16le"),
-        QStringLiteral("pipe:1"),
+
+    const QStringList args = {
+        QStringLiteral("-nostdin"),   QStringLiteral("-hide_banner"),
+        QStringLiteral("-loglevel"),  QStringLiteral("error"),
+        QStringLiteral("-t"),         QStringLiteral("720"),
+        QStringLiteral("-i"),         localPath,
+        QStringLiteral("-vn"),        QStringLiteral("-ac"),
+        QStringLiteral("1"),          QStringLiteral("-ar"),
+        QString::number(kSampleRate), QStringLiteral("-f"),
+        QStringLiteral("s16le"),      QStringLiteral("pipe:1"),
     };
 
     connect(proc, &QProcess::readyReadStandardOutput, this, [this, proc]() {
@@ -102,12 +99,13 @@ void AudioSpectrumExtractor::loadSource(const QString& source) {
         constexpr int windowBytes = kFftSize * static_cast<int>(sizeof(int16_t));
 
         while (m_pcmBuffer.size() >= windowBytes) {
-            const auto* raw = reinterpret_cast<const int16_t*>(m_pcmBuffer.constData());
+            std::array<int16_t, kFftSize> raw{};
+            std::memcpy(raw.data(), m_pcmBuffer.constData(), static_cast<size_t>(windowBytes));
             std::array<float, kFftSize> samples{};
-            for (int i = 0; i < kFftSize; ++i) {
-                samples[static_cast<size_t>(i)] = static_cast<float>(raw[i]) / 32768.0f;
+            for (size_t i = 0; i < static_cast<size_t>(kFftSize); ++i) {
+                samples[i] = static_cast<float>(raw[i]) / 32768.0f;
             }
-            m_frames.push_back(computeFftBands(samples.data(), kFftSize));
+            m_frames.push_back(computeFftBands(samples));
             m_pcmBuffer.remove(0, frameBytes);
         }
     });
@@ -124,41 +122,42 @@ void AudioSpectrumExtractor::loadSource(const QString& source) {
 }
 
 std::array<float, AudioSpectrumExtractor::kBandCount>
-AudioSpectrumExtractor::computeFftBands(const float* samples, int count) {
+AudioSpectrumExtractor::computeFftBands(std::span<const float> samples) {
     std::array<float, kBandCount> bands{};
-    if (!samples || count <= 0) {
+    if (samples.empty()) {
         return bands;
     }
 
     std::vector<std::complex<float>> fft(kFftSize, std::complex<float>(0.0f, 0.0f));
-    const int n = std::min(count, kFftSize);
-    for (int i = 0; i < n; ++i) {
-        // Hann window
+    const size_t n = (std::min)(samples.size(), static_cast<size_t>(kFftSize));
+    for (size_t i = 0; i < n; ++i) {
         const float w =
-            0.5f * (1.0f - std::cos(static_cast<float>(2.0 * kPi * i / (kFftSize - 1))));
-        fft[static_cast<size_t>(i)] = std::complex<float>(samples[i] * w, 0.0f);
+            0.5f * (1.0f - std::cos(static_cast<float>(2.0 * kPi * static_cast<double>(i) /
+                                                       static_cast<double>(kFftSize - 1))));
+        fft[i] = std::complex<float>(samples[i] * w, 0.0f);
     }
 
     fftInPlace(fft);
 
-    const int halfBins = kFftSize / 2;
+    constexpr int halfBins = kFftSize / 2;
     for (int b = 0; b < kBandCount; ++b) {
         const float t0 = static_cast<float>(b) / static_cast<float>(kBandCount);
         const float t1 = static_cast<float>(b + 1) / static_cast<float>(kBandCount);
-        const int binStart = std::clamp(
-            static_cast<int>(std::pow(static_cast<float>(halfBins), t0)), 1, halfBins - 1);
-        const int binEnd = std::clamp(
-            std::max(binStart + 1, static_cast<int>(std::pow(static_cast<float>(halfBins), t1))),
-            binStart + 1, halfBins);
+        const int binStart =
+            (std::clamp)(static_cast<int>(std::pow(static_cast<float>(halfBins), t0)), 1,
+                         halfBins - 1);
+        const int binEnd =
+            (std::clamp)((std::max)(binStart + 1,
+                                    static_cast<int>(std::pow(static_cast<float>(halfBins), t1))),
+                         binStart + 1, halfBins);
 
         float sum = 0.0f;
         for (int k = binStart; k < binEnd; ++k) {
             sum += std::abs(fft[static_cast<size_t>(k)]);
         }
         const float avg = sum / static_cast<float>(binEnd - binStart);
-        // Logarithmic perceptual scaling
-        const float normalized = std::clamp(std::log10(1.0f + avg * 2.5f) / 1.5f, 0.0f, 1.0f);
-        bands[static_cast<size_t>(b)] = normalized;
+        bands[static_cast<size_t>(b)] =
+            (std::clamp)(std::log10(1.0f + avg * 2.5f) / 1.5f, 0.0f, 1.0f);
     }
 
     return bands;
@@ -171,7 +170,8 @@ AudioSpectrumExtractor::bandsAtTime(double seconds) const {
         return out;
     }
 
-    const double framesPerSec = static_cast<double>(kSampleRate) / static_cast<double>(kHopSamples);
+    constexpr double framesPerSec =
+        static_cast<double>(kSampleRate) / static_cast<double>(kHopSamples);
     const size_t idx = static_cast<size_t>(seconds * framesPerSec);
     if (idx >= m_frames.size()) {
         return out;

@@ -11,6 +11,7 @@ class MpvPlayerEngine;
  */
 class VideoWidget final : public QOpenGLWidget {
     Q_OBJECT
+    Q_DISABLE_COPY_MOVE(VideoWidget)
 
   public:
     explicit VideoWidget(MpvPlayerEngine* engine, QWidget* parent = nullptr);

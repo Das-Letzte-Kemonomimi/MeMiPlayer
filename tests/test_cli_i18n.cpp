@@ -27,7 +27,8 @@ class TestCliI18n : public QObject {
         QVERIFY(opts.startFullscreen);
         QVERIFY(opts.enqueue);
         QVERIFY(opts.noResume);
-        QCOMPARE(opts.languageOverride, QStringLiteral("en"));
+        QVERIFY(opts.languageOverride.has_value());
+        QCOMPARE(*opts.languageOverride, AppLanguage::English);
         QCOMPARE(opts.inputs.size(), 2);
 
         const auto bad =

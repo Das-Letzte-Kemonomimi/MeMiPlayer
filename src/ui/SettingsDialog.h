@@ -14,6 +14,7 @@ namespace memi::ui {
 
 class SettingsDialog final : public QDialog {
     Q_OBJECT
+    Q_DISABLE_COPY_MOVE(SettingsDialog)
 
   public:
     SettingsDialog(settings::AppSettings* appSettings, settings::ShortcutManager* shortcuts,

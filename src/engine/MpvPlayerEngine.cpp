@@ -3,9 +3,8 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QMetaObject>
-#include <QStandardPaths>
+#include <QMutexLocker>
 #include <QStringList>
-#include <QUrl>
 
 #include <algorithm>
 #include <cmath>
@@ -13,8 +12,44 @@
 namespace memi::engine {
 
 namespace {
-constexpr std::array<int, 10> kEqFrequenciesHz{31,   62,   125,  250,  500,
-                                               1000, 2000, 4000, 8000, 16000};
+
+constexpr std::array<int, 10> kEqFrequenciesHz = {31,   62,   125,  250,  500,
+                                                  1000, 2000, 4000, 8000, 16000};
+
+struct MpvNodeGuard {
+    mpv_node node{};
+    MpvNodeGuard() = default;
+    ~MpvNodeGuard() { mpv_free_node_contents(&node); }
+    MpvNodeGuard(const MpvNodeGuard&) = delete;
+    MpvNodeGuard& operator=(const MpvNodeGuard&) = delete;
+};
+
+[[nodiscard]] QString readMpvString(mpv_handle* mpv, const char* prop) {
+    char* val = nullptr;
+    if (mpv_get_property(mpv, prop, MPV_FORMAT_STRING, &val) >= 0 && val) {
+        QString out = QString::fromUtf8(val);
+        mpv_free(val);
+        return out;
+    }
+    return {};
+}
+
+[[nodiscard]] QString aspectOverrideFor(AspectRatio ratio) {
+    switch (ratio) {
+    case AspectRatio::Auto:
+        return QStringLiteral("-1");
+    case AspectRatio::Ratio16_9:
+        return QStringLiteral("16:9");
+    case AspectRatio::Ratio4_3:
+        return QStringLiteral("4:3");
+    case AspectRatio::Ratio21_9:
+        return QStringLiteral("21:9");
+    case AspectRatio::Ratio1_1:
+        return QStringLiteral("1:1");
+    }
+    return QStringLiteral("-1");
+}
+
 } // namespace
 
 MpvPlayerEngine::MpvPlayerEngine(QObject* parent) : IPlayerEngine(parent) {
@@ -23,28 +58,26 @@ MpvPlayerEngine::MpvPlayerEngine(QObject* parent) : IPlayerEngine(parent) {
         return;
     }
 
-    // libmpv embedded rendering setup
     mpv_set_option_string(m_mpv, "vo", "libmpv");
     mpv_set_option_string(m_mpv, "terminal", "no");
     mpv_set_option_string(m_mpv, "msg-level", "all=warn");
     mpv_set_option_string(m_mpv, "keep-open", "no");
     mpv_set_option_string(m_mpv, "idle", "yes");
 
-    // Preserve pitch on 0.25x - 4.0x speed changes & cleanly downmix surround audio
+    // Pitch preservation and multichannel downmix
     mpv_set_option_string(m_mpv, "audio-pitch-correction", "yes");
     mpv_set_option_string(m_mpv, "ad-lavc-downmix", "yes");
     mpv_set_option_string(m_mpv, "vd-lavc-threads", "0");
     mpv_set_option_string(m_mpv, "af", "");
 
-    // Enable yt-dlp hook for streaming URLs (YouTube, Twitch, etc.)
+    // Streaming hook (yt-dlp)
     mpv_set_option_string(m_mpv, "ytdl", "yes");
     mpv_set_option_string(m_mpv, "ytdl-format", "bestvideo[height<=?1080]+bestaudio/best");
 
-    // Hardware acceleration auto-safe selects DXVA2/D3D11VA on Windows,
-    // VAAPI/VDPAU on Linux, VideoToolbox on macOS, falling back safely to SW decode.
+    // Cross-platform hardware decoding with safe software fallback
     mpv_set_option_string(m_mpv, "hwdec", "auto-safe");
 
-    // Universal container, external track, disc & animated image support
+    // Seeking, caching, external tracks, discs, and animated images
     mpv_set_option_string(m_mpv, "hr-seek", "yes");
     mpv_set_option_string(m_mpv, "demuxer-max-bytes", "64MiB");
     mpv_set_option_string(m_mpv, "demuxer-max-back-bytes", "32MiB");
@@ -90,7 +123,7 @@ MpvPlayerEngine::~MpvPlayerEngine() {
 
 bool MpvPlayerEngine::initRenderContext(void* (*getProcAddress)(void*, const char*),
                                         void* procAddressCtx) {
-    QMutexLocker locker(&m_renderMutex);
+    const QMutexLocker locker(&m_renderMutex);
     if (!m_mpv || m_renderCtx) {
         return m_renderCtx != nullptr;
     }
@@ -114,7 +147,7 @@ bool MpvPlayerEngine::initRenderContext(void* (*getProcAddress)(void*, const cha
 }
 
 void MpvPlayerEngine::renderFrame(int fbo, int width, int height, bool flipY) {
-    QMutexLocker locker(&m_renderMutex);
+    const QMutexLocker locker(&m_renderMutex);
     if (!m_renderCtx || width <= 0 || height <= 0) {
         return;
     }
@@ -130,14 +163,14 @@ void MpvPlayerEngine::renderFrame(int fbo, int width, int height, bool flipY) {
 }
 
 void MpvPlayerEngine::reportSwap() {
-    QMutexLocker locker(&m_renderMutex);
+    const QMutexLocker locker(&m_renderMutex);
     if (m_renderCtx) {
         mpv_render_context_report_swap(m_renderCtx);
     }
 }
 
 void MpvPlayerEngine::destroyRenderContext() {
-    QMutexLocker locker(&m_renderMutex);
+    const QMutexLocker locker(&m_renderMutex);
     if (m_renderCtx) {
         mpv_render_context_set_update_callback(m_renderCtx, nullptr, nullptr);
         mpv_render_context_free(m_renderCtx);
@@ -161,10 +194,9 @@ void MpvPlayerEngine::load(const QString& source, double startSeconds) {
     }
 
     m_currentSource = source;
-    m_pendingStartSeconds = std::max(0.0, startSeconds);
+    m_pendingStartSeconds = (std::max)(0.0, startSeconds);
     m_position = m_pendingStartSeconds;
     m_duration = 0.0;
-    m_eofReached = false;
     m_metadata = MediaMetadata{};
     m_tracks.clear();
     m_chapters.clear();
@@ -205,35 +237,37 @@ QList<CodecEntry> MpvPlayerEngine::supportedDecoders() const {
     if (!m_mpv) {
         return out;
     }
-    mpv_node node{};
-    if (mpv_get_property(m_mpv, "decoder-list", MPV_FORMAT_NODE, &node) < 0) {
+
+    MpvNodeGuard guard;
+    if (mpv_get_property(m_mpv, "decoder-list", MPV_FORMAT_NODE, &guard.node) < 0) {
         return out;
     }
-    if (node.format == MPV_FORMAT_NODE_ARRAY && node.u.list) {
-        for (int i = 0; i < node.u.list->num; ++i) {
-            const mpv_node& item = node.u.list->values[i];
-            if (item.format != MPV_FORMAT_NODE_MAP || !item.u.list) {
+    if (guard.node.format != MPV_FORMAT_NODE_ARRAY || !guard.node.u.list) {
+        return out;
+    }
+
+    for (int i = 0; i < guard.node.u.list->num; ++i) {
+        const mpv_node& item = guard.node.u.list->values[i];
+        if (item.format != MPV_FORMAT_NODE_MAP || !item.u.list) {
+            continue;
+        }
+        CodecEntry entry;
+        for (int k = 0; k < item.u.list->num; ++k) {
+            const QByteArray key(item.u.list->keys[k]);
+            const mpv_node& val = item.u.list->values[k];
+            if (val.format != MPV_FORMAT_STRING || !val.u.string) {
                 continue;
             }
-            CodecEntry entry;
-            for (int k = 0; k < item.u.list->num; ++k) {
-                const QByteArray key(item.u.list->keys[k]);
-                const mpv_node& val = item.u.list->values[k];
-                if (val.format != MPV_FORMAT_STRING || !val.u.string) {
-                    continue;
-                }
-                if (key == "codec") {
-                    entry.codec = QString::fromUtf8(val.u.string);
-                } else if (key == "description") {
-                    entry.description = QString::fromUtf8(val.u.string);
-                }
-            }
-            if (!entry.codec.isEmpty()) {
-                out.push_back(entry);
+            if (key == "codec") {
+                entry.codec = QString::fromUtf8(val.u.string);
+            } else if (key == "description") {
+                entry.description = QString::fromUtf8(val.u.string);
             }
         }
+        if (!entry.codec.isEmpty()) {
+            out.push_back(entry);
+        }
     }
-    mpv_free_node_contents(&node);
     return out;
 }
 
@@ -242,19 +276,20 @@ QList<QString> MpvPlayerEngine::supportedDemuxers() const {
     if (!m_mpv) {
         return out;
     }
-    mpv_node node{};
-    if (mpv_get_property(m_mpv, "demuxer-lavf-list", MPV_FORMAT_NODE, &node) < 0) {
+
+    MpvNodeGuard guard;
+    if (mpv_get_property(m_mpv, "demuxer-lavf-list", MPV_FORMAT_NODE, &guard.node) < 0) {
         return out;
     }
-    if (node.format == MPV_FORMAT_NODE_ARRAY && node.u.list) {
-        for (int i = 0; i < node.u.list->num; ++i) {
-            const mpv_node& item = node.u.list->values[i];
+    if (guard.node.format == MPV_FORMAT_NODE_ARRAY && guard.node.u.list) {
+        out.reserve(guard.node.u.list->num);
+        for (int i = 0; i < guard.node.u.list->num; ++i) {
+            const mpv_node& item = guard.node.u.list->values[i];
             if (item.format == MPV_FORMAT_STRING && item.u.string) {
                 out.push_back(QString::fromUtf8(item.u.string));
             }
         }
     }
-    mpv_free_node_contents(&node);
     return out;
 }
 
@@ -270,10 +305,9 @@ void MpvPlayerEngine::play() {
 }
 
 void MpvPlayerEngine::pause() {
-    if (!m_mpv) {
-        return;
+    if (m_mpv) {
+        setPropertyFlag("pause", true);
     }
-    setPropertyFlag("pause", true);
 }
 
 void MpvPlayerEngine::togglePlayPause() {
@@ -301,7 +335,7 @@ void MpvPlayerEngine::seekAbsolute(double seconds) {
     if (!m_mpv || m_state == PlaybackState::Stopped) {
         return;
     }
-    const double clamped = std::max(0.0, seconds);
+    const double clamped = (std::max)(0.0, seconds);
     const QByteArray posStr = QByteArray::number(clamped, 'f', 3);
     const char* cmd[] = {"seek", posStr.constData(), "absolute", nullptr};
     mpv_command_async(m_mpv, 0, cmd);
@@ -317,7 +351,7 @@ void MpvPlayerEngine::seekRelative(double deltaSeconds) {
 }
 
 void MpvPlayerEngine::setVolume(int volumePercent) {
-    const int clamped = std::clamp(volumePercent, 0, 150);
+    const int clamped = (std::clamp)(volumePercent, 0, 150);
     m_volume = clamped;
     if (m_mpv) {
         setPropertyDouble("volume", static_cast<double>(clamped));
@@ -334,7 +368,7 @@ void MpvPlayerEngine::setMuted(bool muted) {
 }
 
 void MpvPlayerEngine::setSpeed(double rate) {
-    const double clamped = std::clamp(rate, 0.25, 4.0);
+    const double clamped = (std::clamp)(rate, 0.25, 4.0);
     m_speed = clamped;
     if (m_mpv) {
         setPropertyDouble("speed", clamped);
@@ -346,11 +380,7 @@ void MpvPlayerEngine::setAudioTrack(int trackId) {
     if (!m_mpv) {
         return;
     }
-    if (trackId <= 0) {
-        setPropertyString("aid", QStringLiteral("no"));
-    } else {
-        setPropertyString("aid", QString::number(trackId));
-    }
+    setPropertyString("aid", trackId <= 0 ? QStringLiteral("no") : QString::number(trackId));
     refreshTracks();
 }
 
@@ -358,11 +388,7 @@ void MpvPlayerEngine::setSubtitleTrack(int trackId) {
     if (!m_mpv) {
         return;
     }
-    if (trackId <= 0) {
-        setPropertyString("sid", QStringLiteral("no"));
-    } else {
-        setPropertyString("sid", QString::number(trackId));
-    }
+    setPropertyString("sid", trackId <= 0 ? QStringLiteral("no") : QString::number(trackId));
     refreshTracks();
 }
 
@@ -384,33 +410,27 @@ void MpvPlayerEngine::setChapter(int chapterIndex) {
 }
 
 void MpvPlayerEngine::setAudioDelay(double seconds) {
-    if (!m_mpv) {
-        return;
+    if (m_mpv) {
+        setPropertyDouble("audio-delay", (std::clamp)(seconds, -10.0, 10.0));
     }
-    setPropertyDouble("audio-delay", std::clamp(seconds, -10.0, 10.0));
 }
 
 void MpvPlayerEngine::applyVideoFilters(const VideoFilterSettings& filters) {
     if (!m_mpv) {
         return;
     }
-    setPropertyDouble("brightness", std::clamp(filters.brightness, -100, 100));
-    setPropertyDouble("contrast", std::clamp(filters.contrast, -100, 100));
-    setPropertyDouble("saturation", std::clamp(filters.saturation, -100, 100));
+    setPropertyDouble("brightness", (std::clamp)(filters.brightness, -100, 100));
+    setPropertyDouble("contrast", (std::clamp)(filters.contrast, -100, 100));
+    setPropertyDouble("saturation", (std::clamp)(filters.saturation, -100, 100));
     setPropertyFlag("deinterlace", filters.deinterlace);
-
-    if (filters.aspectRatio == QStringLiteral("auto") || filters.aspectRatio.isEmpty()) {
-        setPropertyString("video-aspect-override", QStringLiteral("-1"));
-    } else {
-        setPropertyString("video-aspect-override", filters.aspectRatio);
-    }
+    setPropertyString("video-aspect-override", aspectOverrideFor(filters.aspectRatio));
 }
 
 QString MpvPlayerEngine::buildEqualizerFilterString(const AudioEqualizerSettings& eq) {
     QStringList chain;
     if (eq.enabled) {
         for (size_t i = 0; i < kEqFrequenciesHz.size(); ++i) {
-            const double gain = std::clamp(eq.bandGainsDb[i], -12.0, 12.0);
+            const double gain = (std::clamp)(eq.bandGainsDb[i], -12.0, 12.0);
             if (std::abs(gain) > 0.05) {
                 chain << QStringLiteral("lavfi=[equalizer=f=%1:t=q:w=1.4:g=%2]")
                              .arg(kEqFrequenciesHz[i])
@@ -425,28 +445,28 @@ QString MpvPlayerEngine::buildEqualizerFilterString(const AudioEqualizerSettings
 }
 
 void MpvPlayerEngine::applyAudioEqualizer(const AudioEqualizerSettings& eq) {
-    if (!m_mpv) {
-        return;
+    if (m_mpv) {
+        setPropertyString("af", buildEqualizerFilterString(eq));
     }
-    const QString filter = buildEqualizerFilterString(eq);
-    setPropertyString("af", filter);
 }
 
 void MpvPlayerEngine::applySubtitleSettings(const SubtitleSettings& subs) {
     if (!m_mpv) {
         return;
     }
-    setPropertyDouble("sub-font-size", std::clamp(subs.fontSize, 14, 120));
+    setPropertyDouble("sub-font-size", (std::clamp)(subs.fontSize, 14, 120));
     setPropertyString("sub-color", subs.color.isEmpty() ? QStringLiteral("#FFFFFF") : subs.color);
     if (!subs.fontFamily.isEmpty()) {
         setPropertyString("sub-font", subs.fontFamily);
     }
-    setPropertyDouble("sub-delay", std::clamp(subs.delaySeconds, -30.0, 30.0));
+    setPropertyDouble("sub-delay", (std::clamp)(subs.delaySeconds, -30.0, 30.0));
     setPropertyFlag("sub-visibility", subs.visible);
 }
 
 QString MpvPlayerEngine::hwAccelToMpvString(HwAccelMode mode) {
     switch (mode) {
+    case HwAccelMode::Auto:
+        return QStringLiteral("auto-safe");
     case HwAccelMode::Disabled:
         return QStringLiteral("no");
     case HwAccelMode::Vaapi:
@@ -461,17 +481,14 @@ QString MpvPlayerEngine::hwAccelToMpvString(HwAccelMode mode) {
         return QStringLiteral("videotoolbox");
     case HwAccelMode::Nvdec:
         return QStringLiteral("nvdec");
-    case HwAccelMode::Auto:
-    default:
-        return QStringLiteral("auto-safe");
     }
+    return QStringLiteral("auto-safe");
 }
 
 void MpvPlayerEngine::setHwAccelMode(HwAccelMode mode) {
-    if (!m_mpv) {
-        return;
+    if (m_mpv) {
+        setPropertyString("hwdec", hwAccelToMpvString(mode));
     }
-    setPropertyString("hwdec", hwAccelToMpvString(mode));
 }
 
 void MpvPlayerEngine::setYtDlpMaxHeight(int maxHeight) {
@@ -481,7 +498,6 @@ void MpvPlayerEngine::setYtDlpMaxHeight(int maxHeight) {
     if (maxHeight <= 0) {
         setOptionString("ytdl-format", QStringLiteral("bestvideo+bestaudio/best"));
     } else if (maxHeight == 1) {
-        // Audio-only mode
         setOptionString("ytdl-format", QStringLiteral("bestaudio/best"));
     } else {
         setOptionString(
@@ -518,7 +534,7 @@ void MpvPlayerEngine::processMpvEvents() {
             setState(PlaybackState::Loading);
             break;
 
-        case MPV_EVENT_FILE_LOADED: {
+        case MPV_EVENT_FILE_LOADED:
             m_pausedForFile = false;
             setState(PlaybackState::Playing);
             refreshMetadata();
@@ -526,10 +542,9 @@ void MpvPlayerEngine::processMpvEvents() {
             refreshChapters();
             emit mediaLoaded(m_currentSource);
             break;
-        }
 
         case MPV_EVENT_END_FILE: {
-            auto* end = static_cast<mpv_event_end_file*>(ev->data);
+            const auto* end = static_cast<const mpv_event_end_file*>(ev->data);
             const bool byError = (end && end->reason == MPV_END_FILE_REASON_ERROR);
             if (byError) {
                 const QString errStr = end->error < 0
@@ -537,11 +552,10 @@ void MpvPlayerEngine::processMpvEvents() {
                                            : QStringLiteral("Unknown playback error");
                 emit errorOccurred(errStr);
             }
+            setState(PlaybackState::Stopped);
             if (end && end->reason != MPV_END_FILE_REASON_STOP) {
-                setState(PlaybackState::Stopped);
-                emit endOfFileReached(byError);
-            } else {
-                setState(PlaybackState::Stopped);
+                emit endOfFileReached(byError ? EndOfFileStatus::Error
+                                              : EndOfFileStatus::Completed);
             }
             break;
         }
@@ -551,7 +565,7 @@ void MpvPlayerEngine::processMpvEvents() {
             break;
 
         case MPV_EVENT_LOG_MESSAGE: {
-            auto* msg = static_cast<mpv_event_log_message*>(ev->data);
+            const auto* msg = static_cast<const mpv_event_log_message*>(ev->data);
             if (msg && msg->log_level <= MPV_LOG_LEVEL_ERROR) {
                 const QString text = QString::fromUtf8(msg->text).trimmed();
                 if (!text.isEmpty()) {
@@ -574,32 +588,32 @@ void MpvPlayerEngine::handlePropertyChange(mpv_event_property* prop) {
 
     const QByteArray name(prop->name);
     if (name == "time-pos" && prop->format == MPV_FORMAT_DOUBLE && prop->data) {
-        m_position = *static_cast<double*>(prop->data);
+        m_position = *static_cast<const double*>(prop->data);
         emit positionChanged(m_position);
     } else if (name == "duration" && prop->format == MPV_FORMAT_DOUBLE && prop->data) {
-        m_duration = *static_cast<double*>(prop->data);
+        m_duration = *static_cast<const double*>(prop->data);
         m_metadata.duration = m_duration;
         emit durationChanged(m_duration);
         emit metadataChanged(m_metadata);
     } else if (name == "pause" && prop->format == MPV_FORMAT_FLAG && prop->data) {
-        m_pausedForFile = (*static_cast<int*>(prop->data) != 0);
+        m_pausedForFile = (*static_cast<const int*>(prop->data) != 0);
         if (m_state != PlaybackState::Stopped && m_state != PlaybackState::Loading) {
             setState(m_pausedForFile ? PlaybackState::Paused : PlaybackState::Playing);
         }
     } else if (name == "volume" && prop->format == MPV_FORMAT_DOUBLE && prop->data) {
-        const int vol = static_cast<int>(std::lround(*static_cast<double*>(prop->data)));
+        const int vol = static_cast<int>(std::lround(*static_cast<const double*>(prop->data)));
         if (vol != m_volume) {
             m_volume = vol;
             emit volumeChanged(m_volume);
         }
     } else if (name == "mute" && prop->format == MPV_FORMAT_FLAG && prop->data) {
-        const bool m = (*static_cast<int*>(prop->data) != 0);
+        const bool m = (*static_cast<const int*>(prop->data) != 0);
         if (m != m_muted) {
             m_muted = m;
             emit mutedChanged(m_muted);
         }
     } else if (name == "speed" && prop->format == MPV_FORMAT_DOUBLE && prop->data) {
-        const double spd = *static_cast<double*>(prop->data);
+        const double spd = *static_cast<const double*>(prop->data);
         if (std::abs(spd - m_speed) > 0.001) {
             m_speed = spd;
             emit speedChanged(m_speed);
@@ -627,17 +641,6 @@ void MpvPlayerEngine::refreshTracks() {
         return;
     }
 
-    auto readStr = [this](const QString& key) -> QString {
-        char* val = nullptr;
-        if (mpv_get_property(m_mpv, key.toUtf8().constData(), MPV_FORMAT_STRING, &val) >= 0 &&
-            val) {
-            QString out = QString::fromUtf8(val);
-            mpv_free(val);
-            return out;
-        }
-        return {};
-    };
-
     for (int64_t i = 0; i < count; ++i) {
         TrackInfo info;
         int64_t id = -1;
@@ -656,10 +659,14 @@ void MpvPlayerEngine::refreshTracks() {
         info.id = static_cast<int>(id);
         info.selected = (selected != 0);
         info.external = (external != 0);
-        info.type = readStr(QStringLiteral("track-list/%1/type").arg(i));
-        info.title = readStr(QStringLiteral("track-list/%1/title").arg(i));
-        info.lang = readStr(QStringLiteral("track-list/%1/lang").arg(i));
-        info.codec = readStr(QStringLiteral("track-list/%1/codec").arg(i));
+        info.type = trackTypeFromString(
+            readMpvString(m_mpv, QStringLiteral("track-list/%1/type").arg(i).toUtf8().constData()));
+        info.title =
+            readMpvString(m_mpv, QStringLiteral("track-list/%1/title").arg(i).toUtf8().constData());
+        info.lang =
+            readMpvString(m_mpv, QStringLiteral("track-list/%1/lang").arg(i).toUtf8().constData());
+        info.codec =
+            readMpvString(m_mpv, QStringLiteral("track-list/%1/codec").arg(i).toUtf8().constData());
 
         if (info.title.isEmpty()) {
             info.title = info.lang.isEmpty()
@@ -687,14 +694,8 @@ void MpvPlayerEngine::refreshChapters() {
     for (int64_t i = 0; i < count; ++i) {
         ChapterInfo ch;
         ch.index = static_cast<int>(i);
-        char* titlePtr = nullptr;
-        if (mpv_get_property(m_mpv,
-                             QStringLiteral("chapter-list/%1/title").arg(i).toUtf8().constData(),
-                             MPV_FORMAT_STRING, &titlePtr) >= 0 &&
-            titlePtr) {
-            ch.title = QString::fromUtf8(titlePtr);
-            mpv_free(titlePtr);
-        }
+        ch.title = readMpvString(
+            m_mpv, QStringLiteral("chapter-list/%1/title").arg(i).toUtf8().constData());
         if (ch.title.isEmpty()) {
             ch.title = QStringLiteral("Chapter %1").arg(i + 1);
         }
@@ -715,24 +716,15 @@ void MpvPlayerEngine::refreshMetadata() {
         return;
     }
 
-    auto readStr = [this](const char* prop) -> QString {
-        char* val = nullptr;
-        if (mpv_get_property(m_mpv, prop, MPV_FORMAT_STRING, &val) >= 0 && val) {
-            QString out = QString::fromUtf8(val);
-            mpv_free(val);
-            return out;
-        }
-        return {};
-    };
+    m_metadata.title = readMpvString(m_mpv, "media-title");
+    m_metadata.artist = readMpvString(m_mpv, "metadata/by-key/artist");
+    m_metadata.album = readMpvString(m_mpv, "metadata/by-key/album");
+    m_metadata.videoCodec = readMpvString(m_mpv, "video-format");
+    m_metadata.audioCodec = readMpvString(m_mpv, "audio-codec-name");
+    m_metadata.hwDecCurrent = readMpvString(m_mpv, "hwdec-current");
 
-    m_metadata.title = readStr("media-title");
-    m_metadata.artist = readStr("metadata/by-key/artist");
-    m_metadata.album = readStr("metadata/by-key/album");
-    m_metadata.videoCodec = readStr("video-format");
-    m_metadata.audioCodec = readStr("audio-codec-name");
-    m_metadata.hwDecCurrent = readStr("hwdec-current");
-
-    int64_t w = 0, h = 0;
+    int64_t w = 0;
+    int64_t h = 0;
     mpv_get_property(m_mpv, "video-params/w", MPV_FORMAT_INT64, &w);
     mpv_get_property(m_mpv, "video-params/h", MPV_FORMAT_INT64, &h);
     m_metadata.width = static_cast<int>(w);

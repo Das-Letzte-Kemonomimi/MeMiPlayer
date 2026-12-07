@@ -7,71 +7,79 @@
 #include <QString>
 #include <QStringList>
 
+#include <cstdint>
 #include <memory>
 
 namespace memi::settings {
 
-enum class ThemeMode { Dark, Light };
+enum class ThemeMode : uint8_t {
+    Dark = 0,
+    Light,
+};
 
-enum class AppLanguage { Polish, English };
+enum class AppLanguage : uint8_t {
+    Polish = 0,
+    English,
+};
 
 /**
  * @brief Persistent application configuration backed by QSettings.
  */
 class AppSettings final : public QObject {
     Q_OBJECT
+    Q_DISABLE_COPY_MOVE(AppSettings)
 
   public:
     explicit AppSettings(QObject* parent = nullptr);
     explicit AppSettings(const QString& iniFilePath, QObject* parent = nullptr);
 
-    ThemeMode theme() const;
+    [[nodiscard]] ThemeMode theme() const;
     void setTheme(ThemeMode mode);
 
-    AppLanguage language() const;
+    [[nodiscard]] AppLanguage language() const;
     void setLanguage(AppLanguage lang);
 
-    int volume() const;
+    [[nodiscard]] int volume() const;
     void setVolume(int volume);
 
-    bool isMuted() const;
+    [[nodiscard]] bool isMuted() const;
     void setMuted(bool muted);
 
-    double speed() const;
+    [[nodiscard]] double speed() const;
     void setSpeed(double speed);
 
-    engine::HwAccelMode hwAccelMode() const;
+    [[nodiscard]] engine::HwAccelMode hwAccelMode() const;
     void setHwAccelMode(engine::HwAccelMode mode);
 
-    int ytDlpMaxHeight() const;
+    [[nodiscard]] int ytDlpMaxHeight() const;
     void setYtDlpMaxHeight(int maxHeight);
 
-    bool resumePlaybackEnabled() const;
+    [[nodiscard]] bool resumePlaybackEnabled() const;
     void setResumePlaybackEnabled(bool enabled);
 
-    bool audioVisualizerEnabled() const;
+    [[nodiscard]] bool audioVisualizerEnabled() const;
     void setAudioVisualizerEnabled(bool enabled);
 
-    bool playlistVisible() const;
+    [[nodiscard]] bool playlistVisible() const;
     void setPlaylistVisible(bool visible);
 
-    QString screenshotDirectory() const;
+    [[nodiscard]] QString screenshotDirectory() const;
     void setScreenshotDirectory(const QString& dir);
 
-    engine::VideoFilterSettings videoFilters() const;
+    [[nodiscard]] engine::VideoFilterSettings videoFilters() const;
     void setVideoFilters(const engine::VideoFilterSettings& filters);
 
-    engine::AudioEqualizerSettings audioEqualizer() const;
+    [[nodiscard]] engine::AudioEqualizerSettings audioEqualizer() const;
     void setAudioEqualizer(const engine::AudioEqualizerSettings& eq);
 
-    engine::SubtitleSettings subtitleSettings() const;
+    [[nodiscard]] engine::SubtitleSettings subtitleSettings() const;
     void setSubtitleSettings(const engine::SubtitleSettings& subs);
 
-    QStringList recentFiles() const;
+    [[nodiscard]] QStringList recentFiles() const;
     void addRecentFile(const QString& path);
     void clearRecentFiles();
 
-    QByteArray mainWindowGeometry() const;
+    [[nodiscard]] QByteArray mainWindowGeometry() const;
     void setMainWindowGeometry(const QByteArray& geometry);
 
     void sync();

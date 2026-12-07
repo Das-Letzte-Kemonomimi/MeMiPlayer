@@ -25,7 +25,11 @@
 #include <QUrl>
 #include <QVBoxLayout>
 
+#include <chrono>
+
 namespace memi::ui {
+
+using namespace std::chrono_literals;
 
 MainWindow::MainWindow(const app::CliOptions& cliOpts, QWidget* parent)
     : QMainWindow(parent), m_settings(new settings::AppSettings(this)),
@@ -41,10 +45,8 @@ MainWindow::MainWindow(const app::CliOptions& cliOpts, QWidget* parent)
     setMouseTracking(true);
     resize(1120, 680);
 
-    if (!cliOpts.languageOverride.isEmpty()) {
-        m_i18n->setLanguage(cliOpts.languageOverride == QStringLiteral("en")
-                                ? settings::AppLanguage::English
-                                : settings::AppLanguage::Polish);
+    if (cliOpts.languageOverride) {
+        m_i18n->setLanguage(*cliOpts.languageOverride);
     }
 
     auto* central = new QWidget(this);
@@ -85,15 +87,15 @@ MainWindow::MainWindow(const app::CliOptions& cliOpts, QWidget* parent)
     retranslateUi();
 
     m_toastTimer.setSingleShot(true);
-    m_toastTimer.setInterval(3800);
+    m_toastTimer.setInterval(3800ms);
     connect(&m_toastTimer, &QTimer::timeout, m_toastLabel, &QLabel::hide);
 
-    m_resumeSaveTimer.setInterval(5000);
+    m_resumeSaveTimer.setInterval(5000ms);
     connect(&m_resumeSaveTimer, &QTimer::timeout, this, &MainWindow::saveCurrentResumePosition);
     m_resumeSaveTimer.start();
 
     m_fullscreenHideTimer.setSingleShot(true);
-    m_fullscreenHideTimer.setInterval(2500);
+    m_fullscreenHideTimer.setInterval(2500ms);
     connect(&m_fullscreenHideTimer, &QTimer::timeout, this, [this]() {
         if (m_isFullscreen && m_engine->state() == engine::PlaybackState::Playing) {
             m_controlsBar->hide();
@@ -107,11 +109,12 @@ MainWindow::MainWindow(const app::CliOptions& cliOpts, QWidget* parent)
     }
 
     if (!m_engine->isInitialized()) {
-        showToast(QStringLiteral("Failed to initialize libmpv engine."), true);
+        showToast(QStringLiteral("Failed to initialize libmpv engine."), ToastLevel::Error);
     }
 
     if (!cliOpts.inputs.isEmpty()) {
-        openSources(cliOpts.inputs, cliOpts.enqueue, cliOpts.noResume);
+        openSources(cliOpts.inputs, cliOpts.enqueue ? OpenMode::Enqueue : OpenMode::Replace,
+                    cliOpts.noResume ? ResumePolicy::SkipResume : ResumePolicy::AllowResume);
     }
     if (cliOpts.startMiniPlayer) {
         onToggleMiniPlayer();
@@ -171,10 +174,10 @@ void MainWindow::createMenusAndActions() {
     m_miniAct->setCheckable(true);
     m_videoMenu->addSeparator();
     m_aspectMenu = m_videoMenu->addMenu(QString());
-    for (const QString& ratio :
-         {QStringLiteral("auto"), QStringLiteral("16:9"), QStringLiteral("4:3"),
-          QStringLiteral("21:9"), QStringLiteral("1:1")}) {
-        QAction* act = m_aspectMenu->addAction(ratio);
+    for (const auto ratio :
+         {engine::AspectRatio::Auto, engine::AspectRatio::Ratio16_9, engine::AspectRatio::Ratio4_3,
+          engine::AspectRatio::Ratio21_9, engine::AspectRatio::Ratio1_1}) {
+        QAction* act = m_aspectMenu->addAction(engine::aspectRatioToString(ratio));
         connect(act, &QAction::triggered, this, [this, ratio]() {
             auto f = m_settings->videoFilters();
             f.aspectRatio = ratio;
@@ -227,7 +230,8 @@ void MainWindow::setupConnections() {
             &engine::MpvPlayerEngine::togglePlayPause);
     connect(m_stopAct, &QAction::triggered, m_engine, &engine::MpvPlayerEngine::stop);
     connect(m_prevAct, &QAction::triggered, this, [this]() { m_playlist->previousIndex(); });
-    connect(m_nextAct, &QAction::triggered, this, [this]() { m_playlist->nextIndex(false); });
+    connect(m_nextAct, &QAction::triggered, this,
+            [this]() { m_playlist->nextIndex(playlist::AdvanceReason::Manual); });
     connect(m_seekBackAct, &QAction::triggered, this, [this]() { m_engine->seekRelative(-5.0); });
     connect(m_seekFwdAct, &QAction::triggered, this, [this]() { m_engine->seekRelative(5.0); });
 
@@ -288,7 +292,7 @@ void MainWindow::setupConnections() {
     connect(m_controlsBar, &PlayerControlsBar::prevClicked, this,
             [this]() { m_playlist->previousIndex(); });
     connect(m_controlsBar, &PlayerControlsBar::nextClicked, this,
-            [this]() { m_playlist->nextIndex(false); });
+            [this]() { m_playlist->nextIndex(playlist::AdvanceReason::Manual); });
     connect(m_controlsBar, &PlayerControlsBar::seekRequested, m_engine,
             &engine::MpvPlayerEngine::seekAbsolute);
     connect(m_controlsBar, &PlayerControlsBar::hoverTimeChanged, m_framePreviewer,
@@ -325,7 +329,7 @@ void MainWindow::setupConnections() {
     connect(m_videoWidget, &engine::VideoWidget::contextMenuRequested, this,
             &MainWindow::onContextMenuRequested);
     connect(m_videoWidget, &engine::VideoWidget::filesDropped, this,
-            [this](const QStringList& paths) { openSources(paths, false); });
+            [this](const QStringList& paths) { openSources(paths, OpenMode::Replace); });
     connect(m_framePreviewer, &engine::FramePreviewer::frameReady, m_controlsBar->seekSlider(),
             &SeekPreviewSlider::showPreviewFrame);
 
@@ -554,18 +558,20 @@ void MainWindow::retranslateUi() {
     }
 }
 
-void MainWindow::openSources(const QStringList& sources, bool enqueue, bool noResume) {
+void MainWindow::openSources(const QStringList& sources, OpenMode openMode,
+                             ResumePolicy resumePolicy) {
     if (sources.isEmpty()) {
         return;
     }
     saveCurrentResumePosition();
-    m_noResumeNextLoad = noResume;
+    m_noResumeNextLoad = (resumePolicy == ResumePolicy::SkipResume);
 
-    if (!enqueue) {
+    if (openMode == OpenMode::Replace) {
         m_playlist->clear();
     }
-    const bool playFirst = !enqueue || m_playlist->currentIndex() < 0;
-    m_playlist->addSources(sources, playFirst);
+    const bool playFirst = (openMode == OpenMode::Replace) || m_playlist->currentIndex() < 0;
+    m_playlist->addSources(sources, playFirst ? playlist::AddBehavior::PlayFirstAdded
+                                              : playlist::AddBehavior::AppendOnly);
 }
 
 void MainWindow::onCurrentPlaylistItemChanged(int index, const playlist::MediaItem& item) {
@@ -653,18 +659,26 @@ void MainWindow::rebuildTrackAndChapterMenus() {
     for (const auto& t : m_engine->tracks()) {
         const QString label =
             t.codec.isEmpty() ? t.title : QStringLiteral("%1 [%2]").arg(t.title, t.codec);
-        if (t.type == QStringLiteral("audio")) {
+        switch (t.type) {
+        case engine::TrackType::Audio: {
             QAction* act = m_audioTrackMenu->addAction(label);
             act->setCheckable(true);
             act->setChecked(t.selected);
             connect(act, &QAction::triggered, this,
                     [this, id = t.id]() { m_engine->setAudioTrack(id); });
-        } else if (t.type == QStringLiteral("sub")) {
+            break;
+        }
+        case engine::TrackType::Subtitle: {
             QAction* act = m_subTrackMenu->addAction(label);
             act->setCheckable(true);
             act->setChecked(t.selected);
             connect(act, &QAction::triggered, this,
                     [this, id = t.id]() { m_engine->setSubtitleTrack(id); });
+            break;
+        }
+        case engine::TrackType::Video:
+        case engine::TrackType::Unknown:
+            break;
         }
     }
 
@@ -689,7 +703,8 @@ void MainWindow::rebuildRecentMenu() {
     const QStringList recent = m_settings->recentFiles();
     for (const QString& src : recent) {
         QAction* act = m_recentMenu->addAction(src);
-        connect(act, &QAction::triggered, this, [this, src]() { openSources({src}, false); });
+        connect(act, &QAction::triggered, this,
+                [this, src]() { openSources({src}, OpenMode::Replace); });
     }
     if (!recent.isEmpty()) {
         m_recentMenu->addSeparator();
@@ -702,15 +717,15 @@ void MainWindow::rebuildRecentMenu() {
     }
 }
 
-void MainWindow::onEndOfFileReached(bool byError) {
+void MainWindow::onEndOfFileReached(engine::EndOfFileStatus status) {
     saveCurrentResumePosition();
-    if (!byError) {
-        m_playlist->nextIndex(true);
+    if (status == engine::EndOfFileStatus::Completed) {
+        m_playlist->nextIndex(playlist::AdvanceReason::AutoEndOfFile);
     }
 }
 
 void MainWindow::onEngineError(const QString& msg) {
-    showToast(m_i18n->trKey(QStringLiteral("status.error")).arg(msg), true);
+    showToast(m_i18n->trKey(QStringLiteral("status.error")).arg(msg), ToastLevel::Error);
     statusBar()->showMessage(msg);
 }
 
@@ -726,14 +741,14 @@ void MainWindow::onOpenFiles() {
                                .arg(patterns.join(QLatin1Char(' ')));
     const QStringList files = QFileDialog::getOpenFileNames(this, QString(), QString(), filter);
     if (!files.isEmpty()) {
-        openSources(files, false);
+        openSources(files, OpenMode::Replace);
     }
 }
 
 void MainWindow::onOpenFolder() {
     const QString dir = QFileDialog::getExistingDirectory(this);
     if (!dir.isEmpty()) {
-        openSources({dir}, false);
+        openSources({dir}, OpenMode::Replace);
     }
 }
 
@@ -742,7 +757,7 @@ void MainWindow::onOpenUrl() {
     if (dlg.exec() == QDialog::Accepted && !dlg.url().isEmpty()) {
         m_settings->setYtDlpMaxHeight(dlg.maxHeight());
         m_engine->setYtDlpMaxHeight(dlg.maxHeight());
-        openSources({dlg.url()}, dlg.enqueue());
+        openSources({dlg.url()}, dlg.enqueue() ? OpenMode::Enqueue : OpenMode::Replace);
     }
 }
 
@@ -761,9 +776,11 @@ void MainWindow::onLoadPlaylist() {
         "Playlists (*.m3u *.m3u8 *.pls *.xspf *.cue *.asx *.wax *.wvx *.wpl);;All Files (*)");
     const QString file = QFileDialog::getOpenFileName(this, QString(), QString(), filter);
     if (!file.isEmpty()) {
-        QString err;
-        if (!m_playlist->loadPlaylistFile(file, true, &err)) {
-            showToast(err.isEmpty() ? QStringLiteral("Failed to load playlist.") : err, true);
+        const playlist::PlaylistWriteResult res =
+            m_playlist->loadPlaylistFile(file, playlist::LoadMode::Replace);
+        if (!res.ok) {
+            showToast(res.error.isEmpty() ? QStringLiteral("Failed to load playlist.") : res.error,
+                      ToastLevel::Error);
         } else if (m_playlist->count() > 0) {
             m_playlist->selectIndex(0);
         }
@@ -776,9 +793,9 @@ void MainWindow::onSavePlaylist() {
     const QString file =
         QFileDialog::getSaveFileName(this, QString(), QStringLiteral("playlist.m3u8"), filter);
     if (!file.isEmpty()) {
-        QString err;
-        if (!m_playlist->savePlaylistFile(file, &err)) {
-            showToast(err, true);
+        const playlist::PlaylistWriteResult res = m_playlist->savePlaylistFile(file);
+        if (!res.ok) {
+            showToast(res.error, ToastLevel::Error);
         }
     }
 }
@@ -971,15 +988,16 @@ void MainWindow::updateWindowTitle() {
     }
 }
 
-void MainWindow::showToast(const QString& message, bool isError) {
+void MainWindow::showToast(const QString& message, ToastLevel level) {
     m_toastLabel->setText(message);
     m_toastLabel->setStyleSheet(
-        isError ? QStringLiteral("background-color: rgba(45, 16, 24, 230); color: #fecaca; "
-                                 "border: 1px solid #ef4444; border-radius: 8px; padding: 8px "
-                                 "14px; font-weight: 600;")
-                : QStringLiteral("background-color: rgba(18, 22, 34, 220); color: #f8fafc; "
-                                 "border: 1px solid #7c5cff; border-radius: 8px; padding: 8px "
-                                 "14px; font-weight: 600;"));
+        level == ToastLevel::Error
+            ? QStringLiteral("background-color: rgba(45, 16, 24, 230); color: #fecaca; "
+                             "border: 1px solid #ef4444; border-radius: 8px; padding: 8px "
+                             "14px; font-weight: 600;")
+            : QStringLiteral("background-color: rgba(18, 22, 34, 220); color: #f8fafc; "
+                             "border: 1px solid #7c5cff; border-radius: 8px; padding: 8px "
+                             "14px; font-weight: 600;"));
     m_toastLabel->adjustSize();
     m_toastLabel->raise();
     m_toastLabel->show();
@@ -993,7 +1011,9 @@ void MainWindow::saveCurrentResumePosition() {
     const QString src = m_engine->currentSource();
     if (!src.isEmpty() && m_engine->state() != engine::PlaybackState::Stopped) {
         m_resumeStore.recordPosition(src, m_engine->position(), m_engine->duration());
-        m_resumeStore.save();
+        if (!m_resumeStore.save()) {
+            qWarning("MeMiPlayer: failed to persist resume playback history.");
+        }
     }
 }
 
@@ -1022,7 +1042,7 @@ void MainWindow::dropEvent(QDropEvent* event) {
         paths.push_back(event->mimeData()->text().trimmed());
     }
     if (!paths.isEmpty()) {
-        openSources(paths, false);
+        openSources(paths, OpenMode::Replace);
         event->acceptProposedAction();
     }
 }

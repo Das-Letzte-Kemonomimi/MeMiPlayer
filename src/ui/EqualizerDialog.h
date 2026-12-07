@@ -14,6 +14,7 @@ namespace memi::ui {
 
 class EqualizerDialog final : public QDialog {
     Q_OBJECT
+    Q_DISABLE_COPY_MOVE(EqualizerDialog)
 
   public:
     EqualizerDialog(const engine::AudioEqualizerSettings& initial, settings::I18nManager* i18n,

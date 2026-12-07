@@ -6,15 +6,18 @@
 #include <QSvgRenderer>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 
 namespace memi::ui {
+
+using namespace std::chrono_literals;
 
 AudioVisualizerWidget::AudioVisualizerWidget(engine::AudioSpectrumExtractor* extractor,
                                              QWidget* parent)
     : QWidget(parent), m_extractor(extractor) {
     setMinimumSize(320, 180);
-    m_timer.setInterval(24); // ~42 FPS smooth animation
+    m_timer.setInterval(24ms); // ~42 FPS smooth animation
     connect(&m_timer, &QTimer::timeout, this, &AudioVisualizerWidget::onTick);
     m_timer.start();
 }
@@ -37,6 +40,10 @@ void AudioVisualizerWidget::setPlaying(bool playing) {
 }
 
 void AudioVisualizerWidget::onTick() {
+    if (!isVisible()) {
+        return;
+    }
+
     std::array<float, engine::AudioSpectrumExtractor::kBandCount> target{};
     if (m_playing) {
         m_phase += 0.12;

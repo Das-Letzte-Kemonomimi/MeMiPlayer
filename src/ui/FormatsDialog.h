@@ -16,6 +16,7 @@ namespace memi::ui {
  */
 class FormatsDialog final : public QDialog {
     Q_OBJECT
+    Q_DISABLE_COPY_MOVE(FormatsDialog)
 
   public:
     FormatsDialog(const engine::MpvPlayerEngine* engine, settings::I18nManager* i18n,

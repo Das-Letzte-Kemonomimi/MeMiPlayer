@@ -15,6 +15,7 @@ namespace memi::ui {
  */
 class PlaylistPanel final : public QWidget {
     Q_OBJECT
+    Q_DISABLE_COPY_MOVE(PlaylistPanel)
 
   public:
     explicit PlaylistPanel(playlist::PlaylistManager* manager, settings::I18nManager* i18n,

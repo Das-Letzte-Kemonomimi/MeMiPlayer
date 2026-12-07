@@ -15,17 +15,18 @@ namespace memi::settings {
  */
 class ShortcutManager final : public QObject {
     Q_OBJECT
+    Q_DISABLE_COPY_MOVE(ShortcutManager)
 
   public:
     explicit ShortcutManager(QObject* parent = nullptr);
     explicit ShortcutManager(const QString& iniFilePath, QObject* parent = nullptr);
 
-    QKeySequence shortcut(const QString& actionId) const;
+    [[nodiscard]] QKeySequence shortcut(const QString& actionId) const;
     void setShortcut(const QString& actionId, const QKeySequence& sequence);
     void resetToDefaults();
 
-    QMap<QString, QKeySequence> allShortcuts() const { return m_shortcuts; }
-    static QMap<QString, QKeySequence> defaultShortcuts();
+    [[nodiscard]] QMap<QString, QKeySequence> allShortcuts() const { return m_shortcuts; }
+    [[nodiscard]] static QMap<QString, QKeySequence> defaultShortcuts();
 
   signals:
     void shortcutsChanged();

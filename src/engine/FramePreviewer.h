@@ -14,6 +14,7 @@ namespace memi::engine {
  */
 class FramePreviewer final : public QObject {
     Q_OBJECT
+    Q_DISABLE_COPY_MOVE(FramePreviewer)
 
   public:
     explicit FramePreviewer(QObject* parent = nullptr);
@@ -23,7 +24,7 @@ class FramePreviewer final : public QObject {
     void requestFrame(double seconds);
     void clearCache();
 
-    static int bucketSeconds(double seconds);
+    [[nodiscard]] static int bucketSeconds(double seconds);
 
   signals:
     void frameReady(int bucketSec, const QImage& image);

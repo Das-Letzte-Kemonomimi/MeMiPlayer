@@ -23,17 +23,36 @@
 #include <QStackedWidget>
 #include <QTimer>
 
+#include <cstdint>
+
 namespace memi::ui {
+
+enum class OpenMode : uint8_t {
+    Replace = 0,
+    Enqueue,
+};
+
+enum class ResumePolicy : uint8_t {
+    AllowResume = 0,
+    SkipResume,
+};
+
+enum class ToastLevel : uint8_t {
+    Info = 0,
+    Error,
+};
 
 class MainWindow final : public QMainWindow {
     Q_OBJECT
+    Q_DISABLE_COPY_MOVE(MainWindow)
 
   public:
     explicit MainWindow(const app::CliOptions& cliOpts, QWidget* parent = nullptr);
     ~MainWindow() override;
 
   public slots:
-    void openSources(const QStringList& sources, bool enqueue, bool noResume = false);
+    void openSources(const QStringList& sources, OpenMode openMode = OpenMode::Replace,
+                     ResumePolicy resumePolicy = ResumePolicy::AllowResume);
 
   protected:
     void closeEvent(QCloseEvent* event) override;
@@ -68,7 +87,7 @@ class MainWindow final : public QMainWindow {
     void onMetadataChanged(const engine::MediaMetadata& meta);
     void onTracksChanged(const QList<engine::TrackInfo>& tracks);
     void onChaptersChanged(const QList<engine::ChapterInfo>& chapters);
-    void onEndOfFileReached(bool byError);
+    void onEndOfFileReached(memi::engine::EndOfFileStatus status);
     void onEngineError(const QString& msg);
     void onCurrentPlaylistItemChanged(int index, const playlist::MediaItem& item);
 
@@ -82,7 +101,7 @@ class MainWindow final : public QMainWindow {
     void rebuildRecentMenu();
     void updateWindowTitle();
     void updateViewportMode();
-    void showToast(const QString& message, bool isError = false);
+    void showToast(const QString& message, ToastLevel level = ToastLevel::Info);
     void saveCurrentResumePosition();
     void setWindowOnTopFlag(bool onTop);
 

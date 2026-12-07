@@ -29,12 +29,14 @@ class TestPlaylistParser : public QObject {
         QTemporaryDir tmp;
         QVERIFY(tmp.isValid());
         const QString path = tmp.filePath(QStringLiteral("test.m3u8"));
-        QVERIFY(PlaylistParser::writeFile(path, items));
+        const auto writeRes = PlaylistParser::writeFile(path, items);
+        QVERIFY(writeRes.ok);
 
         const auto reloaded = PlaylistParser::parseFile(path);
-        QCOMPARE(reloaded.size(), 2);
-        QCOMPARE(reloaded[0].title, items[0].title);
-        QCOMPARE(reloaded[1].source, items[1].source);
+        QVERIFY(reloaded.isOk());
+        QCOMPARE(reloaded.items.size(), 2);
+        QCOMPARE(reloaded.items[0].title, items[0].title);
+        QCOMPARE(reloaded.items[1].source, items[1].source);
     }
 
     void testPlsParseAndRoundTrip() {
@@ -58,12 +60,13 @@ class TestPlaylistParser : public QObject {
         QTemporaryDir tmp;
         QVERIFY(tmp.isValid());
         const QString path = tmp.filePath(QStringLiteral("test.pls"));
-        QVERIFY(PlaylistParser::writeFile(path, items));
+        QVERIFY(PlaylistParser::writeFile(path, items).ok);
 
         const auto reloaded = PlaylistParser::parseFile(path);
-        QCOMPARE(reloaded.size(), 2);
-        QCOMPARE(reloaded[0].title, QStringLiteral("First Track"));
-        QCOMPARE(reloaded[1].source, QStringLiteral("http://radio.example.org/stream"));
+        QVERIFY(reloaded.isOk());
+        QCOMPARE(reloaded.items.size(), 2);
+        QCOMPARE(reloaded.items[0].title, QStringLiteral("First Track"));
+        QCOMPARE(reloaded.items[1].source, QStringLiteral("http://radio.example.org/stream"));
     }
 
     void testExtensionDetection() {
@@ -77,8 +80,8 @@ class TestPlaylistParser : public QObject {
         QVERIFY(!PlaylistParser::isPlaylistExtension(QStringLiteral("video.mkv")));
     }
 
-    void testXspfCueAsxWpl() {
-        const QList<MediaItem> seed{
+    void testXspfCueAsxWplAndErrors() {
+        const QList<MediaItem> seed = {
             MediaItem::fromSource(QStringLiteral("/music/track.dsf"), QStringLiteral("HiRes"),
                                   180.0),
             MediaItem::fromSource(QStringLiteral("https://stream.example.org/live.ts"),
@@ -87,11 +90,12 @@ class TestPlaylistParser : public QObject {
         QTemporaryDir tmp;
         QVERIFY(tmp.isValid());
         const QString xspfPath = tmp.filePath(QStringLiteral("mix.xspf"));
-        QVERIFY(PlaylistParser::writeFile(xspfPath, seed));
+        QVERIFY(PlaylistParser::writeFile(xspfPath, seed).ok);
         const auto xspfReloaded = PlaylistParser::parseFile(xspfPath);
-        QCOMPARE(xspfReloaded.size(), 2);
-        QCOMPARE(xspfReloaded[0].title, QStringLiteral("HiRes"));
-        QCOMPARE(xspfReloaded[0].durationSeconds, 180.0);
+        QVERIFY(xspfReloaded.isOk());
+        QCOMPARE(xspfReloaded.items.size(), 2);
+        QCOMPARE(xspfReloaded.items[0].title, QStringLiteral("HiRes"));
+        QCOMPARE(xspfReloaded.items[0].durationSeconds, 180.0);
 
         const QString cue = QStringLiteral("PERFORMER \"Artist\"\n"
                                            "TITLE \"Album\"\n"
@@ -113,6 +117,10 @@ class TestPlaylistParser : public QObject {
         const auto wplItems = PlaylistParser::parseContent(wpl, QStringLiteral("/aud"));
         QCOMPARE(wplItems.size(), 1);
         QCOMPARE(wplItems[0].source, QStringLiteral("/aud/song.wma"));
+
+        const auto missing = PlaylistParser::parseFile(tmp.filePath(QStringLiteral("missing.m3u")));
+        QVERIFY(!missing.isOk());
+        QVERIFY(!missing.error.isEmpty());
     }
 };
 

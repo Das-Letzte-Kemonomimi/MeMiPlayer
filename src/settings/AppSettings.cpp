@@ -44,11 +44,11 @@ void AppSettings::setLanguage(AppLanguage lang) {
 }
 
 int AppSettings::volume() const {
-    return std::clamp(m_settings->value(QStringLiteral("playback/volume"), 100).toInt(), 0, 150);
+    return (std::clamp)(m_settings->value(QStringLiteral("playback/volume"), 100).toInt(), 0, 150);
 }
 
 void AppSettings::setVolume(int volume) {
-    m_settings->setValue(QStringLiteral("playback/volume"), std::clamp(volume, 0, 150));
+    m_settings->setValue(QStringLiteral("playback/volume"), (std::clamp)(volume, 0, 150));
 }
 
 bool AppSettings::isMuted() const {
@@ -60,12 +60,12 @@ void AppSettings::setMuted(bool muted) {
 }
 
 double AppSettings::speed() const {
-    return std::clamp(m_settings->value(QStringLiteral("playback/speed"), 1.0).toDouble(), 0.25,
-                      4.0);
+    return (std::clamp)(m_settings->value(QStringLiteral("playback/speed"), 1.0).toDouble(), 0.25,
+                        4.0);
 }
 
 void AppSettings::setSpeed(double speed) {
-    m_settings->setValue(QStringLiteral("playback/speed"), std::clamp(speed, 0.25, 4.0));
+    m_settings->setValue(QStringLiteral("playback/speed"), (std::clamp)(speed, 0.25, 4.0));
 }
 
 engine::HwAccelMode AppSettings::hwAccelMode() const {
@@ -133,8 +133,8 @@ engine::VideoFilterSettings AppSettings::videoFilters() const {
     f.contrast = m_settings->value(QStringLiteral("video/contrast"), 0).toInt();
     f.saturation = m_settings->value(QStringLiteral("video/saturation"), 0).toInt();
     f.deinterlace = m_settings->value(QStringLiteral("video/deinterlace"), false).toBool();
-    f.aspectRatio =
-        m_settings->value(QStringLiteral("video/aspect_ratio"), QStringLiteral("auto")).toString();
+    f.aspectRatio = engine::aspectRatioFromString(
+        m_settings->value(QStringLiteral("video/aspect_ratio"), QStringLiteral("auto")).toString());
     return f;
 }
 
@@ -143,7 +143,8 @@ void AppSettings::setVideoFilters(const engine::VideoFilterSettings& filters) {
     m_settings->setValue(QStringLiteral("video/contrast"), filters.contrast);
     m_settings->setValue(QStringLiteral("video/saturation"), filters.saturation);
     m_settings->setValue(QStringLiteral("video/deinterlace"), filters.deinterlace);
-    m_settings->setValue(QStringLiteral("video/aspect_ratio"), filters.aspectRatio);
+    m_settings->setValue(QStringLiteral("video/aspect_ratio"),
+                         engine::aspectRatioToString(filters.aspectRatio));
 }
 
 engine::AudioEqualizerSettings AppSettings::audioEqualizer() const {

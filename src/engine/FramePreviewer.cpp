@@ -20,10 +20,7 @@ FramePreviewer::~FramePreviewer() {
 }
 
 int FramePreviewer::bucketSeconds(double seconds) {
-    if (seconds < 0.0) {
-        return 0;
-    }
-    return static_cast<int>(std::floor(seconds));
+    return (seconds < 0.0) ? 0 : static_cast<int>(std::floor(seconds));
 }
 
 void FramePreviewer::setSource(const QString& source) {
@@ -47,7 +44,6 @@ void FramePreviewer::requestFrame(double seconds) {
         return;
     }
 
-    // Only extract hover thumbnails for local files to avoid double-fetching remote streams
     const QUrl url = QUrl::fromUserInput(m_source);
     const QString localPath = url.isLocalFile() ? url.toLocalFile() : m_source;
     if (!QFileInfo::exists(localPath)) {
@@ -55,7 +51,7 @@ void FramePreviewer::requestFrame(double seconds) {
     }
 
     const int bucket = bucketSeconds(seconds);
-    if (QImage* cached = m_cache.object(bucket)) {
+    if (const QImage* cached = m_cache.object(bucket)) {
         emit frameReady(bucket, *cached);
         return;
     }
@@ -80,14 +76,19 @@ void FramePreviewer::startNextRequest() {
     auto* proc = new QProcess(this);
     m_process = proc;
 
-    const QStringList args{
+    // Input-side fast seek (-ss before -i) with audio/subtitle streams skipped (-an -sn)
+    const QStringList args = {
+        QStringLiteral("-nostdin"),
         QStringLiteral("-hide_banner"),
         QStringLiteral("-loglevel"),
         QStringLiteral("error"),
         QStringLiteral("-ss"),
         QString::number(m_activeBucket),
+        QStringLiteral("-noaccurate_seek"),
         QStringLiteral("-i"),
         localPath,
+        QStringLiteral("-an"),
+        QStringLiteral("-sn"),
         QStringLiteral("-frames:v"),
         QStringLiteral("1"),
         QStringLiteral("-vf"),

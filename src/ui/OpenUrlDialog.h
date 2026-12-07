@@ -11,6 +11,7 @@ namespace memi::ui {
 
 class OpenUrlDialog final : public QDialog {
     Q_OBJECT
+    Q_DISABLE_COPY_MOVE(OpenUrlDialog)
 
   public:
     OpenUrlDialog(int initialMaxHeight, settings::I18nManager* i18n, QWidget* parent = nullptr);

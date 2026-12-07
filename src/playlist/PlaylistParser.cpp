@@ -15,7 +15,8 @@
 namespace memi::playlist {
 
 namespace {
-QString resolveItemPath(const QString& rawEntry, const QString& baseDir) {
+
+[[nodiscard]] QString resolveItemPath(const QString& rawEntry, const QString& baseDir) {
     const QString trimmed = rawEntry.trimmed();
     if (trimmed.isEmpty()) {
         return {};
@@ -23,14 +24,14 @@ QString resolveItemPath(const QString& rawEntry, const QString& baseDir) {
     if (trimmed.contains(QStringLiteral("://"))) {
         return trimmed;
     }
-    QFileInfo fi(trimmed);
+    const QFileInfo fi(trimmed);
     if (fi.isAbsolute() || baseDir.isEmpty()) {
         return QDir::cleanPath(trimmed);
     }
     return QDir::cleanPath(QDir(baseDir).filePath(trimmed));
 }
 
-PlaylistFormat detectFormat(const QString& content, const QString& pathHint) {
+[[nodiscard]] PlaylistFormat detectFormat(const QString& content, const QString& pathHint) {
     const QString lower = pathHint.toLower();
     if (lower.endsWith(QStringLiteral(".pls"))) {
         return PlaylistFormat::Pls;
@@ -74,6 +75,7 @@ PlaylistFormat detectFormat(const QString& content, const QString& pathHint) {
     }
     return PlaylistFormat::M3u;
 }
+
 } // namespace
 
 bool PlaylistParser::isPlaylistExtension(const QString& filePath) {
@@ -85,17 +87,14 @@ bool PlaylistParser::isPlaylistExtension(const QString& filePath) {
            ext == QStringLiteral("wpl");
 }
 
-QList<MediaItem> PlaylistParser::parseFile(const QString& filePath, QString* errorOut) {
+PlaylistParseResult PlaylistParser::parseFile(const QString& filePath) {
     QFile file(filePath);
     if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
-        if (errorOut) {
-            *errorOut = file.errorString();
-        }
-        return {};
+        return {.items = {}, .error = file.errorString()};
     }
     const QString content = QString::fromUtf8(file.readAll());
     const QString baseDir = QFileInfo(filePath).absolutePath();
-    return parseContent(content, baseDir, detectFormat(content, filePath));
+    return {.items = parseContent(content, baseDir, detectFormat(content, filePath)), .error = {}};
 }
 
 QList<MediaItem> PlaylistParser::parseContent(const QString& content, const QString& baseDir,
@@ -106,7 +105,8 @@ QList<MediaItem> PlaylistParser::parseContent(const QString& content, const QStr
 
     QList<MediaItem> items;
 
-    if (format == PlaylistFormat::Xspf) {
+    switch (format) {
+    case PlaylistFormat::Xspf: {
         QXmlStreamReader xml(content);
         QString location;
         QString title;
@@ -149,9 +149,10 @@ QList<MediaItem> PlaylistParser::parseContent(const QString& content, const QStr
         return items;
     }
 
-    if (format == PlaylistFormat::Asx || format == PlaylistFormat::Wpl) {
+    case PlaylistFormat::Asx:
+    case PlaylistFormat::Wpl: {
         static const QRegularExpression rxHref(
-            QStringLiteral(R"(<(?:ref|media)\b[^>]*\b(?:href|src)\s*=\s*["']([^"']+)["'])"),
+            QStringLiteral(R"rx(<(?:ref|media)\b[^>]*\b(?:href|src)\s*=\s*["']([^"']+)["'])rx"),
             QRegularExpression::CaseInsensitiveOption);
         QSet<QString> seen;
         auto it = rxHref.globalMatch(content);
@@ -166,10 +167,9 @@ QList<MediaItem> PlaylistParser::parseContent(const QString& content, const QStr
         return items;
     }
 
-    const QStringList lines =
-        content.split(QRegularExpression(QStringLiteral("\r\n|\n|\r")), Qt::SkipEmptyParts);
-
-    if (format == PlaylistFormat::Cue) {
+    case PlaylistFormat::Cue: {
+        const QStringList lines =
+            content.split(QRegularExpression(QStringLiteral("\r\n|\n|\r")), Qt::SkipEmptyParts);
         static const QRegularExpression rxFile(QStringLiteral(R"rx(^\s*FILE\s+"([^"]+)"\s+)rx"),
                                                QRegularExpression::CaseInsensitiveOption);
         static const QRegularExpression rxTitle(QStringLiteral(R"rx(^\s*TITLE\s+"([^"]+)")rx"),
@@ -200,13 +200,16 @@ QList<MediaItem> PlaylistParser::parseContent(const QString& content, const QStr
         return items;
     }
 
-    if (format == PlaylistFormat::Pls) {
+    case PlaylistFormat::Pls: {
+        const QStringList lines =
+            content.split(QRegularExpression(QStringLiteral("\r\n|\n|\r")), Qt::SkipEmptyParts);
         QMap<int, QString> files;
         QMap<int, QString> titles;
         QMap<int, double> lengths;
 
-        static const QRegularExpression rxKey(QStringLiteral(R"(^(File|Title|Length)(\d+)=(.*)$)"),
-                                              QRegularExpression::CaseInsensitiveOption);
+        static const QRegularExpression rxKey(
+            QStringLiteral(R"rx(^(File|Title|Length)(\d+)=(.*)$)rx"),
+            QRegularExpression::CaseInsensitiveOption);
 
         for (const QString& rawLine : lines) {
             const QString line = rawLine.trimmed();
@@ -240,42 +243,45 @@ QList<MediaItem> PlaylistParser::parseContent(const QString& content, const QStr
         return items;
     }
 
-    // M3U / M3U8
-    QString pendingTitle;
-    double pendingDuration = -1.0;
+    case PlaylistFormat::Auto:
+    case PlaylistFormat::M3u: {
+        const QStringList lines =
+            content.split(QRegularExpression(QStringLiteral("\r\n|\n|\r")), Qt::SkipEmptyParts);
+        QString pendingTitle;
+        double pendingDuration = -1.0;
 
-    for (const QString& rawLine : lines) {
-        const QString line = rawLine.trimmed();
-        if (line.isEmpty()) {
-            continue;
-        }
-        if (line.startsWith(QStringLiteral("#EXTM3U"), Qt::CaseInsensitive)) {
-            continue;
-        }
-        if (line.startsWith(QStringLiteral("#EXTINF:"), Qt::CaseInsensitive)) {
-            const QString rest = line.mid(8);
-            const int commaIdx = rest.indexOf(QLatin1Char(','));
-            if (commaIdx >= 0) {
-                bool ok = false;
-                const double dur = rest.left(commaIdx).trimmed().toDouble(&ok);
-                pendingDuration = ok ? dur : -1.0;
-                pendingTitle = rest.mid(commaIdx + 1).trimmed();
-            } else {
-                pendingTitle.clear();
-                pendingDuration = -1.0;
+        for (const QString& rawLine : lines) {
+            const QString line = rawLine.trimmed();
+            if (line.isEmpty() || line.startsWith(QStringLiteral("#EXTM3U"), Qt::CaseInsensitive)) {
+                continue;
             }
-            continue;
-        }
-        if (line.startsWith(QLatin1Char('#'))) {
-            continue;
-        }
+            if (line.startsWith(QStringLiteral("#EXTINF:"), Qt::CaseInsensitive)) {
+                const QString rest = line.mid(8);
+                const int commaIdx = rest.indexOf(QLatin1Char(','));
+                if (commaIdx >= 0) {
+                    bool ok = false;
+                    const double dur = rest.left(commaIdx).trimmed().toDouble(&ok);
+                    pendingDuration = ok ? dur : -1.0;
+                    pendingTitle = rest.mid(commaIdx + 1).trimmed();
+                } else {
+                    pendingTitle.clear();
+                    pendingDuration = -1.0;
+                }
+                continue;
+            }
+            if (line.startsWith(QLatin1Char('#'))) {
+                continue;
+            }
 
-        const QString resolved = resolveItemPath(line, baseDir);
-        if (!resolved.isEmpty()) {
-            items.push_back(MediaItem::fromSource(resolved, pendingTitle, pendingDuration));
+            const QString resolved = resolveItemPath(line, baseDir);
+            if (!resolved.isEmpty()) {
+                items.push_back(MediaItem::fromSource(resolved, pendingTitle, pendingDuration));
+            }
+            pendingTitle.clear();
+            pendingDuration = -1.0;
         }
-        pendingTitle.clear();
-        pendingDuration = -1.0;
+        return items;
+    }
     }
 
     return items;
@@ -345,8 +351,9 @@ QString PlaylistParser::serializeXspf(const QList<MediaItem>& items) {
     return out;
 }
 
-bool PlaylistParser::writeFile(const QString& filePath, const QList<MediaItem>& items,
-                               PlaylistFormat format, QString* errorOut) {
+PlaylistWriteResult PlaylistParser::writeFile(const QString& filePath,
+                                              const QList<MediaItem>& items,
+                                              PlaylistFormat format) {
     if (format == PlaylistFormat::Auto) {
         if (filePath.endsWith(QStringLiteral(".pls"), Qt::CaseInsensitive)) {
             format = PlaylistFormat::Pls;
@@ -359,10 +366,7 @@ bool PlaylistParser::writeFile(const QString& filePath, const QList<MediaItem>& 
 
     QFile file(filePath);
     if (!file.open(QIODevice::WriteOnly | QIODevice::Text | QIODevice::Truncate)) {
-        if (errorOut) {
-            *errorOut = file.errorString();
-        }
-        return false;
+        return {.ok = false, .error = file.errorString()};
     }
 
     QString serialized;
@@ -376,12 +380,9 @@ bool PlaylistParser::writeFile(const QString& filePath, const QList<MediaItem>& 
 
     const QByteArray utf8 = serialized.toUtf8();
     if (file.write(utf8) != utf8.size()) {
-        if (errorOut) {
-            *errorOut = file.errorString();
-        }
-        return false;
+        return {.ok = false, .error = file.errorString()};
     }
-    return true;
+    return {.ok = true, .error = {}};
 }
 
 } // namespace memi::playlist

@@ -14,6 +14,7 @@ namespace memi::ui {
 
 class ConvertDialog final : public QDialog {
     Q_OBJECT
+    Q_DISABLE_COPY_MOVE(ConvertDialog)
 
   public:
     ConvertDialog(const QString& initialSource, double durationSeconds, settings::I18nManager* i18n,

@@ -18,15 +18,11 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-set(CMAKE_AUTOMOC ON)
-set(CMAKE_AUTORCC ON)
-set(CMAKE_AUTOUIC ON)
-
 option(MEMIPLAYER_BUILD_TESTS "Build MeMiPlayer unit tests" ON)
 option(MEMIPLAYER_ENABLE_WARNINGS "Enable strict compiler warnings" ON)
+option(MEMIPLAYER_ENABLE_SANITIZERS "Enable ASan/UBSan on non-MSVC debug builds" OFF)
 
-# Qt 6 packages
-find_package(Qt6 REQUIRED COMPONENTS
+find_package(Qt6 6.4 REQUIRED COMPONENTS
     Core
     Gui
     Widgets
@@ -36,9 +32,11 @@ find_package(Qt6 REQUIRED COMPONENTS
 )
 
 if(MEMIPLAYER_BUILD_TESTS)
-    find_package(Qt6 REQUIRED COMPONENTS Test)
+    find_package(Qt6 6.4 REQUIRED COMPONENTS Test)
     enable_testing()
 endif()
+
+qt_standard_project_setup()
 
 # libmpv discovery (pkg-config on Linux/macOS, vcpkg/manual hints on Windows)
 find_package(PkgConfig QUIET)
@@ -75,7 +73,7 @@ else()
 endif()
 
 # Core non-UI library (reused by both the application and unit tests)
-set(MEMIPLAYER_CORE_SOURCES
+qt_add_library(memiplayer_core STATIC
     src/engine/IPlayerEngine.h
     src/engine/MpvPlayerEngine.h
     src/engine/MpvPlayerEngine.cpp
@@ -105,9 +103,11 @@ set(MEMIPLAYER_CORE_SOURCES
     src/app/CliParser.h
     src/app/CliParser.cpp
 )
+add_library(MemiPlayer::Core ALIAS memiplayer_core)
 
-add_library(memiplayer_core STATIC ${MEMIPLAYER_CORE_SOURCES})
-target_include_directories(memiplayer_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_include_directories(memiplayer_core PUBLIC
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src>
+)
 target_compile_definitions(memiplayer_core PUBLIC
     MEMIPLAYER_VERSION_STR="${MEMIPLAYER_FULL_VERSION}"
     MEMIPLAYER_APP_NAME="MeMiPlayer"
@@ -123,11 +123,15 @@ target_link_libraries(memiplayer_core PUBLIC
 )
 
 if(MEMIPLAYER_ENABLE_WARNINGS)
-    if(MSVC)
-        target_compile_options(memiplayer_core PRIVATE /W4 /permissive-)
-    else()
-        target_compile_options(memiplayer_core PRIVATE -Wall -Wextra -Wpedantic)
-    endif()
+    target_compile_options(memiplayer_core PRIVATE
+        $<$<CXX_COMPILER_ID:MSVC>:/W4 /permissive->
+        $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-Wall -Wextra -Wpedantic>
+    )
+endif()
+
+if(MEMIPLAYER_ENABLE_SANITIZERS AND NOT MSVC)
+    target_compile_options(memiplayer_core PUBLIC -fsanitize=address,undefined -fno-omit-frame-pointer)
+    target_link_options(memiplayer_core PUBLIC -fsanitize=address,undefined)
 endif()
 
 # Desktop executable
@@ -161,13 +165,12 @@ set(MEMIPLAYER_APP_SOURCES
     src/ui/FormatsDialog.cpp
     src/ui/MainWindow.h
     src/ui/MainWindow.cpp
-    resources/resources.qrc
 )
 
 if(WIN32)
-    add_executable(memiplayer WIN32 ${MEMIPLAYER_APP_SOURCES})
+    qt_add_executable(memiplayer WIN32 ${MEMIPLAYER_APP_SOURCES})
 elseif(APPLE)
-    add_executable(memiplayer MACOSX_BUNDLE ${MEMIPLAYER_APP_SOURCES})
+    qt_add_executable(memiplayer MACOSX_BUNDLE ${MEMIPLAYER_APP_SOURCES})
     set_target_properties(memiplayer PROPERTIES
         MACOSX_BUNDLE_BUNDLE_NAME "MeMiPlayer"
         MACOSX_BUNDLE_GUI_IDENTIFIER "io.github.dasletztekemonomimi.memiplayer"
@@ -175,25 +178,29 @@ elseif(APPLE)
         MACOSX_BUNDLE_SHORT_VERSION_STRING "${MEMIPLAYER_NUMERIC_VERSION}"
     )
 else()
-    add_executable(memiplayer ${MEMIPLAYER_APP_SOURCES})
+    qt_add_executable(memiplayer ${MEMIPLAYER_APP_SOURCES})
 endif()
 
+qt_add_resources(memiplayer "memiplayer_resources"
+    PREFIX "/"
+    BASE "resources"
+    FILES resources/icons/memiplayer.svg
+)
+
 target_link_libraries(memiplayer PRIVATE
-    memiplayer_core
+    MemiPlayer::Core
     Qt6::OpenGLWidgets
 )
 
 if(MEMIPLAYER_ENABLE_WARNINGS)
-    if(MSVC)
-        target_compile_options(memiplayer PRIVATE /W4 /permissive-)
-    else()
-        target_compile_options(memiplayer PRIVATE -Wall -Wextra -Wpedantic)
-    endif()
+    target_compile_options(memiplayer PRIVATE
+        $<$<CXX_COMPILER_ID:MSVC>:/W4 /permissive->
+        $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-Wall -Wextra -Wpedantic>
+    )
 endif()
 
 # Install rules (Linux AppImage / system / CPack)
 if(UNIX AND NOT APPLE)
-    include(GNUInstallDirs)
     install(TARGETS memiplayer RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
     install(FILES packaging/memiplayer.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
     install(FILES resources/icons/memiplayer.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
@@ -206,8 +213,8 @@ endif()
 # Unit tests
 if(MEMIPLAYER_BUILD_TESTS)
     function(add_memiplayer_test TEST_NAME TEST_SRC)
-        add_executable(${TEST_NAME} ${TEST_SRC})
-        target_link_libraries(${TEST_NAME} PRIVATE memiplayer_core Qt6::Test)
+        qt_add_executable(${TEST_NAME} ${TEST_SRC})
+        target_link_libraries(${TEST_NAME} PRIVATE MemiPlayer::Core Qt6::Test)
         if(MEMIPLAYER_ENABLE_WARNINGS AND NOT MSVC)
             target_compile_options(${TEST_NAME} PRIVATE -Wall -Wextra -Wpedantic)
         endif()

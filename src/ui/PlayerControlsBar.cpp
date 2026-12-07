@@ -221,25 +221,42 @@ void PlayerControlsBar::retranslate() {
     if (!m_i18n) {
         return;
     }
-    m_playPauseBtn->setToolTip(m_i18n->trKey(m_state == engine::PlaybackState::Playing
-                                                 ? QStringLiteral("ctrl.pause")
-                                                 : QStringLiteral("ctrl.play")));
+    const QString playText =
+        m_i18n->trKey(m_state == engine::PlaybackState::Playing ? QStringLiteral("ctrl.pause")
+                                                                : QStringLiteral("ctrl.play"));
+    m_playPauseBtn->setToolTip(playText);
+    m_playPauseBtn->setAccessibleName(playText);
     m_stopBtn->setToolTip(m_i18n->trKey(QStringLiteral("ctrl.stop")));
+    m_stopBtn->setAccessibleName(m_stopBtn->toolTip());
     m_prevBtn->setToolTip(m_i18n->trKey(QStringLiteral("ctrl.prev")));
+    m_prevBtn->setAccessibleName(m_prevBtn->toolTip());
     m_nextBtn->setToolTip(m_i18n->trKey(QStringLiteral("ctrl.next")));
+    m_nextBtn->setAccessibleName(m_nextBtn->toolTip());
     m_shuffleBtn->setToolTip(m_i18n->trKey(QStringLiteral("ctrl.shuffle")));
+    m_shuffleBtn->setAccessibleName(m_shuffleBtn->toolTip());
 
     QString repKey = QStringLiteral("ctrl.repeat_off");
-    if (m_repeatMode == playlist::RepeatMode::All) {
+    switch (m_repeatMode) {
+    case playlist::RepeatMode::Off:
+        repKey = QStringLiteral("ctrl.repeat_off");
+        break;
+    case playlist::RepeatMode::All:
         repKey = QStringLiteral("ctrl.repeat_all");
-    } else if (m_repeatMode == playlist::RepeatMode::One) {
+        break;
+    case playlist::RepeatMode::One:
         repKey = QStringLiteral("ctrl.repeat_one");
+        break;
     }
     m_repeatBtn->setToolTip(m_i18n->trKey(repKey));
+    m_repeatBtn->setAccessibleName(m_repeatBtn->toolTip());
     m_playlistBtn->setToolTip(m_i18n->trKey(QStringLiteral("ctrl.playlist")));
+    m_playlistBtn->setAccessibleName(m_playlistBtn->toolTip());
     m_onTopBtn->setToolTip(m_i18n->trKey(QStringLiteral("ctrl.ontop")));
+    m_onTopBtn->setAccessibleName(m_onTopBtn->toolTip());
     m_miniBtn->setToolTip(m_i18n->trKey(QStringLiteral("ctrl.mini")));
+    m_miniBtn->setAccessibleName(m_miniBtn->toolTip());
     m_fullscreenBtn->setToolTip(m_i18n->trKey(QStringLiteral("ctrl.fullscreen")));
+    m_fullscreenBtn->setAccessibleName(m_fullscreenBtn->toolTip());
 }
 
 } // namespace memi::ui

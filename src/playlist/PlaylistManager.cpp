@@ -1,7 +1,6 @@
 #include "playlist/PlaylistManager.h"
 
-#include "playlist/PlaylistParser.h"
-
+#include <QDir>
 #include <QDirIterator>
 #include <QFileInfo>
 #include <QRandomGenerator>
@@ -239,7 +238,7 @@ void PlaylistManager::rebuildShuffleOrder() {
     }
 }
 
-int PlaylistManager::addSources(const QStringList& sources, bool playFirstAdded) {
+int PlaylistManager::addSources(const QStringList& sources, AddBehavior behavior) {
     QList<MediaItem> toAdd;
     for (const QString& src : sources) {
         if (src.trimmed().isEmpty()) {
@@ -266,7 +265,7 @@ int PlaylistManager::addSources(const QStringList& sources, bool playFirstAdded)
                 toAdd.push_back(MediaItem::fromSource(f));
             }
         } else if (fi.exists() && PlaylistParser::isPlaylistExtension(src)) {
-            toAdd.append(PlaylistParser::parseFile(src));
+            toAdd.append(PlaylistParser::parseFile(src).items);
         } else {
             toAdd.push_back(MediaItem::fromSource(src));
         }
@@ -281,10 +280,10 @@ int PlaylistManager::addSources(const QStringList& sources, bool playFirstAdded)
     rebuildShuffleOrder();
     emit playlistModified();
 
-    if (playFirstAdded) {
+    if (behavior == AddBehavior::PlayFirstAdded) {
         selectIndex(firstIdx);
     }
-    return toAdd.size();
+    return static_cast<int>(toAdd.size());
 }
 
 int PlaylistManager::enqueueNext(const QString& source) {
@@ -329,14 +328,14 @@ int PlaylistManager::selectIndex(int index) {
     return index;
 }
 
-int PlaylistManager::nextIndex(bool autoAdvance) {
+int PlaylistManager::nextIndex(AdvanceReason reason) {
     const int n = m_model->rowCount();
     if (n <= 0) {
         return -1;
     }
 
     const int cur = m_model->currentIndex();
-    if (autoAdvance && m_repeatMode == RepeatMode::One && cur >= 0) {
+    if (reason == AdvanceReason::AutoEndOfFile && m_repeatMode == RepeatMode::One && cur >= 0) {
         return selectIndex(cur);
     }
 
@@ -394,24 +393,26 @@ int PlaylistManager::previousIndex() {
     return selectIndex(cur - 1);
 }
 
-bool PlaylistManager::loadPlaylistFile(const QString& filePath, bool replaceExisting,
-                                       QString* errorOut) {
-    const QList<MediaItem> items = PlaylistParser::parseFile(filePath, errorOut);
-    if (items.isEmpty()) {
-        return false;
+PlaylistWriteResult PlaylistManager::loadPlaylistFile(const QString& filePath, LoadMode mode) {
+    const PlaylistParseResult parsed = PlaylistParser::parseFile(filePath);
+    if (!parsed.isOk()) {
+        return {.ok = false, .error = parsed.error};
     }
-    if (replaceExisting) {
-        m_model->setItems(items);
+    if (parsed.items.isEmpty()) {
+        return {.ok = false, .error = QStringLiteral("Playlist is empty.")};
+    }
+    if (mode == LoadMode::Replace) {
+        m_model->setItems(parsed.items);
     } else {
-        m_model->appendItems(items);
+        m_model->appendItems(parsed.items);
     }
     rebuildShuffleOrder();
     emit playlistModified();
-    return true;
+    return {.ok = true, .error = {}};
 }
 
-bool PlaylistManager::savePlaylistFile(const QString& filePath, QString* errorOut) const {
-    return PlaylistParser::writeFile(filePath, m_model->items(), PlaylistFormat::Auto, errorOut);
+PlaylistWriteResult PlaylistManager::savePlaylistFile(const QString& filePath) const {
+    return PlaylistParser::writeFile(filePath, m_model->items(), PlaylistFormat::Auto);
 }
 
 } // namespace memi::playlist

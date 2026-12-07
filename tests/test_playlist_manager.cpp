@@ -10,10 +10,10 @@ class TestPlaylistManager : public QObject {
   private slots:
     void testAddMoveEnqueueRemove() {
         PlaylistManager mgr;
-        QCOMPARE(
-            mgr.addSources(
-                {QStringLiteral("a.mp4"), QStringLiteral("b.mkv"), QStringLiteral("c.flac")}, true),
-            3);
+        QCOMPARE(mgr.addSources(
+                     {QStringLiteral("a.mp4"), QStringLiteral("b.mkv"), QStringLiteral("c.flac")},
+                     AddBehavior::PlayFirstAdded),
+                 3);
         QCOMPARE(mgr.count(), 3);
         QCOMPARE(mgr.currentIndex(), 0);
         QCOMPARE(mgr.currentItem().source, QStringLiteral("a.mp4"));
@@ -32,17 +32,18 @@ class TestPlaylistManager : public QObject {
 
     void testRepeatModes() {
         PlaylistManager mgr;
-        mgr.addSources({QStringLiteral("1.mp4"), QStringLiteral("2.mp4")}, true);
+        mgr.addSources({QStringLiteral("1.mp4"), QStringLiteral("2.mp4")},
+                       AddBehavior::PlayFirstAdded);
 
         QCOMPARE(mgr.repeatMode(), RepeatMode::Off);
-        QCOMPARE(mgr.nextIndex(true), 1);
-        QCOMPARE(mgr.nextIndex(true), -1); // End of list
+        QCOMPARE(mgr.nextIndex(AdvanceReason::AutoEndOfFile), 1);
+        QCOMPARE(mgr.nextIndex(AdvanceReason::AutoEndOfFile), -1);
 
         mgr.setRepeatMode(RepeatMode::One);
-        QCOMPARE(mgr.nextIndex(true), 1);
+        QCOMPARE(mgr.nextIndex(AdvanceReason::AutoEndOfFile), 1);
 
         mgr.setRepeatMode(RepeatMode::All);
-        QCOMPARE(mgr.nextIndex(true), 0);
+        QCOMPARE(mgr.nextIndex(AdvanceReason::AutoEndOfFile), 0);
         QCOMPARE(mgr.previousIndex(), 1);
     }
 
@@ -50,14 +51,14 @@ class TestPlaylistManager : public QObject {
         PlaylistManager mgr;
         mgr.addSources({QStringLiteral("1.mp3"), QStringLiteral("2.mp3"), QStringLiteral("3.mp3"),
                         QStringLiteral("4.mp3")},
-                       true);
+                       AddBehavior::PlayFirstAdded);
         mgr.setShuffleEnabled(true);
         QVERIFY(mgr.isShuffleEnabled());
 
         QSet<int> visited;
         visited.insert(mgr.currentIndex());
         for (int i = 0; i < 3; ++i) {
-            const int nxt = mgr.nextIndex(true);
+            const int nxt = mgr.nextIndex(AdvanceReason::AutoEndOfFile);
             QVERIFY(nxt >= 0 && nxt < 4);
             visited.insert(nxt);
         }

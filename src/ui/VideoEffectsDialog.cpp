@@ -43,9 +43,12 @@ VideoEffectsDialog::VideoEffectsDialog(const engine::VideoFilterSettings& initia
     form->addRow(QString(), m_deinterlaceCheck);
 
     m_aspectCombo = new QComboBox(this);
-    m_aspectCombo->addItems({QStringLiteral("auto"), QStringLiteral("16:9"), QStringLiteral("4:3"),
-                             QStringLiteral("21:9"), QStringLiteral("1:1")});
-    const int idx = m_aspectCombo->findText(initial.aspectRatio);
+    for (const auto ratio :
+         {engine::AspectRatio::Auto, engine::AspectRatio::Ratio16_9, engine::AspectRatio::Ratio4_3,
+          engine::AspectRatio::Ratio21_9, engine::AspectRatio::Ratio1_1}) {
+        m_aspectCombo->addItem(engine::aspectRatioToString(ratio), static_cast<int>(ratio));
+    }
+    const int idx = m_aspectCombo->findData(static_cast<int>(initial.aspectRatio));
     m_aspectCombo->setCurrentIndex(idx >= 0 ? idx : 0);
     form->addRow(m_i18n->trKey(QStringLiteral("dlg.video.aspect")), m_aspectCombo);
 
@@ -86,7 +89,7 @@ engine::VideoFilterSettings VideoEffectsDialog::filters() const {
     f.contrast = m_contrastSlider->value();
     f.saturation = m_saturationSlider->value();
     f.deinterlace = m_deinterlaceCheck->isChecked();
-    f.aspectRatio = m_aspectCombo->currentText();
+    f.aspectRatio = static_cast<engine::AspectRatio>(m_aspectCombo->currentData().toInt());
     return f;
 }
 

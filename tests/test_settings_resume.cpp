@@ -8,6 +8,7 @@
 #include <QTemporaryDir>
 #include <QtTest>
 
+#include <algorithm>
 #include <clocale>
 #include <cmath>
 #include <vector>
@@ -36,7 +37,7 @@ class TestSettingsResume : public QObject {
             vf.brightness = 12;
             vf.contrast = -5;
             vf.deinterlace = true;
-            vf.aspectRatio = QStringLiteral("16:9");
+            vf.aspectRatio = AspectRatio::Ratio16_9;
             s.setVideoFilters(vf);
 
             AudioEqualizerSettings eq;
@@ -55,6 +56,7 @@ class TestSettingsResume : public QObject {
         QCOMPARE(reloaded.hwAccelMode(), HwAccelMode::Vaapi);
         QCOMPARE(reloaded.videoFilters().brightness, 12);
         QCOMPARE(reloaded.videoFilters().deinterlace, true);
+        QCOMPARE(reloaded.videoFilters().aspectRatio, AspectRatio::Ratio16_9);
         QCOMPARE(reloaded.audioEqualizer().enabled, true);
         QCOMPARE(reloaded.audioEqualizer().normalize, true);
         QCOMPARE(reloaded.audioEqualizer().bandGainsDb[0], 4.5);
@@ -98,6 +100,9 @@ class TestSettingsResume : public QObject {
                  QStringLiteral("videotoolbox"));
         QCOMPARE(MpvPlayerEngine::hwAccelToMpvString(HwAccelMode::D3d11va),
                  QStringLiteral("d3d11va"));
+        QCOMPARE(aspectRatioFromString(u"21:9"), AspectRatio::Ratio21_9);
+        QCOMPARE(aspectRatioToString(AspectRatio::Ratio4_3), QStringLiteral("4:3"));
+        QCOMPARE(trackTypeFromString(u"sub"), TrackType::Subtitle);
 
         AudioEqualizerSettings eq;
         eq.enabled = true;
@@ -107,9 +112,15 @@ class TestSettingsResume : public QObject {
         QVERIFY(filter.contains(QStringLiteral("equalizer=f=31")));
         QVERIFY(filter.contains(QStringLiteral("dynaudnorm")));
 
+        const QStringList args = MediaConverter::buildFfmpegArgs(
+            QStringLiteral("in.mkv"), QStringLiteral("out.mp4"), ConvertFormat::Mp4Copy);
+        QVERIFY(args.contains(QStringLiteral("-nostdin")));
         QCOMPARE(MediaConverter::parseFfmpegTimeSeconds(
                      QStringLiteral("frame=12 time=00:01:15.50 bitrate=1200kbits/s")),
                  75.5);
+
+        const auto emptyBands = AudioSpectrumExtractor::computeFftBands({});
+        QCOMPARE(emptyBands[0], 0.0f);
 
         std::vector<float> sine(AudioSpectrumExtractor::kFftSize, 0.0f);
         for (int i = 0; i < AudioSpectrumExtractor::kFftSize; ++i) {
@@ -117,11 +128,10 @@ class TestSettingsResume : public QObject {
                 std::sin(2.0f * 3.14159265f * 1000.0f * static_cast<float>(i) /
                          static_cast<float>(AudioSpectrumExtractor::kSampleRate));
         }
-        const auto bands =
-            AudioSpectrumExtractor::computeFftBands(sine.data(), static_cast<int>(sine.size()));
+        const auto bands = AudioSpectrumExtractor::computeFftBands(sine);
         float maxVal = 0.0f;
         for (float v : bands) {
-            maxVal = std::max(maxVal, v);
+            maxVal = (std::max)(maxVal, v);
         }
         QVERIFY(maxVal > 0.3f);
 
