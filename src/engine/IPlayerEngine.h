@@ -55,6 +55,14 @@ enum class ReplayGainMode : uint8_t {
     Album,
 };
 
+enum class ToneMappingMode : uint8_t {
+    Auto = 0,
+    Bt2390,
+    Hable,
+    Reinhard,
+    Clip,
+};
+
 enum class EndOfFileStatus : uint8_t {
     Completed = 0,
     Error,
@@ -98,6 +106,9 @@ struct VideoFilterSettings {
     int saturation = 0; // -100 .. 100
     bool deinterlace = false;
     AspectRatio aspectRatio = AspectRatio::Auto;
+    int rotationDeg = 0; // 0, 90, 180, 270
+    int zoomPercent = 0; // -50 .. 150 (%)
+    ToneMappingMode toneMapping = ToneMappingMode::Auto;
 };
 
 struct AudioEqualizerSettings {

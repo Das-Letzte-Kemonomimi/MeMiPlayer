@@ -161,6 +161,14 @@ engine::VideoFilterSettings AppSettings::videoFilters() const {
     f.deinterlace = m_settings->value(QStringLiteral("video/deinterlace"), false).toBool();
     f.aspectRatio = engine::aspectRatioFromString(
         m_settings->value(QStringLiteral("video/aspect_ratio"), QStringLiteral("auto")).toString());
+    const int rot = m_settings->value(QStringLiteral("video/rotation_deg"), 0).toInt();
+    f.rotationDeg = (rot == 90 || rot == 180 || rot == 270) ? rot : 0;
+    f.zoomPercent =
+        (std::clamp)(m_settings->value(QStringLiteral("video/zoom_percent"), 0).toInt(), -50, 150);
+    const int tm = m_settings->value(QStringLiteral("video/tone_mapping"), 0).toInt();
+    f.toneMapping = (tm >= 0 && tm <= static_cast<int>(engine::ToneMappingMode::Clip))
+                        ? static_cast<engine::ToneMappingMode>(tm)
+                        : engine::ToneMappingMode::Auto;
     return f;
 }
 
@@ -171,6 +179,11 @@ void AppSettings::setVideoFilters(const engine::VideoFilterSettings& filters) {
     m_settings->setValue(QStringLiteral("video/deinterlace"), filters.deinterlace);
     m_settings->setValue(QStringLiteral("video/aspect_ratio"),
                          engine::aspectRatioToString(filters.aspectRatio));
+    m_settings->setValue(QStringLiteral("video/rotation_deg"), filters.rotationDeg);
+    m_settings->setValue(QStringLiteral("video/zoom_percent"),
+                         (std::clamp)(filters.zoomPercent, -50, 150));
+    m_settings->setValue(QStringLiteral("video/tone_mapping"),
+                         static_cast<int>(filters.toneMapping));
 }
 
 engine::AudioEqualizerSettings AppSettings::audioEqualizer() const {

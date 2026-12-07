@@ -55,6 +55,9 @@ class TestSettingsResume : public QObject {
             vf.contrast = -5;
             vf.deinterlace = true;
             vf.aspectRatio = AspectRatio::Ratio16_9;
+            vf.rotationDeg = 90;
+            vf.zoomPercent = 35;
+            vf.toneMapping = ToneMappingMode::Bt2390;
             s.setVideoFilters(vf);
 
             AudioEqualizerSettings eq;
@@ -79,6 +82,9 @@ class TestSettingsResume : public QObject {
         QCOMPARE(reloaded.videoFilters().brightness, 12);
         QCOMPARE(reloaded.videoFilters().deinterlace, true);
         QCOMPARE(reloaded.videoFilters().aspectRatio, AspectRatio::Ratio16_9);
+        QCOMPARE(reloaded.videoFilters().rotationDeg, 90);
+        QCOMPARE(reloaded.videoFilters().zoomPercent, 35);
+        QCOMPARE(reloaded.videoFilters().toneMapping, ToneMappingMode::Bt2390);
         QCOMPARE(reloaded.audioEqualizer().enabled, true);
         QCOMPARE(reloaded.audioEqualizer().normalize, true);
         QCOMPARE(reloaded.audioEqualizer().normMode, AudioNormMode::LoudnormEbuR128);
@@ -245,6 +251,12 @@ class TestSettingsResume : public QObject {
                  QStringLiteral("track"));
         QCOMPARE(MpvPlayerEngine::replayGainToMpvString(ReplayGainMode::Album),
                  QStringLiteral("album"));
+        QCOMPARE(MpvPlayerEngine::toneMappingToMpvString(ToneMappingMode::Bt2390),
+                 QStringLiteral("bt.2390"));
+        QCOMPARE(MpvPlayerEngine::toneMappingToMpvString(ToneMappingMode::Hable),
+                 QStringLiteral("hable"));
+        QCOMPARE(MpvPlayerEngine::zoomPercentToMpvLog2(0), 0.0);
+        QCOMPARE(MpvPlayerEngine::zoomPercentToMpvLog2(100), 1.0);
 
         QCOMPARE(MediaConverter::allFormats().size(), 15);
         QCOMPARE(MediaConverter::specFor(ConvertFormat::FlacAudio).extension,

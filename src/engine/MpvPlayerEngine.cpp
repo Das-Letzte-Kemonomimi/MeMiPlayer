@@ -418,6 +418,27 @@ void MpvPlayerEngine::setAudioDelay(double seconds) {
     }
 }
 
+QString MpvPlayerEngine::toneMappingToMpvString(ToneMappingMode mode) {
+    switch (mode) {
+    case ToneMappingMode::Auto:
+        return QStringLiteral("auto");
+    case ToneMappingMode::Bt2390:
+        return QStringLiteral("bt.2390");
+    case ToneMappingMode::Hable:
+        return QStringLiteral("hable");
+    case ToneMappingMode::Reinhard:
+        return QStringLiteral("reinhard");
+    case ToneMappingMode::Clip:
+        return QStringLiteral("clip");
+    }
+    return QStringLiteral("auto");
+}
+
+double MpvPlayerEngine::zoomPercentToMpvLog2(int zoomPercent) {
+    const int clamped = (std::clamp)(zoomPercent, -50, 150);
+    return std::log2(static_cast<double>(100 + clamped) / 100.0);
+}
+
 void MpvPlayerEngine::applyVideoFilters(const VideoFilterSettings& filters) {
     if (!m_mpv) {
         return;
@@ -427,6 +448,14 @@ void MpvPlayerEngine::applyVideoFilters(const VideoFilterSettings& filters) {
     setPropertyDouble("saturation", (std::clamp)(filters.saturation, -100, 100));
     setPropertyFlag("deinterlace", filters.deinterlace);
     setPropertyString("video-aspect-override", aspectOverrideFor(filters.aspectRatio));
+    const int rot = ((filters.rotationDeg % 360) + 360) % 360;
+    const int normalizedRot = (rot == 90 || rot == 180 || rot == 270) ? rot : 0;
+    setPropertyDouble("video-rotate", static_cast<double>(normalizedRot));
+    setPropertyDouble("video-zoom", zoomPercentToMpvLog2(filters.zoomPercent));
+    setPropertyString("tone-mapping", toneMappingToMpvString(filters.toneMapping));
+    setPropertyString("target-trc", filters.toneMapping == ToneMappingMode::Auto
+                                        ? QStringLiteral("auto")
+                                        : QStringLiteral("bt.1886"));
 }
 
 QString MpvPlayerEngine::replayGainToMpvString(ReplayGainMode mode) {
