@@ -19,6 +19,8 @@ QMap<QString, QKeySequence> ShortcutManager::defaultShortcuts() {
         {QStringLiteral("stop"), QKeySequence(Qt::Key_S)},
         {QStringLiteral("seek_backward"), QKeySequence(Qt::Key_Left)},
         {QStringLiteral("seek_forward"), QKeySequence(Qt::Key_Right)},
+        {QStringLiteral("seek_backward_short"), QKeySequence(Qt::SHIFT | Qt::Key_Left)},
+        {QStringLiteral("seek_forward_short"), QKeySequence(Qt::SHIFT | Qt::Key_Right)},
         {QStringLiteral("seek_backward_long"), QKeySequence(Qt::CTRL | Qt::Key_Left)},
         {QStringLiteral("seek_forward_long"), QKeySequence(Qt::CTRL | Qt::Key_Right)},
         {QStringLiteral("volume_up"), QKeySequence(Qt::Key_Up)},

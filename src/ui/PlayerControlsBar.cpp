@@ -23,6 +23,7 @@ PlayerControlsBar::PlayerControlsBar(settings::I18nManager* i18n, QWidget* paren
     seekRow->setSpacing(10);
 
     m_seekSlider = new SeekPreviewSlider(this);
+    m_seekSlider->setFocusPolicy(Qt::NoFocus);
     m_timeLabel = new QLabel(QStringLiteral("00:00 / 00:00"), this);
     m_timeLabel->setMinimumWidth(110);
     m_timeLabel->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
@@ -39,6 +40,7 @@ PlayerControlsBar::PlayerControlsBar(settings::I18nManager* i18n, QWidget* paren
         auto* b = new QToolButton(this);
         b->setText(text);
         b->setCheckable(checkable);
+        b->setFocusPolicy(Qt::NoFocus);
         b->setMinimumHeight(30);
         return b;
     };
@@ -52,6 +54,7 @@ PlayerControlsBar::PlayerControlsBar(settings::I18nManager* i18n, QWidget* paren
     m_repeatBtn = makeBtn(QStringLiteral("🔁"));
 
     m_speedCombo = new QComboBox(this);
+    m_speedCombo->setFocusPolicy(Qt::NoFocus);
     for (double spd : {0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 3.0, 4.0}) {
         m_speedCombo->addItem(QStringLiteral("%1x").arg(spd, 0, 'g', 3), spd);
     }
@@ -60,6 +63,7 @@ PlayerControlsBar::PlayerControlsBar(settings::I18nManager* i18n, QWidget* paren
 
     m_muteBtn = makeBtn(QStringLiteral("🔊"));
     m_volumeSlider = new QSlider(Qt::Horizontal, this);
+    m_volumeSlider->setFocusPolicy(Qt::NoFocus);
     m_volumeSlider->setRange(0, 150);
     m_volumeSlider->setValue(100);
     m_volumeSlider->setFixedWidth(96);

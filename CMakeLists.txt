@@ -14,6 +14,23 @@ project(MeMiPlayer
     LANGUAGES CXX
 )
 
+execute_process(
+    COMMAND git rev-parse HEAD
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+    OUTPUT_VARIABLE MEMIPLAYER_BUILD_COMMIT
+    OUTPUT_STRIP_TRAILING_WHITESPACE
+    ERROR_QUIET
+)
+if(NOT MEMIPLAYER_BUILD_COMMIT)
+    set(MEMIPLAYER_BUILD_COMMIT "unknown")
+endif()
+
+if(MEMIPLAYER_FULL_VERSION MATCHES "-dev$")
+    set(MEMIPLAYER_BUILD_CHANNEL "dev")
+else()
+    set(MEMIPLAYER_BUILD_CHANNEL "stable")
+endif()
+
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -92,6 +109,8 @@ qt_add_library(memiplayer_core STATIC
     src/playlist/PlaylistManager.cpp
     src/settings/AppSettings.h
     src/settings/AppSettings.cpp
+    src/settings/AppUpdater.h
+    src/settings/AppUpdater.cpp
     src/settings/ResumeHistoryStore.h
     src/settings/ResumeHistoryStore.cpp
     src/settings/ShortcutManager.h
@@ -110,6 +129,8 @@ target_include_directories(memiplayer_core PUBLIC
 )
 target_compile_definitions(memiplayer_core PUBLIC
     MEMIPLAYER_VERSION_STR="${MEMIPLAYER_FULL_VERSION}"
+    MEMIPLAYER_BUILD_COMMIT="${MEMIPLAYER_BUILD_COMMIT}"
+    MEMIPLAYER_BUILD_CHANNEL="${MEMIPLAYER_BUILD_CHANNEL}"
     MEMIPLAYER_APP_NAME="MeMiPlayer"
     MEMIPLAYER_ORG_NAME="MeMiPlayer"
 )
@@ -185,6 +206,12 @@ qt_add_resources(memiplayer "memiplayer_resources"
     PREFIX "/"
     BASE "resources"
     FILES resources/icons/memiplayer.svg
+)
+
+qt_add_resources(memiplayer "memiplayer_changelog"
+    PREFIX "/"
+    BASE "data"
+    FILES data/changelog.json
 )
 
 target_link_libraries(memiplayer PRIVATE

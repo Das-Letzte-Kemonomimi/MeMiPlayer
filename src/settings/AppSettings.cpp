@@ -216,6 +216,38 @@ void AppSettings::setMainWindowGeometry(const QByteArray& geometry) {
     m_settings->setValue(QStringLiteral("ui/window_geometry"), geometry);
 }
 
+bool AppSettings::autoUpdateCheckEnabled() const {
+    return m_settings->value(QStringLiteral("updates/auto_check"), true).toBool();
+}
+
+void AppSettings::setAutoUpdateCheckEnabled(bool enabled) {
+    m_settings->setValue(QStringLiteral("updates/auto_check"), enabled);
+}
+
+qint64 AppSettings::lastUpdateCheckUnix() const {
+    return m_settings->value(QStringLiteral("updates/last_checked_unix"), 0).toLongLong();
+}
+
+void AppSettings::setLastUpdateCheckUnix(qint64 timestamp) {
+    m_settings->setValue(QStringLiteral("updates/last_checked_unix"), timestamp);
+}
+
+QString AppSettings::skippedUpdateVersion() const {
+    return m_settings->value(QStringLiteral("updates/skipped_version")).toString();
+}
+
+void AppSettings::setSkippedUpdateVersion(const QString& version) {
+    m_settings->setValue(QStringLiteral("updates/skipped_version"), version);
+}
+
+QString AppSettings::cachedUpdateJson() const {
+    return m_settings->value(QStringLiteral("updates/cached_result")).toString();
+}
+
+void AppSettings::setCachedUpdateJson(const QString& json) {
+    m_settings->setValue(QStringLiteral("updates/cached_result"), json);
+}
+
 void AppSettings::sync() {
     m_settings->sync();
 }

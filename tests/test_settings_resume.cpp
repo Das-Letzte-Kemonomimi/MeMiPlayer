@@ -2,6 +2,7 @@
 #include "engine/MediaConverter.h"
 #include "engine/MpvPlayerEngine.h"
 #include "settings/AppSettings.h"
+#include "settings/AppUpdater.h"
 #include "settings/ResumeHistoryStore.h"
 #include "settings/ShortcutManager.h"
 
@@ -88,11 +89,99 @@ class TestSettingsResume : public QObject {
 
         ShortcutManager mgr(ini);
         QCOMPARE(mgr.shortcut(QStringLiteral("play_pause")), QKeySequence(Qt::Key_Space));
+        QCOMPARE(mgr.shortcut(QStringLiteral("volume_up")), QKeySequence(Qt::Key_Up));
+        QCOMPARE(mgr.shortcut(QStringLiteral("volume_down")), QKeySequence(Qt::Key_Down));
+        QCOMPARE(mgr.shortcut(QStringLiteral("seek_backward")), QKeySequence(Qt::Key_Left));
+        QCOMPARE(mgr.shortcut(QStringLiteral("seek_forward")), QKeySequence(Qt::Key_Right));
+        QCOMPARE(mgr.shortcut(QStringLiteral("seek_backward_short")),
+                 QKeySequence(Qt::SHIFT | Qt::Key_Left));
+        QCOMPARE(mgr.shortcut(QStringLiteral("seek_forward_short")),
+                 QKeySequence(Qt::SHIFT | Qt::Key_Right));
         mgr.setShortcut(QStringLiteral("play_pause"), QKeySequence(Qt::Key_P));
         QCOMPARE(mgr.shortcut(QStringLiteral("play_pause")), QKeySequence(Qt::Key_P));
 
         mgr.resetToDefaults();
         QCOMPARE(mgr.shortcut(QStringLiteral("play_pause")), QKeySequence(Qt::Key_Space));
+    }
+
+    void testAppUpdaterHelpers() {
+        using memi::settings::AppUpdater;
+        using memi::settings::InstallKind;
+        using memi::settings::UpdateChannel;
+
+        const QString home = QStringLiteral("/home/tester");
+        QCOMPARE(AppUpdater::classifyInstall(
+                     QStringLiteral("/home/tester/.local/share/memiplayer/memiplayer.AppImage"),
+                     home, true, false),
+                 InstallKind::AppImageManaged);
+        QCOMPARE(
+            AppUpdater::classifyInstall(
+                QStringLiteral("/home/tester/.local/share/memiplayer-dev/memiplayer-dev.AppImage"),
+                home, true, true),
+            InstallKind::AppImageManaged);
+        QCOMPARE(
+            AppUpdater::classifyInstall(QStringLiteral("/tmp/other.AppImage"), home, true, false),
+            InstallKind::AppImageOther);
+        QCOMPARE(AppUpdater::classifyInstall({}, home, false, false), InstallKind::System);
+        QCOMPARE(AppUpdater::classifyInstall({}, home, false, true), InstallKind::DevRun);
+
+        QCOMPARE(AppUpdater::effectiveChannel(QStringLiteral("dev"), QStringLiteral("stable")),
+                 UpdateChannel::Dev);
+        QCOMPARE(AppUpdater::effectiveChannel({}, QStringLiteral("stable")), UpdateChannel::Stable);
+
+        QVERIFY(AppUpdater::canSelfInstall(InstallKind::AppImageManaged, UpdateChannel::Stable));
+        QVERIFY(AppUpdater::canSelfInstall(InstallKind::DevRun, UpdateChannel::Dev));
+        QVERIFY(!AppUpdater::canSelfInstall(InstallKind::System, UpdateChannel::Stable));
+
+        QCOMPARE(AppUpdater::compareSemver(QStringLiteral("1.0.0"), QStringLiteral("v1.0.1")), -1);
+        QCOMPARE(AppUpdater::compareSemver(QStringLiteral("1.2.0-dev"), QStringLiteral("1.2.0")),
+                 0);
+        QCOMPARE(
+            AppUpdater::digestSha256(QStringLiteral(
+                "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef")),
+            QStringLiteral("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"));
+        QCOMPARE(
+            AppUpdater::parseSha256Sums(
+                QStringLiteral("deadbeef  other\n"
+                               "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef  "
+                               "MeMiPlayer-dev-x86_64.AppImage\n"),
+                QStringLiteral("MeMiPlayer-dev-x86_64.AppImage")),
+            QStringLiteral("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"));
+
+        QVERIFY(AppUpdater::commitsMatch(QStringLiteral("2a0cb64f1234567890"),
+                                         QStringLiteral("2a0cb64")));
+        QCOMPARE(AppUpdater::extractCommitFromNotes(
+                     QStringLiteral("- **Commit**: `2a0cb64f1234567890`\n- **Tag**: `dev-build`")),
+                 QStringLiteral("2a0cb64f1234567890"));
+        QVERIFY(AppUpdater::validateGithubHttpsUrl(
+            QStringLiteral("https://github.com/Das-Letzte-Kemonomimi/MeMiPlayer/releases")));
+        QVERIFY(!AppUpdater::validateGithubHttpsUrl(QStringLiteral("http://github.com/test")));
+        QVERIFY(!AppUpdater::validateGithubHttpsUrl(QStringLiteral("https://evil.example.com/a")));
+
+        const auto stableEntries = AppUpdater::loadChangelog(
+            QStringLiteral("data/changelog.json"), false, memi::settings::AppLanguage::Polish);
+        QCOMPARE(stableEntries.size(), 1);
+        const auto devEntries = AppUpdater::loadChangelog(
+            QStringLiteral("data/changelog.json"), true, memi::settings::AppLanguage::English);
+        QCOMPARE(devEntries.size(), 2);
+
+        QTemporaryDir elfTmp;
+        QVERIFY(elfTmp.isValid());
+        const QString goodElf = elfTmp.filePath(QStringLiteral("good.AppImage"));
+        {
+            QFile f(goodElf);
+            QVERIFY(f.open(QIODevice::WriteOnly));
+            const char bytes[] = {'\x7f', 'E', 'L', 'F', 2, 1, 1, 0};
+            f.write(bytes, sizeof(bytes));
+        }
+        QVERIFY(AppUpdater::looksLikeElfAppImage(goodElf));
+        const QString badElf = elfTmp.filePath(QStringLiteral("bad.AppImage"));
+        {
+            QFile f(badElf);
+            QVERIFY(f.open(QIODevice::WriteOnly));
+            f.write("NOTELF");
+        }
+        QVERIFY(!AppUpdater::looksLikeElfAppImage(badElf));
     }
 
     void testEngineHelpersAndFft() {

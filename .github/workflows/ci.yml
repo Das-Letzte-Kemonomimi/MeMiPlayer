@@ -100,7 +100,7 @@ jobs:
 
   build-dev-appimage:
     name: Build Rolling Dev AppImage
-    if: github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/develop')
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/develop')
     runs-on: ubuntu-24.04
     timeout-minutes: 30
 
@@ -165,7 +165,7 @@ jobs:
   publish-dev-release:
     name: Publish Rolling Dev AppImage
     needs: [lint-and-validate, cpp-build-test, build-dev-appimage]
-    if: github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/develop')
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/develop')
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

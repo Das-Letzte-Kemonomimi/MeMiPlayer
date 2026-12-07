@@ -82,6 +82,18 @@ class AppSettings final : public QObject {
     [[nodiscard]] QByteArray mainWindowGeometry() const;
     void setMainWindowGeometry(const QByteArray& geometry);
 
+    [[nodiscard]] bool autoUpdateCheckEnabled() const;
+    void setAutoUpdateCheckEnabled(bool enabled);
+
+    [[nodiscard]] qint64 lastUpdateCheckUnix() const;
+    void setLastUpdateCheckUnix(qint64 timestamp);
+
+    [[nodiscard]] QString skippedUpdateVersion() const;
+    void setSkippedUpdateVersion(const QString& version);
+
+    [[nodiscard]] QString cachedUpdateJson() const;
+    void setCachedUpdateJson(const QString& json);
+
     void sync();
 
   private:

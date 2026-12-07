@@ -7,6 +7,7 @@
 #include "engine/VideoWidget.h"
 #include "playlist/PlaylistManager.h"
 #include "settings/AppSettings.h"
+#include "settings/AppUpdater.h"
 #include "settings/I18nManager.h"
 #include "settings/ResumeHistoryStore.h"
 #include "settings/ShortcutManager.h"
@@ -22,6 +23,7 @@
 #include <QSplitter>
 #include <QStackedWidget>
 #include <QTimer>
+#include <QToolButton>
 
 #include <cstdint>
 
@@ -79,6 +81,7 @@ class MainWindow final : public QMainWindow {
     void onShowSubtitleSettings();
     void onShowConvertDialog();
     void onShowSettings();
+    void onShowUpdates();
     void onShowFormats();
     void onShowAbout();
 
@@ -104,11 +107,14 @@ class MainWindow final : public QMainWindow {
     void showToast(const QString& message, ToastLevel level = ToastLevel::Info);
     void saveCurrentResumePosition();
     void setWindowOnTopFlag(bool onTop);
+    void openSettingsAtTab(int tabIndex);
+    void refreshUpdateButton();
 
     settings::AppSettings* m_settings = nullptr;
     settings::ResumeHistoryStore m_resumeStore;
     settings::ShortcutManager* m_shortcuts = nullptr;
     settings::I18nManager* m_i18n = nullptr;
+    settings::AppUpdater* m_updater = nullptr;
 
     engine::MpvPlayerEngine* m_engine = nullptr;
     engine::FramePreviewer* m_framePreviewer = nullptr;
@@ -174,7 +180,9 @@ class MainWindow final : public QMainWindow {
     QAction* m_clearPlaylistAct = nullptr;
     QAction* m_settingsAct = nullptr;
     QAction* m_formatsAct = nullptr;
+    QAction* m_checkUpdatesAct = nullptr;
     QAction* m_aboutAct = nullptr;
+    QToolButton* m_updateBtn = nullptr;
     QAction* m_themeDarkAct = nullptr;
     QAction* m_themeLightAct = nullptr;
     QAction* m_langPlAct = nullptr;

@@ -70,7 +70,22 @@ QString ThemeManager::styleSheetFor(ThemeMode mode) {
             QPushButton#primaryCta:hover {
                 background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #7e22ce, stop:1 #0891b2);
             }
-            QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox, QListView, QListWidget, QTableWidget {
+            QToolButton#updateBtn {
+                background-color: rgba(255, 255, 255, 210);
+                border: 1px solid rgba(15, 23, 42, 32);
+                border-radius: 9px;
+                padding: 3px 10px;
+                margin: 2px 6px;
+                font-size: 12px;
+                font-weight: 600;
+            }
+            QToolButton#updateBtn[updateState="available"], QToolButton#updateBtn[updateState="ready"] {
+                background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #10b981, stop:1 #06b6d4);
+                color: #ffffff;
+                border: 1px solid rgba(255, 255, 255, 130);
+            }
+            QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox, QListView, QListWidget, QTableWidget,
+            QTextBrowser, QTextEdit {
                 background-color: rgba(255, 255, 255, 225);
                 border: 1px solid rgba(15, 23, 42, 34);
                 border-radius: 8px;
@@ -183,7 +198,26 @@ QString ThemeManager::styleSheetFor(ThemeMode mode) {
         QPushButton#primaryCta:hover {
             background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #c084fc, stop:0.55 #fb7185, stop:1 #22d3ee);
         }
-        QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox, QListView, QListWidget, QTableWidget {
+        QToolButton#updateBtn {
+            background-color: rgba(30, 34, 60, 185);
+            border: 1px solid rgba(255, 255, 255, 32);
+            border-radius: 9px;
+            padding: 3px 10px;
+            margin: 2px 6px;
+            font-size: 12px;
+            font-weight: 600;
+            color: #e2e8f0;
+        }
+        QToolButton#updateBtn:hover {
+            border-color: rgba(6, 182, 212, 185);
+        }
+        QToolButton#updateBtn[updateState="available"], QToolButton#updateBtn[updateState="ready"] {
+            background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #10b981, stop:1 #06b6d4);
+            color: #ffffff;
+            border: 1px solid rgba(255, 255, 255, 120);
+        }
+        QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox, QListView, QListWidget, QTableWidget,
+        QTextBrowser, QTextEdit {
             background-color: rgba(14, 17, 31, 195);
             border: 1px solid rgba(255, 255, 255, 26);
             border-radius: 8px;

@@ -22,6 +22,7 @@
 #include <QMenuBar>
 #include <QMimeData>
 #include <QStatusBar>
+#include <QStyle>
 #include <QUrl>
 #include <QVBoxLayout>
 
@@ -35,6 +36,7 @@ MainWindow::MainWindow(const app::CliOptions& cliOpts, QWidget* parent)
     : QMainWindow(parent), m_settings(new settings::AppSettings(this)),
       m_shortcuts(new settings::ShortcutManager(this)),
       m_i18n(new settings::I18nManager(m_settings->language(), this)),
+      m_updater(new settings::AppUpdater(m_settings, this)),
       m_engine(new engine::MpvPlayerEngine(this)),
       m_framePreviewer(new engine::FramePreviewer(this)),
       m_spectrumExtractor(new engine::AudioSpectrumExtractor(this)),
@@ -111,6 +113,10 @@ MainWindow::MainWindow(const app::CliOptions& cliOpts, QWidget* parent)
 
     if (!m_engine->isInitialized()) {
         showToast(QStringLiteral("Failed to initialize libmpv engine."), ToastLevel::Error);
+    }
+
+    if (m_settings->autoUpdateCheckEnabled()) {
+        QTimer::singleShot(4000ms, this, [this]() { m_updater->checkForUpdates(false); });
     }
 
     if (!cliOpts.inputs.isEmpty()) {
@@ -216,7 +222,14 @@ void MainWindow::createMenusAndActions() {
 
     m_helpMenu = bar->addMenu(QString());
     m_formatsAct = m_helpMenu->addAction(QString());
+    m_checkUpdatesAct = m_helpMenu->addAction(QString());
     m_aboutAct = m_helpMenu->addAction(QString());
+
+    m_updateBtn = new QToolButton(bar);
+    m_updateBtn->setObjectName(QStringLiteral("updateBtn"));
+    m_updateBtn->setCursor(Qt::PointingHandCursor);
+    m_updateBtn->setFocusPolicy(Qt::NoFocus);
+    bar->setCornerWidget(m_updateBtn, Qt::TopRightCorner);
 }
 
 void MainWindow::setupConnections() {
@@ -233,8 +246,14 @@ void MainWindow::setupConnections() {
     connect(m_prevAct, &QAction::triggered, this, [this]() { m_playlist->previousIndex(); });
     connect(m_nextAct, &QAction::triggered, this,
             [this]() { m_playlist->nextIndex(playlist::AdvanceReason::Manual); });
-    connect(m_seekBackAct, &QAction::triggered, this, [this]() { m_engine->seekRelative(-5.0); });
-    connect(m_seekFwdAct, &QAction::triggered, this, [this]() { m_engine->seekRelative(5.0); });
+    connect(m_seekBackAct, &QAction::triggered, this, [this]() {
+        m_engine->seekRelative(-10.0);
+        showToast(QStringLiteral("-10 s"));
+    });
+    connect(m_seekFwdAct, &QAction::triggered, this, [this]() {
+        m_engine->seekRelative(10.0);
+        showToast(QStringLiteral("+10 s"));
+    });
 
     connect(m_muteAct, &QAction::triggered, this,
             [this](bool checked) { m_engine->setMuted(checked); });
@@ -279,7 +298,10 @@ void MainWindow::setupConnections() {
     });
     connect(m_settingsAct, &QAction::triggered, this, &MainWindow::onShowSettings);
     connect(m_formatsAct, &QAction::triggered, this, &MainWindow::onShowFormats);
+    connect(m_checkUpdatesAct, &QAction::triggered, this, &MainWindow::onShowUpdates);
     connect(m_aboutAct, &QAction::triggered, this, &MainWindow::onShowAbout);
+    connect(m_updateBtn, &QToolButton::clicked, this, &MainWindow::onShowUpdates);
+    connect(m_updater, &settings::AppUpdater::stateChanged, this, &MainWindow::refreshUpdateButton);
 
     connect(m_i18n, &settings::I18nManager::languageChanged, this, &MainWindow::retranslateUi);
     connect(m_shortcuts, &settings::ShortcutManager::shortcutsChanged, this,
@@ -448,17 +470,33 @@ void MainWindow::applyShortcuts() {
         m_dynamicShortcuts.push_back(sc);
     };
 
-    bindExtra(QStringLiteral("seek_backward_long"), [this]() { m_engine->seekRelative(-30.0); });
-    bindExtra(QStringLiteral("seek_forward_long"), [this]() { m_engine->seekRelative(30.0); });
+    bindExtra(QStringLiteral("seek_backward_short"), [this]() {
+        m_engine->seekRelative(-3.0);
+        showToast(QStringLiteral("-3 s"));
+    });
+    bindExtra(QStringLiteral("seek_forward_short"), [this]() {
+        m_engine->seekRelative(3.0);
+        showToast(QStringLiteral("+3 s"));
+    });
+    bindExtra(QStringLiteral("seek_backward_long"), [this]() {
+        m_engine->seekRelative(-30.0);
+        showToast(QStringLiteral("-30 s"));
+    });
+    bindExtra(QStringLiteral("seek_forward_long"), [this]() {
+        m_engine->seekRelative(30.0);
+        showToast(QStringLiteral("+30 s"));
+    });
     bindExtra(QStringLiteral("volume_up"), [this]() {
         const int v = std::min(150, m_engine->volume() + 5);
         m_engine->setVolume(v);
         m_settings->setVolume(v);
+        showToast(QStringLiteral("%1%").arg(v));
     });
     bindExtra(QStringLiteral("volume_down"), [this]() {
         const int v = std::max(0, m_engine->volume() - 5);
         m_engine->setVolume(v);
         m_settings->setVolume(v);
+        showToast(QStringLiteral("%1%").arg(v));
     });
     bindExtra(QStringLiteral("speed_up"), [this]() {
         const double s = std::min(4.0, m_engine->speed() + 0.25);
@@ -550,8 +588,10 @@ void MainWindow::retranslateUi() {
     m_langEnAct->setText(m_i18n->trKey(QStringLiteral("action.lang_en")));
     m_settingsAct->setText(m_i18n->trKey(QStringLiteral("action.settings")));
     m_formatsAct->setText(m_i18n->trKey(QStringLiteral("action.formats")));
+    m_checkUpdatesAct->setText(m_i18n->trKey(QStringLiteral("action.check_updates")));
     m_aboutAct->setText(m_i18n->trKey(QStringLiteral("action.about")));
 
+    refreshUpdateButton();
     m_controlsBar->retranslate();
     m_playlistPanel->retranslate();
     rebuildTrackAndChapterMenus();
@@ -933,8 +973,9 @@ void MainWindow::onShowConvertDialog() {
     dlg.exec();
 }
 
-void MainWindow::onShowSettings() {
-    SettingsDialog dlg(m_settings, m_shortcuts, m_i18n, this);
+void MainWindow::openSettingsAtTab(int tabIndex) {
+    SettingsDialog dlg(m_settings, m_shortcuts, m_i18n, this, m_updater);
+    dlg.setCurrentTab(tabIndex);
     connect(&dlg, &SettingsDialog::settingsApplied, this, [this]() {
         m_i18n->setLanguage(m_settings->language());
         settings::ThemeManager::applyTheme(*qApp, m_settings->theme());
@@ -942,6 +983,45 @@ void MainWindow::onShowSettings() {
         updateViewportMode();
     });
     dlg.exec();
+    refreshUpdateButton();
+}
+
+void MainWindow::onShowSettings() {
+    openSettingsAtTab(0);
+}
+
+void MainWindow::onShowUpdates() {
+    openSettingsAtTab(2);
+    if (!m_updater->isChecking() && !m_updater->isInstalling()) {
+        m_updater->checkForUpdates(false);
+    }
+}
+
+void MainWindow::refreshUpdateButton() {
+    if (!m_updateBtn || !m_updater) {
+        return;
+    }
+    QString stateProp = QStringLiteral("idle");
+    QString label = m_i18n->trKey(QStringLiteral("updates.btn_header"));
+
+    if (m_updater->isInstalledReady()) {
+        stateProp = QStringLiteral("ready");
+        label = m_i18n->trKey(QStringLiteral("updates.btn_ready"));
+    } else if (m_updater->hasActionableUpdate()) {
+        stateProp = QStringLiteral("available");
+        const auto info = m_updater->latestInfo();
+        label = m_i18n->trKey(QStringLiteral("updates.btn_available"));
+        if (info && !info->latestVersion.isEmpty()) {
+            label += QStringLiteral(" (%1)").arg(info->latestVersion);
+        }
+    }
+
+    m_updateBtn->setText(label);
+    if (m_updateBtn->property("updateState").toString() != stateProp) {
+        m_updateBtn->setProperty("updateState", stateProp);
+        m_updateBtn->style()->unpolish(m_updateBtn);
+        m_updateBtn->style()->polish(m_updateBtn);
+    }
 }
 
 void MainWindow::onShowFormats() {
