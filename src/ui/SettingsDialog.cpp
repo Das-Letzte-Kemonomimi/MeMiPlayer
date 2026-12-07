@@ -76,6 +76,7 @@ QScrollArea* wrapInScrollArea(QWidget* content, QWidget* parent) {
     auto* scroll = new QScrollArea(parent);
     scroll->setWidgetResizable(true);
     scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     content->setObjectName(QStringLiteral("scrollContents"));
     scroll->setWidget(content);
     return scroll;
@@ -104,8 +105,8 @@ SettingsDialog::SettingsDialog(settings::AppSettings* appSettings,
       m_selectedIconStyle(appSettings->iconStyle()),
       m_selectedLayoutMode(appSettings->layoutMode()) {
     setWindowTitle(m_i18n->trKey(QStringLiteral("dlg.settings.title")));
-    setMinimumSize(760, 520);
-    resize(920, 630);
+    setMinimumSize(820, 560);
+    resize(980, 680);
 
     auto* root = new QVBoxLayout(this);
     root->setContentsMargins(0, 0, 0, 0);
@@ -510,7 +511,7 @@ QWidget* SettingsDialog::buildPlaybackPage() {
     lay->setSpacing(14);
 
     lay->addWidget(makePageTitleBanner(
-        QStringLiteral("▶"), m_i18n->trKey(QStringLiteral("dlg.settings.playback")), page));
+        QStringLiteral("▶"), m_i18n->trKey(QStringLiteral("dlg.settings.playback_title")), page));
 
     auto* card = makeSectionCard(page);
     auto* form = new QFormLayout(card);

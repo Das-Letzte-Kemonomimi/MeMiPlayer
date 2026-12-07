@@ -16,14 +16,17 @@
 #include "ui/PlaylistPanel.h"
 
 #include <QAction>
+#include <QFrame>
 #include <QLabel>
 #include <QMainWindow>
 #include <QMenu>
+#include <QResizeEvent>
 #include <QShortcut>
 #include <QSplitter>
 #include <QStackedWidget>
 #include <QTimer>
 #include <QToolButton>
+#include <QVBoxLayout>
 
 #include <cstdint>
 
@@ -62,6 +65,7 @@ class MainWindow final : public QMainWindow {
     void dropEvent(QDropEvent* event) override;
     void mouseMoveEvent(QMouseEvent* event) override;
     void keyPressEvent(QKeyEvent* event) override;
+    void resizeEvent(QResizeEvent* event) override;
 
   private slots:
     void onOpenFiles();
@@ -110,6 +114,9 @@ class MainWindow final : public QMainWindow {
     void openSettingsAtTab(int tabIndex);
     void refreshUpdateButton();
     void refreshBranding();
+    void refreshDspBadges();
+    void refreshHeaderQueueLabel();
+    void applyLayoutMode();
     void syncNextGaplessTrack();
 
     settings::AppSettings* m_settings = nullptr;
@@ -122,6 +129,18 @@ class MainWindow final : public QMainWindow {
     engine::FramePreviewer* m_framePreviewer = nullptr;
     engine::AudioSpectrumExtractor* m_spectrumExtractor = nullptr;
     playlist::PlaylistManager* m_playlist = nullptr;
+
+    QVBoxLayout* m_centralLayout = nullptr;
+    QFrame* m_topHeaderCard = nullptr;
+    QToolButton* m_navNowPlayingBtn = nullptr;
+    QToolButton* m_navEqBtn = nullptr;
+    QToolButton* m_navFxBtn = nullptr;
+    QToolButton* m_navConvertBtn = nullptr;
+    QToolButton* m_navQueueBtn = nullptr;
+    QToolButton* m_navOpenBtn = nullptr;
+    QToolButton* m_navFullscreenBtn = nullptr;
+    QToolButton* m_navMiniBtn = nullptr;
+    QToolButton* m_navSettingsBtn = nullptr;
 
     QSplitter* m_splitter = nullptr;
     QStackedWidget* m_viewportStack = nullptr;

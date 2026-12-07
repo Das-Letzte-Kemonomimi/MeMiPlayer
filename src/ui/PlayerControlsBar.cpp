@@ -15,24 +15,47 @@ PlayerControlsBar::PlayerControlsBar(settings::I18nManager* i18n, QWidget* paren
     setObjectName(QStringLiteral("glassPanel"));
     setAttribute(Qt::WA_StyledBackground, true);
     auto* root = new QVBoxLayout(this);
-    root->setContentsMargins(12, 8, 12, 10);
-    root->setSpacing(6);
+    root->setContentsMargins(14, 10, 14, 12);
+    root->setSpacing(7);
 
-    // Seek row
-    auto* seekRow = new QHBoxLayout();
-    seekRow->setSpacing(10);
+    // Top deck status row (title + engine/DSP pills + time)
+    m_infoRowWidget = new QWidget(this);
+    auto* infoRow = new QHBoxLayout(m_infoRowWidget);
+    infoRow->setContentsMargins(0, 0, 0, 0);
+    infoRow->setSpacing(8);
 
-    m_seekSlider = new SeekPreviewSlider(this);
-    m_seekSlider->setFocusPolicy(Qt::NoFocus);
-    m_timeLabel = new QLabel(QStringLiteral("00:00 / 00:00"), this);
+    m_mediaTitleLabel = new QLabel(m_infoRowWidget);
+    m_mediaTitleLabel->setStyleSheet(QStringLiteral("font-weight: 700; font-size: 13px;"));
+
+    m_statePill = new QLabel(QStringLiteral("STOPPED"), m_infoRowWidget);
+    m_statePill->setObjectName(QStringLiteral("dspPill"));
+
+    m_hwPill = new QLabel(QStringLiteral("libmpv"), m_infoRowWidget);
+    m_hwPill->setObjectName(QStringLiteral("dspPill"));
+
+    m_dspPill = new QLabel(m_infoRowWidget);
+    m_dspPill->setObjectName(QStringLiteral("dspPill"));
+    m_dspPill->hide();
+
+    m_timeLabel = new QLabel(QStringLiteral("00:00 / 00:00"), m_infoRowWidget);
     m_timeLabel->setMinimumWidth(110);
     m_timeLabel->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    m_timeLabel->setStyleSheet(QStringLiteral("font-family: monospace; font-weight: 600;"));
 
-    seekRow->addWidget(m_seekSlider, 1);
-    seekRow->addWidget(m_timeLabel);
-    root->addLayout(seekRow);
+    infoRow->addWidget(m_mediaTitleLabel, 1);
+    infoRow->addWidget(m_hwPill);
+    infoRow->addWidget(m_dspPill);
+    infoRow->addWidget(m_statePill);
+    infoRow->addSpacing(4);
+    infoRow->addWidget(m_timeLabel);
+    root->addWidget(m_infoRowWidget);
 
-    // Buttons row
+    // Seek row
+    m_seekSlider = new SeekPreviewSlider(this);
+    m_seekSlider->setFocusPolicy(Qt::NoFocus);
+    root->addWidget(m_seekSlider);
+
+    // Transport & utility buttons row
     auto* btnRow = new QHBoxLayout();
     btnRow->setSpacing(6);
 
@@ -41,13 +64,14 @@ PlayerControlsBar::PlayerControlsBar(settings::I18nManager* i18n, QWidget* paren
         b->setText(text);
         b->setCheckable(checkable);
         b->setFocusPolicy(Qt::NoFocus);
-        b->setMinimumHeight(30);
+        b->setCursor(Qt::PointingHandCursor);
+        b->setMinimumHeight(32);
         return b;
     };
 
     m_prevBtn = makeBtn(QStringLiteral("⏮"));
     m_playPauseBtn = makeBtn(QStringLiteral("▶"));
-    m_playPauseBtn->setMinimumWidth(42);
+    m_playPauseBtn->setObjectName(QStringLiteral("primaryPlayBtn"));
     m_stopBtn = makeBtn(QStringLiteral("⏹"));
     m_nextBtn = makeBtn(QStringLiteral("⏭"));
     m_shuffleBtn = makeBtn(QStringLiteral("🔀"), true);
@@ -69,27 +93,32 @@ PlayerControlsBar::PlayerControlsBar(settings::I18nManager* i18n, QWidget* paren
     m_volumeSlider->setFixedWidth(96);
 
     m_volumeLabel = new QLabel(QStringLiteral("100%"), this);
-    m_volumeLabel->setFixedWidth(38);
+    m_volumeLabel->setFixedWidth(40);
+    m_volumeLabel->setStyleSheet(QStringLiteral("font-family: monospace; font-size: 12px;"));
 
+    m_eqBtn = makeBtn(QStringLiteral("EQ"));
+    m_fxBtn = makeBtn(QStringLiteral("FX"));
     m_convertBtn = makeBtn(QStringLiteral("⇄"));
     m_playlistBtn = makeBtn(QStringLiteral("☰"), true);
     m_onTopBtn = makeBtn(QStringLiteral("📌"), true);
     m_miniBtn = makeBtn(QStringLiteral("❐"), true);
     m_fullscreenBtn = makeBtn(QStringLiteral("⛶"));
 
+    btnRow->addWidget(m_shuffleBtn);
     btnRow->addWidget(m_prevBtn);
     btnRow->addWidget(m_playPauseBtn);
     btnRow->addWidget(m_stopBtn);
     btnRow->addWidget(m_nextBtn);
-    btnRow->addSpacing(6);
-    btnRow->addWidget(m_shuffleBtn);
     btnRow->addWidget(m_repeatBtn);
+    btnRow->addSpacing(4);
     btnRow->addWidget(m_speedCombo);
     btnRow->addStretch(1);
     btnRow->addWidget(m_muteBtn);
     btnRow->addWidget(m_volumeSlider);
     btnRow->addWidget(m_volumeLabel);
-    btnRow->addSpacing(6);
+    btnRow->addSpacing(4);
+    btnRow->addWidget(m_eqBtn);
+    btnRow->addWidget(m_fxBtn);
     btnRow->addWidget(m_convertBtn);
     btnRow->addWidget(m_playlistBtn);
     btnRow->addWidget(m_onTopBtn);
@@ -115,6 +144,8 @@ PlayerControlsBar::PlayerControlsBar(settings::I18nManager* i18n, QWidget* paren
     });
     connect(m_speedCombo, QOverload<int>::of(&QComboBox::activated), this,
             [this](int idx) { emit speedSelected(m_speedCombo->itemData(idx).toDouble()); });
+    connect(m_eqBtn, &QToolButton::clicked, this, &PlayerControlsBar::equalizerClicked);
+    connect(m_fxBtn, &QToolButton::clicked, this, &PlayerControlsBar::videoEffectsClicked);
     connect(m_convertBtn, &QToolButton::clicked, this, &PlayerControlsBar::convertClicked);
     connect(m_playlistBtn, &QToolButton::clicked, this, &PlayerControlsBar::playlistToggled);
     connect(m_onTopBtn, &QToolButton::clicked, this, &PlayerControlsBar::alwaysOnTopToggled);
@@ -128,7 +159,56 @@ void PlayerControlsBar::setPlaybackState(engine::PlaybackState state) {
     m_state = state;
     m_playPauseBtn->setText(state == engine::PlaybackState::Playing ? QStringLiteral("⏸")
                                                                     : QStringLiteral("▶"));
+    switch (state) {
+    case engine::PlaybackState::Playing:
+        m_statePill->setText(QStringLiteral("PLAYING"));
+        break;
+    case engine::PlaybackState::Paused:
+        m_statePill->setText(QStringLiteral("PAUSED"));
+        break;
+    case engine::PlaybackState::Loading:
+        m_statePill->setText(QStringLiteral("LOADING"));
+        break;
+    case engine::PlaybackState::Stopped:
+        m_statePill->setText(QStringLiteral("STOPPED"));
+        break;
+    }
     retranslate();
+}
+
+void PlayerControlsBar::setMediaInfo(const QString& title, const QString& detailTag) {
+    m_mediaTitle = title;
+    if (title.isEmpty()) {
+        m_mediaTitleLabel->setText(m_i18n ? m_i18n->trKey(QStringLiteral("deck.no_media"))
+                                          : QString());
+    } else if (detailTag.isEmpty()) {
+        m_mediaTitleLabel->setText(title);
+    } else {
+        m_mediaTitleLabel->setText(QStringLiteral("%1  •  %2").arg(title, detailTag));
+    }
+}
+
+void PlayerControlsBar::setDspStatus(bool eqActive, bool compActive, bool normActive,
+                                     const QString& hwLabel) {
+    m_hwPill->setText(hwLabel.isEmpty() ? QStringLiteral("libmpv")
+                                        : QStringLiteral("libmpv · %1").arg(hwLabel));
+
+    QStringList parts;
+    if (eqActive) {
+        parts << QStringLiteral("10-Band EQ");
+    }
+    if (compActive) {
+        parts << QStringLiteral("Comp");
+    }
+    if (normActive) {
+        parts << QStringLiteral("Norm");
+    }
+    if (parts.isEmpty()) {
+        m_dspPill->hide();
+    } else {
+        m_dspPill->setText(parts.join(QStringLiteral(" · ")));
+        m_dspPill->show();
+    }
 }
 
 void PlayerControlsBar::setPosition(double seconds, double durationSeconds) {
@@ -214,9 +294,12 @@ void PlayerControlsBar::setPlaylistVisible(bool visible) {
 void PlayerControlsBar::setMiniMode(bool mini) {
     m_miniMode = mini;
     m_miniBtn->setChecked(mini);
+    m_infoRowWidget->setVisible(!mini);
     m_shuffleBtn->setVisible(!mini);
     m_repeatBtn->setVisible(!mini);
     m_speedCombo->setVisible(!mini);
+    m_eqBtn->setVisible(!mini);
+    m_fxBtn->setVisible(!mini);
     m_convertBtn->setVisible(!mini);
     m_playlistBtn->setVisible(!mini);
     m_volumeLabel->setVisible(!mini);
@@ -229,6 +312,9 @@ void PlayerControlsBar::setAlwaysOnTop(bool onTop) {
 void PlayerControlsBar::retranslate() {
     if (!m_i18n) {
         return;
+    }
+    if (m_mediaTitle.isEmpty()) {
+        m_mediaTitleLabel->setText(m_i18n->trKey(QStringLiteral("deck.no_media")));
     }
     const QString playText =
         m_i18n->trKey(m_state == engine::PlaybackState::Playing ? QStringLiteral("ctrl.pause")
@@ -258,6 +344,10 @@ void PlayerControlsBar::retranslate() {
     }
     m_repeatBtn->setToolTip(m_i18n->trKey(repKey));
     m_repeatBtn->setAccessibleName(m_repeatBtn->toolTip());
+    m_eqBtn->setToolTip(m_i18n->trKey(QStringLiteral("action.equalizer")));
+    m_eqBtn->setAccessibleName(m_eqBtn->toolTip());
+    m_fxBtn->setToolTip(m_i18n->trKey(QStringLiteral("action.video_effects")));
+    m_fxBtn->setAccessibleName(m_fxBtn->toolTip());
     m_convertBtn->setToolTip(m_i18n->trKey(QStringLiteral("action.convert")));
     m_convertBtn->setAccessibleName(m_convertBtn->toolTip());
     m_playlistBtn->setToolTip(m_i18n->trKey(QStringLiteral("ctrl.playlist")));

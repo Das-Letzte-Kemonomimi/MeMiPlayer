@@ -8,6 +8,10 @@
     "isLatest": false,
     "added": [
       {
+        "en": "Redesigned Settings & main player chrome in Auralune glassmorphism style: categorized Settings sidebar, 6 selectable visual theme cards (Cyber-Kitsune, Tokyo Midnight, Sakura Blossom, Retro Synthwave, Lofi Chillroom, Crystal Light), Page Width (Wide/Centered) & App Icon cards, top navigation header pills, glowing transport deck with live DSP/HW badges, and live-filtered Playback Queue.",
+        "pl": "Przebudowano Ustawienia i główne okno w stylu Auralune: kategoryzowany pasek boczny w Ustawieniach, 6 klikalnych kart motywów (Cyber-Kitsune, Tokyo Midnight, Sakura Blossom, Retro Synthwave, Lofi Chillroom, Crystal Light), karty szerokości widoku (Wide/Centered) i stylu ikon, górny pasek nawigacji, panel sterowania ze wskaźnikami DSP/HW oraz wyszukiwarkę w kolejce odtwarzania."
+      },
+      {
         "en": "Added gapless audio playback (gapless-audio + queue lookahead), dynamic range compressor (acompressor), ReplayGain (Track/Album), EBU R128 loudnorm normalization, HDR-to-SDR tone mapping, video rotation/zoom controls, and playlist drag-and-drop row reordering.",
         "pl": "Dodano odtwarzanie bez przerw (gapless), kompresor dynamiki (acompressor), obsługę ReplayGain (Track/Album), normalizację EBU R128 (loudnorm), mapowanie tonów HDR → SDR, obrót/zoom obrazu oraz zmianę kolejności utworów na playliście metodą drag & drop."
       },
