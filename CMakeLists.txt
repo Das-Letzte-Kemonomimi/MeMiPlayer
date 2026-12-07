@@ -59,36 +59,45 @@ endif()
 
 qt_standard_project_setup()
 
-# libmpv discovery (pkg-config on Linux/macOS, vcpkg/manual hints on Windows)
-find_package(PkgConfig QUIET)
-if(PkgConfig_FOUND)
-    pkg_check_modules(MPV QUIET IMPORTED_TARGET mpv)
+# libmpv discovery (pkg-config on Linux; direct include/library paths on Windows/macOS)
+if(UNIX AND NOT APPLE)
+    find_package(PkgConfig QUIET)
+    if(PkgConfig_FOUND)
+        pkg_check_modules(MPV QUIET IMPORTED_TARGET GLOBAL mpv)
+    endif()
 endif()
 
 if(NOT TARGET PkgConfig::MPV)
     find_path(MPV_INCLUDE_DIR NAMES mpv/client.h
         HINTS
             $ENV{MPV_DIR}/include
+            ${MPV_DIR}/include
             ${CMAKE_PREFIX_PATH}/include
+            /opt/homebrew/opt/mpv/include
             /opt/homebrew/include
+            /usr/local/opt/mpv/include
             /usr/local/include
     )
     find_library(MPV_LIBRARY NAMES mpv libmpv mpv-2
         HINTS
             $ENV{MPV_DIR}/lib
+            ${MPV_DIR}/lib
             ${CMAKE_PREFIX_PATH}/lib
+            /opt/homebrew/opt/mpv/lib
             /opt/homebrew/lib
+            /usr/local/opt/mpv/lib
             /usr/local/lib
     )
     if(NOT MPV_INCLUDE_DIR OR NOT MPV_LIBRARY)
         message(FATAL_ERROR "libmpv development headers and library not found. Set MPV_DIR or CMAKE_PREFIX_PATH.")
     endif()
-    add_library(MeMiPlayer::Mpv UNKNOWN IMPORTED)
+    add_library(MeMiPlayer::Mpv UNKNOWN IMPORTED GLOBAL)
     set_target_properties(MeMiPlayer::Mpv PROPERTIES
         IMPORTED_LOCATION "${MPV_LIBRARY}"
         INTERFACE_INCLUDE_DIRECTORIES "${MPV_INCLUDE_DIR}"
     )
     set(MEMIPLAYER_MPV_TARGET MeMiPlayer::Mpv)
+    message(STATUS "MeMiPlayer libmpv: ${MPV_LIBRARY} (headers: ${MPV_INCLUDE_DIR})")
 else()
     set(MEMIPLAYER_MPV_TARGET PkgConfig::MPV)
 endif()

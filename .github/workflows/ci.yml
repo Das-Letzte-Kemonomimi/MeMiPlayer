@@ -108,22 +108,19 @@ jobs:
           7z x mpv-dev.7z -ompv-sdk -y | Out-Null
 
           New-Item -ItemType Directory -Force -Path "mpv-sdk\lib" | Out-Null
+          # Remove MinGW import archive so CMake picks our MSVC .lib cleanly
+          Get-ChildItem -Path "mpv-sdk" -Recurse -Filter "*.dll.a" | Remove-Item -Force
           $dll = Get-ChildItem -Path "mpv-sdk" -Recurse -Filter "*mpv*.dll" | Select-Object -First 1
           if (-not $dll) { throw "Could not locate libmpv DLL inside mpv-sdk." }
-          $defFile = Get-ChildItem -Path "mpv-sdk" -Recurse -Filter "mpv.def" | Select-Object -First 1
-          if (-not $defFile) {
-            $exports = dumpbin /EXPORTS $dll.FullName
-            $lines = @("LIBRARY $($dll.BaseName)", "EXPORTS")
-            foreach ($line in $exports) {
-              if ($line -match '^\s+\d+\s+[0-9A-Fa-f]+\s+[0-9A-Fa-f]+\s+(\S+)') {
-                $lines += "  $($Matches[1])"
-              }
+          $exports = dumpbin /EXPORTS $dll.FullName
+          $lines = @("LIBRARY $($dll.Name)", "EXPORTS")
+          foreach ($line in $exports) {
+            if ($line -match '^\s+\d+\s+[0-9A-Fa-f]+\s+[0-9A-Fa-f]+\s+(\S+)') {
+              $lines += "  $($Matches[1])"
             }
-            $defPath = "mpv-sdk\lib\mpv.def"
-            $lines | Set-Content -Encoding ASCII $defPath
-          } else {
-            $defPath = $defFile.FullName
           }
+          $defPath = "mpv-sdk\lib\mpv.def"
+          $lines | Set-Content -Encoding ASCII $defPath
           lib.exe "/def:$defPath" /machine:x64 "/out:mpv-sdk\lib\mpv.lib"
           echo "MPV_DIR=$PWD\mpv-sdk" >> $env:GITHUB_ENV
           echo "MPV_BIN_DIR=$($dll.DirectoryName)" >> $env:GITHUB_ENV
@@ -134,10 +131,14 @@ jobs:
           cmake -B build-win -G "Visual Studio 17 2022" -A x64 -DCMAKE_BUILD_TYPE=Release -DMEMIPLAYER_BUILD_TESTS=ON "-DMPV_DIR=$env:MPV_DIR"
           cmake --build build-win --config Release --parallel
 
-      - name: Run unit tests (CTest)
+      - name: Stage runtime DLLs and run unit tests (CTest)
         shell: pwsh
         run: |
-          $env:PATH = "$env:MPV_BIN_DIR;$env:Qt6_DIR\bin;$env:PATH"
+          $qtBin = Join-Path $env:QT_ROOT_DIR "bin"
+          $env:PATH = "$env:MPV_BIN_DIR;$qtBin;$env:PATH"
+          Get-ChildItem -Path "mpv-sdk" -Recurse -Filter "*.dll" | Copy-Item -Destination "build-win\Release\" -Force
+          & (Join-Path $qtBin "windeployqt.exe") --release --no-translations --no-opengl-sw "build-win\Release\memiplayer.exe"
+          Copy-Item (Join-Path $qtBin "Qt6Test.dll") "build-win\Release\" -Force
           $env:QT_QPA_PLATFORM = "offscreen"
           ctest --test-dir build-win -C Release --output-on-failure
 
