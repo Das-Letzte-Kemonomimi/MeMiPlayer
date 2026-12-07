@@ -1,6 +1,7 @@
 #include "engine/AudioSpectrumExtractor.h"
 #include "engine/MediaConverter.h"
 #include "engine/MpvPlayerEngine.h"
+#include "platform/MediaSessionBridge.h"
 #include "settings/AppSettings.h"
 #include "settings/AppUpdater.h"
 #include "settings/ResumeHistoryStore.h"
@@ -334,6 +335,27 @@ class TestSettingsResume : public QObject {
         QVERIFY(engine.isInitialized());
         QVERIFY(!engine.supportedDecoders().isEmpty());
         QVERIFY(!engine.supportedDemuxers().isEmpty());
+
+        QCOMPARE(memi::platform::MediaSessionBridge::mprisPlaybackStatus(PlaybackState::Playing),
+                 QStringLiteral("Playing"));
+        QCOMPARE(memi::platform::MediaSessionBridge::mprisPlaybackStatus(PlaybackState::Paused),
+                 QStringLiteral("Paused"));
+        QCOMPARE(memi::platform::MediaSessionBridge::mprisPlaybackStatus(PlaybackState::Stopped),
+                 QStringLiteral("Stopped"));
+        QCOMPARE(
+            memi::platform::MediaSessionBridge::mprisLoopStatus(memi::playlist::RepeatMode::All),
+            QStringLiteral("Playlist"));
+        QCOMPARE(memi::platform::MediaSessionBridge::repeatModeFromMpris(QStringLiteral("Track")),
+                 memi::playlist::RepeatMode::One);
+
+        memi::platform::MediaSessionState ms;
+        ms.title = QStringLiteral("Test Song");
+        ms.artist = QStringLiteral("Artist");
+        ms.durationSeconds = 123.0;
+        const QVariantMap mprisMeta = memi::platform::MediaSessionBridge::buildMprisMetadata(ms);
+        QCOMPARE(mprisMeta.value(QStringLiteral("xesam:title")).toString(),
+                 QStringLiteral("Test Song"));
+        QCOMPARE(mprisMeta.value(QStringLiteral("mpris:length")).toLongLong(), 123000000LL);
     }
 };
 

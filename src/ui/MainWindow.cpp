@@ -29,6 +29,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 
 namespace memi::ui {
 
@@ -39,6 +40,7 @@ MainWindow::MainWindow(const app::CliOptions& cliOpts, QWidget* parent)
       m_shortcuts(new settings::ShortcutManager(this)),
       m_i18n(new settings::I18nManager(m_settings->language(), this)),
       m_updater(new settings::AppUpdater(m_settings, this)),
+      m_mediaSession(new platform::MediaSessionBridge(this)),
       m_engine(new engine::MpvPlayerEngine(this)),
       m_framePreviewer(new engine::FramePreviewer(this)),
       m_spectrumExtractor(new engine::AudioSpectrumExtractor(this)),
@@ -152,6 +154,7 @@ MainWindow::MainWindow(const app::CliOptions& cliOpts, QWidget* parent)
 
     createMenusAndActions();
     setupConnections();
+    m_mediaSession->start(this);
     applySavedSettings();
     applyShortcuts();
     retranslateUi();
@@ -386,6 +389,54 @@ void MainWindow::setupConnections() {
     connect(m_shortcuts, &settings::ShortcutManager::shortcutsChanged, this,
             &MainWindow::applyShortcuts);
 
+    // OS Media Session bridge (MPRIS / SMTC / macOS Now Playing)
+    connect(m_mediaSession, &platform::MediaSessionBridge::playRequested, m_engine,
+            &engine::MpvPlayerEngine::play);
+    connect(m_mediaSession, &platform::MediaSessionBridge::pauseRequested, m_engine,
+            &engine::MpvPlayerEngine::pause);
+    connect(m_mediaSession, &platform::MediaSessionBridge::playPauseRequested, m_engine,
+            &engine::MpvPlayerEngine::togglePlayPause);
+    connect(m_mediaSession, &platform::MediaSessionBridge::stopRequested, m_engine,
+            &engine::MpvPlayerEngine::stop);
+    connect(m_mediaSession, &platform::MediaSessionBridge::nextRequested, this,
+            [this]() { m_playlist->nextIndex(playlist::AdvanceReason::Manual); });
+    connect(m_mediaSession, &platform::MediaSessionBridge::previousRequested, this,
+            [this]() { m_playlist->previousIndex(); });
+    connect(m_mediaSession, &platform::MediaSessionBridge::seekRelativeRequested, this,
+            [this](double offsetSec) {
+                m_engine->seekRelative(offsetSec);
+                m_mediaSession->notifySeeked(m_engine->position() + offsetSec);
+            });
+    connect(m_mediaSession, &platform::MediaSessionBridge::seekAbsoluteRequested, this,
+            [this](double posSec) {
+                m_engine->seekAbsolute(posSec);
+                m_mediaSession->notifySeeked(posSec);
+            });
+    connect(m_mediaSession, &platform::MediaSessionBridge::volumeChangeRequested, this,
+            [this](double normVol) {
+                const int vol = std::clamp(static_cast<int>(std::lround(normVol * 100.0)), 0, 150);
+                m_engine->setVolume(vol);
+                m_settings->setVolume(vol);
+            });
+    connect(m_mediaSession, &platform::MediaSessionBridge::loopModeRequested, m_playlist,
+            &playlist::PlaylistManager::setRepeatMode);
+    connect(m_mediaSession, &platform::MediaSessionBridge::shuffleRequested, m_playlist,
+            &playlist::PlaylistManager::setShuffleEnabled);
+    connect(m_mediaSession, &platform::MediaSessionBridge::rateRequested, this,
+            [this](double rate) {
+                const double clamped = std::clamp(rate, 0.25, 4.0);
+                m_engine->setSpeed(clamped);
+                m_settings->setSpeed(clamped);
+            });
+    connect(m_mediaSession, &platform::MediaSessionBridge::raiseRequested, this, [this]() {
+        if (isMinimized()) {
+            showNormal();
+        }
+        raise();
+        activateWindow();
+    });
+    connect(m_mediaSession, &platform::MediaSessionBridge::quitRequested, this, &QWidget::close);
+
     // Controls bar
     connect(m_controlsBar, &PlayerControlsBar::playPauseClicked, m_engine,
             &engine::MpvPlayerEngine::togglePlayPause);
@@ -454,15 +505,18 @@ void MainWindow::setupConnections() {
     connect(m_playlist, &playlist::PlaylistManager::shuffleChanged, this, [this](bool enabled) {
         m_controlsBar->setShuffle(enabled);
         syncNextGaplessTrack();
+        syncMediaSession();
     });
     connect(m_playlist, &playlist::PlaylistManager::repeatModeChanged, this,
             [this](playlist::RepeatMode mode) {
                 m_controlsBar->setRepeatMode(mode);
                 syncNextGaplessTrack();
+                syncMediaSession();
             });
     connect(m_playlist, &playlist::PlaylistManager::playlistModified, this, [this]() {
         syncNextGaplessTrack();
         refreshHeaderQueueLabel();
+        syncMediaSession();
     });
 
     // Engine signals
@@ -471,6 +525,7 @@ void MainWindow::setupConnections() {
                 m_controlsBar->setPlaybackState(st);
                 m_visualizer->setPlaying(st == engine::PlaybackState::Playing);
                 updateWindowTitle();
+                syncMediaSession();
                 if (st == engine::PlaybackState::Playing) {
                     statusBar()->showMessage(m_i18n->trKey(QStringLiteral("status.playing")));
                 } else if (st == engine::PlaybackState::Paused) {
@@ -484,21 +539,28 @@ void MainWindow::setupConnections() {
     connect(m_engine, &engine::MpvPlayerEngine::positionChanged, this, [this](double pos) {
         m_controlsBar->setPosition(pos, m_engine->duration());
         m_visualizer->setPositionSeconds(pos);
+        syncMediaSession();
     });
     connect(m_engine, &engine::MpvPlayerEngine::durationChanged, this, [this](double dur) {
         m_controlsBar->setPosition(m_engine->position(), dur);
         if (m_playlist->currentIndex() >= 0 && dur > 0.0) {
             m_playlist->model()->updateDuration(m_playlist->currentIndex(), dur);
         }
+        syncMediaSession();
     });
-    connect(m_engine, &engine::MpvPlayerEngine::volumeChanged, m_controlsBar,
-            &PlayerControlsBar::setVolume);
+    connect(m_engine, &engine::MpvPlayerEngine::volumeChanged, this, [this](int vol) {
+        m_controlsBar->setVolume(vol);
+        syncMediaSession();
+    });
     connect(m_engine, &engine::MpvPlayerEngine::mutedChanged, this, [this](bool m) {
         m_controlsBar->setMuted(m);
         m_muteAct->setChecked(m);
+        syncMediaSession();
     });
-    connect(m_engine, &engine::MpvPlayerEngine::speedChanged, m_controlsBar,
-            &PlayerControlsBar::setSpeed);
+    connect(m_engine, &engine::MpvPlayerEngine::speedChanged, this, [this](double rate) {
+        m_controlsBar->setSpeed(rate);
+        syncMediaSession();
+    });
     connect(m_engine, &engine::MpvPlayerEngine::mediaLoaded, this, &MainWindow::onMediaLoaded);
     connect(m_engine, &engine::MpvPlayerEngine::gaplessTrackAdvanced, this, [this](const QString&) {
         saveCurrentResumePosition();
@@ -544,6 +606,7 @@ void MainWindow::applySavedSettings() {
     refreshDspBadges();
     refreshHeaderQueueLabel();
     applyLayoutMode();
+    syncMediaSession();
 }
 
 void MainWindow::applyShortcuts() {
@@ -641,6 +704,21 @@ void MainWindow::applyShortcuts() {
         m_engine->setAudioDelay(m_audioDelaySec);
         showToast(QStringLiteral("Audio delay: %1 s").arg(m_audioDelaySec, 0, 'f', 2));
     });
+
+    // OS hardware media keys (Qt::ApplicationShortcut)
+    auto bindMediaKey = [this](Qt::Key key, auto fn) {
+        auto* sc =
+            new QShortcut(QKeySequence(key), this, nullptr, nullptr, Qt::ApplicationShortcut);
+        connect(sc, &QShortcut::activated, this, fn);
+        m_dynamicShortcuts.push_back(sc);
+    };
+    bindMediaKey(Qt::Key_MediaTogglePlayPause, [this]() { m_engine->togglePlayPause(); });
+    bindMediaKey(Qt::Key_MediaPlay, [this]() { m_engine->play(); });
+    bindMediaKey(Qt::Key_MediaPause, [this]() { m_engine->pause(); });
+    bindMediaKey(Qt::Key_MediaStop, [this]() { m_engine->stop(); });
+    bindMediaKey(Qt::Key_MediaNext,
+                 [this]() { m_playlist->nextIndex(playlist::AdvanceReason::Manual); });
+    bindMediaKey(Qt::Key_MediaPrevious, [this]() { m_playlist->previousIndex(); });
 }
 
 void MainWindow::retranslateUi() {
@@ -839,6 +917,7 @@ void MainWindow::onMetadataChanged(const engine::MediaMetadata& meta) {
         m_controlsBar->setMediaInfo(title);
     }
     refreshDspBadges();
+    syncMediaSession();
 }
 
 void MainWindow::onTracksChanged(const QList<engine::TrackInfo>& tracks) {
@@ -1135,6 +1214,7 @@ void MainWindow::onShowEqualizer() {
             });
     dlg.exec();
     refreshDspBadges();
+    syncMediaSession();
 }
 
 void MainWindow::onShowVideoEffects() {
@@ -1239,6 +1319,32 @@ void MainWindow::applyLayoutMode() {
     } else {
         m_centralLayout->setContentsMargins(12, 8, 12, 10);
     }
+}
+
+void MainWindow::syncMediaSession() {
+    if (!m_mediaSession) {
+        return;
+    }
+    const auto meta = m_engine->metadata();
+    const auto item = m_playlist->currentItem();
+
+    platform::MediaSessionState s;
+    s.playbackState = m_engine->state();
+    s.title = !meta.title.isEmpty() ? meta.title : item.title;
+    s.artist = meta.artist;
+    s.album = meta.album;
+    s.positionSeconds = m_engine->position();
+    s.durationSeconds = m_engine->duration();
+    s.rate = m_engine->speed();
+    s.volume = m_engine->isMuted() ? 0.0 : static_cast<double>(m_engine->volume()) / 100.0;
+    s.shuffle = m_playlist->isShuffleEnabled();
+    s.repeatMode = m_playlist->repeatMode();
+    s.canPlay = (m_playlist->count() > 0 || !m_engine->currentSource().isEmpty());
+    s.canPause = s.canPlay;
+    s.canGoNext = (m_playlist->count() > 0);
+    s.canGoPrevious = (m_playlist->count() > 0);
+    s.canSeek = (meta.isSeekable && s.durationSeconds > 0.0);
+    m_mediaSession->updateState(s);
 }
 
 void MainWindow::onShowSettings() {
