@@ -1,0 +1,61 @@
+{
+  "skills": {
+    "cpp-coding-standards": {
+      "commit": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+      "computedHash": "324ceea2c562f3eff848d258ba84318caf1e353ccce862e85ab4275486e72f1e",
+      "skillPath": "skills/cpp-coding-standards/SKILL.md",
+      "source": "affaan-m/ECC",
+      "sourceType": "github"
+    },
+    "cpp-testing": {
+      "commit": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+      "computedHash": "09d2c32374ed6bdabede7a48b389ef8fc3f9e0b0dc2fa87deacd449fd9b7edf1",
+      "skillPath": "skills/cpp-testing/SKILL.md",
+      "source": "affaan-m/ECC",
+      "sourceType": "github"
+    },
+    "ffmpeg": {
+      "commit": "8938de198bd1c733e7db840b473dbf1078ff33c2",
+      "computedHash": "8eb6151a44cc631404ab9c718bbc8552f6422b3ea44292cf47fc5d04c770014f",
+      "skillPath": ".claude/skills/ffmpeg/SKILL.md",
+      "source": "digitalsamba/agent-video-toolkit",
+      "sourceType": "github"
+    },
+    "modern-cpp": {
+      "commit": "149d7b21f4067765b82e67029730b42d228ef4b4",
+      "computedHash": "33d005f91709c390b9bfe1da5fe5268307f04855afc967d5b7fb544f501b7425",
+      "skillPath": "plugins/modern-cpp/skills/modern-cpp/SKILL.md",
+      "source": "trailofbits/skills",
+      "sourceType": "github"
+    },
+    "qt-cmake-project": {
+      "commit": "6b14b705c2cda548cf7d40d0473320ffea5bb642",
+      "computedHash": "67af5e81ad606acd192030288f5f3cf442899e669fb921bed2dc50c7f42c6658",
+      "skillPath": "skills/qt-cmake-project/SKILL.md",
+      "source": "TheQtCompanyRnD/agent-skills",
+      "sourceType": "github"
+    },
+    "qt-cpp-review": {
+      "commit": "6b14b705c2cda548cf7d40d0473320ffea5bb642",
+      "computedHash": "1a24c3bb4bbb001b3afe315d0eb38d987f7840e01a5a302c1c12a4d7d434aaf4",
+      "skillPath": "skills/qt-cpp-review/SKILL.md",
+      "source": "TheQtCompanyRnD/agent-skills",
+      "sourceType": "github"
+    },
+    "qt-ui-design": {
+      "commit": "6b14b705c2cda548cf7d40d0473320ffea5bb642",
+      "computedHash": "c02290b0ce78e4fae27b7c514bc725508b6b6a0313a0ba28289b34f767c89c61",
+      "skillPath": "skills/qt-ui-design/SKILL.md",
+      "source": "TheQtCompanyRnD/agent-skills",
+      "sourceType": "github"
+    },
+    "yt-dlp": {
+      "commit": "7ea92082e15ea19dc3f82e7fa24e155ebe4f44d3",
+      "computedHash": "1771a6591d64e70766e61cc184844b710dd3823ee47dce6e2c73e1b428c1cf30",
+      "skillPath": "SKILL.md",
+      "source": "lwmxiaobei/yt-dlp-skill",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

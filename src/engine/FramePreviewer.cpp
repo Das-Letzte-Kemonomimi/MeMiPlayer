@@ -4,12 +4,22 @@
 #include <QStandardPaths>
 #include <QUrl>
 
+#include <chrono>
 #include <cmath>
 
 namespace memi::engine {
 
+using namespace std::chrono_literals;
+
 FramePreviewer::FramePreviewer(QObject* parent) : QObject(parent), m_cache(120) {
     m_ffmpegAvailable = !QStandardPaths::findExecutable(QStringLiteral("ffmpeg")).isEmpty();
+    m_debounceTimer.setSingleShot(true);
+    m_debounceTimer.setInterval(65ms);
+    connect(&m_debounceTimer, &QTimer::timeout, this, [this]() {
+        if (!m_process && m_queuedBucket >= 0) {
+            startNextRequest();
+        }
+    });
 }
 
 FramePreviewer::~FramePreviewer() {
@@ -20,10 +30,7 @@ FramePreviewer::~FramePreviewer() {
 }
 
 int FramePreviewer::bucketSeconds(double seconds) {
-    if (seconds < 0.0) {
-        return 0;
-    }
-    return static_cast<int>(std::floor(seconds));
+    return (seconds < 0.0) ? 0 : static_cast<int>(std::floor(seconds));
 }
 
 void FramePreviewer::setSource(const QString& source) {
@@ -33,6 +40,7 @@ void FramePreviewer::setSource(const QString& source) {
     m_source = source;
     clearCache();
     m_queuedBucket = -1;
+    m_debounceTimer.stop();
     if (m_process) {
         m_process->kill();
     }
@@ -47,7 +55,6 @@ void FramePreviewer::requestFrame(double seconds) {
         return;
     }
 
-    // Only extract hover thumbnails for local files to avoid double-fetching remote streams
     const QUrl url = QUrl::fromUserInput(m_source);
     const QString localPath = url.isLocalFile() ? url.toLocalFile() : m_source;
     if (!QFileInfo::exists(localPath)) {
@@ -55,14 +62,14 @@ void FramePreviewer::requestFrame(double seconds) {
     }
 
     const int bucket = bucketSeconds(seconds);
-    if (QImage* cached = m_cache.object(bucket)) {
+    if (const QImage* cached = m_cache.object(bucket)) {
         emit frameReady(bucket, *cached);
         return;
     }
 
     m_queuedBucket = bucket;
     if (!m_process) {
-        startNextRequest();
+        m_debounceTimer.start();
     }
 }
 
@@ -80,14 +87,19 @@ void FramePreviewer::startNextRequest() {
     auto* proc = new QProcess(this);
     m_process = proc;
 
-    const QStringList args{
+    // Input-side fast seek (-ss before -i) with audio/subtitle streams skipped (-an -sn)
+    const QStringList args = {
+        QStringLiteral("-nostdin"),
         QStringLiteral("-hide_banner"),
         QStringLiteral("-loglevel"),
         QStringLiteral("error"),
         QStringLiteral("-ss"),
         QString::number(m_activeBucket),
+        QStringLiteral("-noaccurate_seek"),
         QStringLiteral("-i"),
         localPath,
+        QStringLiteral("-an"),
+        QStringLiteral("-sn"),
         QStringLiteral("-frames:v"),
         QStringLiteral("1"),
         QStringLiteral("-vf"),

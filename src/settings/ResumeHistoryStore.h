@@ -19,15 +19,15 @@ class ResumeHistoryStore {
     explicit ResumeHistoryStore(QString storageFilePath = {});
 
     void load();
-    bool save() const;
+    [[nodiscard]] bool save() const;
 
     void recordPosition(const QString& source, double positionSeconds, double durationSeconds);
-    double savedPosition(const QString& source) const;
+    [[nodiscard]] double savedPosition(const QString& source) const;
     void clearEntry(const QString& source);
     void clearAll();
 
-    static bool isResumablePosition(double positionSeconds, double durationSeconds);
-    static QString defaultStoragePath();
+    [[nodiscard]] static bool isResumablePosition(double positionSeconds, double durationSeconds);
+    [[nodiscard]] static QString defaultStoragePath();
 
   private:
     QString m_storagePath;

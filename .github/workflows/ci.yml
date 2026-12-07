@@ -36,8 +36,10 @@ jobs:
           find . -name '*.sh' -not -path './build*' -print0 |
             xargs -0 -n1 bash -n
 
-      - name: Validate changelog.json
-        run: python3 scripts/changelog.py validate
+      - name: Validate changelog.json and licenses
+        run: |
+          python3 scripts/changelog.py validate
+          bash packaging/verify-licenses.sh
 
       - name: Check C++ formatting (clang-format)
         run: |
@@ -72,9 +74,145 @@ jobs:
       - name: Run CLI smoke test
         run: bash packaging/smoke-test.sh build/memiplayer
 
+  cpp-build-test-windows:
+    name: CMake Build, Tests & NSIS (Windows)
+    runs-on: windows-2022
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v5
+
+      - name: Setup Qt 6 (MSVC)
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.3'
+          host: 'windows'
+          target: 'desktop'
+          arch: 'win64_msvc2022_64'
+          install-deps: 'false'
+
+      - name: Setup MSVC developer environment
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Install libmpv dev SDK & generate MSVC import library
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $headers = @{ "Authorization" = "Bearer $env:GH_TOKEN"; "User-Agent" = "MeMiPlayer-CI" }
+          $rel = Invoke-RestMethod "https://api.github.com/repos/shinchiro/mpv-winbuild-cmake/releases/latest" -Headers $headers
+          $asset = $rel.assets | Where-Object { $_.name -like "mpv-dev-x86_64-*.7z" } | Select-Object -First 1
+          if (-not $asset) { throw "Could not find mpv-dev-x86_64 asset." }
+          curl.exe -fsSL -o mpv-dev.7z $asset.browser_download_url
+          7z x mpv-dev.7z -ompv-sdk -y | Out-Null
+
+          New-Item -ItemType Directory -Force -Path "mpv-sdk\lib" | Out-Null
+          # Remove MinGW import archive so CMake picks our MSVC .lib cleanly
+          Get-ChildItem -Path "mpv-sdk" -Recurse -Filter "*.dll.a" | Remove-Item -Force
+          $dll = Get-ChildItem -Path "mpv-sdk" -Recurse -Filter "*mpv*.dll" | Select-Object -First 1
+          if (-not $dll) { throw "Could not locate libmpv DLL inside mpv-sdk." }
+          $exports = dumpbin /EXPORTS $dll.FullName
+          $lines = @("LIBRARY $($dll.Name)", "EXPORTS")
+          foreach ($line in $exports) {
+            if ($line -match '^\s+\d+\s+[0-9A-Fa-f]+\s+[0-9A-Fa-f]+\s+(\S+)') {
+              $lines += "  $($Matches[1])"
+            }
+          }
+          $defPath = "mpv-sdk\lib\mpv.def"
+          $lines | Set-Content -Encoding ASCII $defPath
+          lib.exe "/def:$defPath" /machine:x64 "/out:mpv-sdk\lib\mpv.lib"
+          echo "MPV_DIR=$PWD\mpv-sdk" >> $env:GITHUB_ENV
+          echo "MPV_BIN_DIR=$($dll.DirectoryName)" >> $env:GITHUB_ENV
+
+      - name: Configure & Build (CMake)
+        shell: pwsh
+        run: |
+          cmake -B build-win -G "Visual Studio 17 2022" -A x64 -DCMAKE_BUILD_TYPE=Release -DMEMIPLAYER_BUILD_TESTS=ON "-DMPV_DIR=$env:MPV_DIR"
+          cmake --build build-win --config Release --parallel
+
+      - name: Stage runtime DLLs and run unit tests (CTest)
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "$env:WINDIR\System32\vulkan-1.dll")) {
+            curl.exe -fsSL -L -o vulkan-runtime.zip "https://sdk.lunarg.com/sdk/download/1.4.304.0/windows/vulkan-runtime-components.zip"
+            Expand-Archive -Path vulkan-runtime.zip -DestinationPath vulkan-rt -Force
+            $vkDll = Get-ChildItem -Path vulkan-rt -Recurse -Filter "vulkan-1.dll" | Where-Object { $_.Directory.Name -eq "x64" } | Select-Object -First 1
+            if (-not $vkDll) { throw "Failed to locate x64 vulkan-1.dll inside vulkan-runtime.zip" }
+            Copy-Item $vkDll.FullName "$env:WINDIR\System32\vulkan-1.dll" -Force
+          }
+          $qtBin = Join-Path $env:QT_ROOT_DIR "bin"
+          $env:PATH = "$env:MPV_BIN_DIR;$qtBin;$env:PATH"
+          Get-ChildItem -Path "mpv-sdk" -Recurse -Filter "*.dll" | Copy-Item -Destination "build-win\Release\" -Force
+          & (Join-Path $qtBin "windeployqt.exe") --release --no-translations --no-opengl-sw "build-win\Release\memiplayer.exe"
+          Copy-Item (Join-Path $qtBin "Qt6Test.dll") "build-win\Release\" -Force
+          $offscreenPlugin = Join-Path $env:QT_ROOT_DIR "plugins\platforms\qoffscreen.dll"
+          if (Test-Path $offscreenPlugin) {
+            Copy-Item $offscreenPlugin "build-win\Release\platforms\" -Force
+          }
+          $env:QT_QPA_PLATFORM = "offscreen"
+          ctest --test-dir build-win -C Release --output-on-failure
+
+      - name: Package ZIP & NSIS installer
+        shell: pwsh
+        run: |
+          Copy-Item "build-win\Release\memiplayer.exe" "build-win\memiplayer.exe" -Force
+          pwsh -File packaging\windows\build-windows.ps1 -BuildDir build-win -MpvBinDir "$env:MPV_BIN_DIR"
+
+      - name: Upload Windows artifacts
+        uses: actions/upload-artifact@v6
+        with:
+          name: memiplayer-windows-bundle
+          path: |
+            dist/*.zip
+            dist/*-setup.exe
+          if-no-files-found: error
+          retention-days: 3
+
+  cpp-build-test-macos:
+    name: CMake Build, Tests & DMG (macOS)
+    runs-on: macos-15
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v5
+
+      - name: Install Qt 6, libmpv & FFmpeg (Homebrew)
+        run: |
+          brew update
+          brew install qt@6 mpv ffmpeg ninja pkg-config
+
+      - name: Configure & Build (CMake)
+        run: |
+          QT_PREFIX="$(brew --prefix qt@6)"
+          MPV_PREFIX="$(brew --prefix mpv)"
+          cmake -B build-macos -G Ninja -DCMAKE_BUILD_TYPE=Release -DMEMIPLAYER_BUILD_TESTS=ON \
+            -DCMAKE_PREFIX_PATH="$QT_PREFIX;$MPV_PREFIX" \
+            -DCMAKE_LIBRARY_PATH="$MPV_PREFIX/lib"
+          cmake --build build-macos --parallel
+
+      - name: Run unit tests (CTest)
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: ctest --test-dir build-macos --output-on-failure
+
+      - name: Package .app & .dmg
+        run: |
+          export PATH="$(brew --prefix qt@6)/bin:$PATH"
+          bash packaging/macos/build-macos.sh build-macos
+
+      - name: Upload macOS DMG artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: memiplayer-macos-dmg
+          path: dist/*.dmg
+          if-no-files-found: error
+          retention-days: 3
+
   prune-caches:
     name: Prune Superseded Caches
-    needs: [lint-and-validate, cpp-build-test, build-dev-appimage, build-stable-release]
+    needs: [lint-and-validate, cpp-build-test, cpp-build-test-windows, cpp-build-test-macos, build-dev-appimage, build-stable-release]
     if: ${{ !cancelled() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -100,7 +238,7 @@ jobs:
 
   build-dev-appimage:
     name: Build Rolling Dev AppImage
-    if: github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/develop')
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/develop')
     runs-on: ubuntu-24.04
     timeout-minutes: 30
 
@@ -165,7 +303,7 @@ jobs:
   publish-dev-release:
     name: Publish Rolling Dev AppImage
     needs: [lint-and-validate, cpp-build-test, build-dev-appimage]
-    if: github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/develop')
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/develop')
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

@@ -4,7 +4,9 @@
 #include <QPointer>
 #include <QProcess>
 #include <QString>
+
 #include <array>
+#include <span>
 #include <vector>
 
 namespace memi::engine {
@@ -15,6 +17,7 @@ namespace memi::engine {
  */
 class AudioSpectrumExtractor final : public QObject {
     Q_OBJECT
+    Q_DISABLE_COPY_MOVE(AudioSpectrumExtractor)
 
   public:
     static constexpr int kBandCount = 32;
@@ -27,11 +30,12 @@ class AudioSpectrumExtractor final : public QObject {
 
     void loadSource(const QString& source);
     void clear();
-    bool hasSpectrum() const { return !m_frames.empty(); }
+    [[nodiscard]] bool hasSpectrum() const noexcept { return !m_frames.empty(); }
 
-    std::array<float, kBandCount> bandsAtTime(double seconds) const;
+    [[nodiscard]] std::array<float, kBandCount> bandsAtTime(double seconds) const;
 
-    static std::array<float, kBandCount> computeFftBands(const float* samples, int count);
+    [[nodiscard]] static std::array<float, kBandCount>
+    computeFftBands(std::span<const float> samples);
 
   signals:
     void spectrumReady();

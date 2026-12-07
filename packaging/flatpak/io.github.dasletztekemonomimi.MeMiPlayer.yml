@@ -1,0 +1,25 @@
+app-id: io.github.dasletztekemonomimi.MeMiPlayer
+runtime: org.kde.Platform
+runtime-version: '6.7'
+sdk: org.kde.Sdk
+command: memiplayer
+finish-args:
+  - --share=ipc
+  - --share=network
+  - --socket=fallback-x11
+  - --socket=wayland
+  - --socket=pulseaudio
+  - --device=dri
+  - --filesystem=xdg-videos:ro
+  - --filesystem=xdg-music:ro
+  - --filesystem=xdg-pictures:rw
+  - --own-name=org.mpris.MediaPlayer2.memiplayer
+modules:
+  - name: memiplayer
+    buildsystem: cmake-ninja
+    config-opts:
+      - -DCMAKE_BUILD_TYPE=Release
+      - -DMEMIPLAYER_BUILD_TESTS=OFF
+    sources:
+      - type: dir
+        path: ../..

@@ -13,15 +13,16 @@ namespace memi::settings {
  */
 class I18nManager final : public QObject {
     Q_OBJECT
+    Q_DISABLE_COPY_MOVE(I18nManager)
 
   public:
-    explicit I18nManager(AppLanguage initialLang = AppLanguage::Polish, QObject* parent = nullptr);
+    explicit I18nManager(AppLanguage initialLang = AppLanguage::English, QObject* parent = nullptr);
 
-    AppLanguage language() const { return m_language; }
+    [[nodiscard]] AppLanguage language() const noexcept { return m_language; }
     void setLanguage(AppLanguage lang);
 
-    QString trKey(const QString& key) const;
-    static QStringList allKeys();
+    [[nodiscard]] QString trKey(const QString& key) const;
+    [[nodiscard]] static QStringList allKeys();
 
   signals:
     void languageChanged(memi::settings::AppLanguage lang);
@@ -30,7 +31,7 @@ class I18nManager final : public QObject {
     static const QHash<QString, QString>& polishTable();
     static const QHash<QString, QString>& englishTable();
 
-    AppLanguage m_language = AppLanguage::Polish;
+    AppLanguage m_language = AppLanguage::English;
 };
 
 } // namespace memi::settings

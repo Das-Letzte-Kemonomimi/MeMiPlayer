@@ -14,11 +14,12 @@
 namespace memi::ui {
 
 /**
- * @brief Bottom transport bar containing seek slider, playback buttons, speed, volume, and view
- * toggles.
+ * @brief Auralune-style bottom player deck with media/DSP status chips, seek bar, and transport
+ * controls.
  */
 class PlayerControlsBar final : public QWidget {
     Q_OBJECT
+    Q_DISABLE_COPY_MOVE(PlayerControlsBar)
 
   public:
     explicit PlayerControlsBar(settings::I18nManager* i18n, QWidget* parent = nullptr);
@@ -34,7 +35,11 @@ class PlayerControlsBar final : public QWidget {
     void setRepeatMode(playlist::RepeatMode mode);
     void setPlaylistVisible(bool visible);
     void setMiniMode(bool mini);
+    void setPipMode(bool pip);
     void setAlwaysOnTop(bool onTop);
+    void setAbLoopState(bool hasA, bool hasB, const QString& summary = {});
+    void setMediaInfo(const QString& title, const QString& detailTag = {});
+    void setDspStatus(bool eqActive, bool compActive, bool normActive, const QString& hwLabel);
     void retranslate();
 
   signals:
@@ -49,13 +54,25 @@ class PlayerControlsBar final : public QWidget {
     void speedSelected(double rate);
     void shuffleToggled();
     void repeatCycled();
+    void equalizerClicked();
+    void videoEffectsClicked();
+    void abLoopClicked();
+    void exportClipClicked();
+    void convertClicked();
     void playlistToggled();
     void miniPlayerToggled();
+    void pipToggled();
     void alwaysOnTopToggled();
     void fullscreenToggled();
 
   private:
     settings::I18nManager* m_i18n = nullptr;
+
+    QWidget* m_infoRowWidget = nullptr;
+    QLabel* m_mediaTitleLabel = nullptr;
+    QLabel* m_statePill = nullptr;
+    QLabel* m_hwPill = nullptr;
+    QLabel* m_dspPill = nullptr;
 
     SeekPreviewSlider* m_seekSlider = nullptr;
     QLabel* m_timeLabel = nullptr;
@@ -72,13 +89,20 @@ class PlayerControlsBar final : public QWidget {
     QSlider* m_volumeSlider = nullptr;
     QLabel* m_volumeLabel = nullptr;
 
+    QToolButton* m_eqBtn = nullptr;
+    QToolButton* m_fxBtn = nullptr;
+    QToolButton* m_abBtn = nullptr;
+    QToolButton* m_clipBtn = nullptr;
+    QToolButton* m_convertBtn = nullptr;
     QToolButton* m_playlistBtn = nullptr;
     QToolButton* m_onTopBtn = nullptr;
     QToolButton* m_miniBtn = nullptr;
+    QToolButton* m_pipBtn = nullptr;
     QToolButton* m_fullscreenBtn = nullptr;
 
     engine::PlaybackState m_state = engine::PlaybackState::Stopped;
     playlist::RepeatMode m_repeatMode = playlist::RepeatMode::Off;
+    QString m_mediaTitle;
     bool m_muted = false;
     bool m_miniMode = false;
 };

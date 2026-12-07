@@ -5,8 +5,10 @@
 #include "engine/FramePreviewer.h"
 #include "engine/MpvPlayerEngine.h"
 #include "engine/VideoWidget.h"
+#include "platform/MediaSessionBridge.h"
 #include "playlist/PlaylistManager.h"
 #include "settings/AppSettings.h"
+#include "settings/AppUpdater.h"
 #include "settings/I18nManager.h"
 #include "settings/ResumeHistoryStore.h"
 #include "settings/ShortcutManager.h"
@@ -15,25 +17,49 @@
 #include "ui/PlaylistPanel.h"
 
 #include <QAction>
+#include <QFrame>
 #include <QLabel>
 #include <QMainWindow>
 #include <QMenu>
+#include <QResizeEvent>
 #include <QShortcut>
 #include <QSplitter>
 #include <QStackedWidget>
 #include <QTimer>
+#include <QToolButton>
+#include <QVBoxLayout>
+
+#include <cstdint>
+#include <optional>
 
 namespace memi::ui {
 
+enum class OpenMode : uint8_t {
+    Replace = 0,
+    Enqueue,
+};
+
+enum class ResumePolicy : uint8_t {
+    AllowResume = 0,
+    SkipResume,
+};
+
+enum class ToastLevel : uint8_t {
+    Info = 0,
+    Error,
+};
+
 class MainWindow final : public QMainWindow {
     Q_OBJECT
+    Q_DISABLE_COPY_MOVE(MainWindow)
 
   public:
     explicit MainWindow(const app::CliOptions& cliOpts, QWidget* parent = nullptr);
     ~MainWindow() override;
 
   public slots:
-    void openSources(const QStringList& sources, bool enqueue, bool noResume = false);
+    void openSources(const QStringList& sources, OpenMode openMode = OpenMode::Replace,
+                     ResumePolicy resumePolicy = ResumePolicy::AllowResume);
 
   protected:
     void closeEvent(QCloseEvent* event) override;
@@ -41,6 +67,7 @@ class MainWindow final : public QMainWindow {
     void dropEvent(QDropEvent* event) override;
     void mouseMoveEvent(QMouseEvent* event) override;
     void keyPressEvent(QKeyEvent* event) override;
+    void resizeEvent(QResizeEvent* event) override;
 
   private slots:
     void onOpenFiles();
@@ -53,6 +80,12 @@ class MainWindow final : public QMainWindow {
     void onToggleFullscreen();
     void onToggleAlwaysOnTop();
     void onToggleMiniPlayer();
+    void onTogglePictureInPicture();
+    void onSetLoopA();
+    void onSetLoopB();
+    void onClearAbLoop();
+    void onCycleAbLoop();
+    void onExportAbClip();
     void onTogglePlaylist();
     void onToggleVisualizer();
     void onShowEqualizer();
@@ -60,6 +93,8 @@ class MainWindow final : public QMainWindow {
     void onShowSubtitleSettings();
     void onShowConvertDialog();
     void onShowSettings();
+    void onShowUpdates();
+    void onShowFormats();
     void onShowAbout();
 
     void onContextMenuRequested(const QPoint& globalPos);
@@ -67,7 +102,7 @@ class MainWindow final : public QMainWindow {
     void onMetadataChanged(const engine::MediaMetadata& meta);
     void onTracksChanged(const QList<engine::TrackInfo>& tracks);
     void onChaptersChanged(const QList<engine::ChapterInfo>& chapters);
-    void onEndOfFileReached(bool byError);
+    void onEndOfFileReached(memi::engine::EndOfFileStatus status);
     void onEngineError(const QString& msg);
     void onCurrentPlaylistItemChanged(int index, const playlist::MediaItem& item);
 
@@ -81,19 +116,41 @@ class MainWindow final : public QMainWindow {
     void rebuildRecentMenu();
     void updateWindowTitle();
     void updateViewportMode();
-    void showToast(const QString& message, bool isError = false);
+    void showToast(const QString& message, ToastLevel level = ToastLevel::Info);
     void saveCurrentResumePosition();
     void setWindowOnTopFlag(bool onTop);
+    void openSettingsAtTab(int tabIndex);
+    void refreshUpdateButton();
+    void refreshBranding();
+    void refreshDspBadges();
+    void refreshHeaderQueueLabel();
+    void applyLayoutMode();
+    void syncMediaSession();
+    void syncNextGaplessTrack();
 
     settings::AppSettings* m_settings = nullptr;
     settings::ResumeHistoryStore m_resumeStore;
     settings::ShortcutManager* m_shortcuts = nullptr;
     settings::I18nManager* m_i18n = nullptr;
+    settings::AppUpdater* m_updater = nullptr;
+    platform::MediaSessionBridge* m_mediaSession = nullptr;
 
     engine::MpvPlayerEngine* m_engine = nullptr;
     engine::FramePreviewer* m_framePreviewer = nullptr;
     engine::AudioSpectrumExtractor* m_spectrumExtractor = nullptr;
     playlist::PlaylistManager* m_playlist = nullptr;
+
+    QVBoxLayout* m_centralLayout = nullptr;
+    QFrame* m_topHeaderCard = nullptr;
+    QToolButton* m_navNowPlayingBtn = nullptr;
+    QToolButton* m_navEqBtn = nullptr;
+    QToolButton* m_navFxBtn = nullptr;
+    QToolButton* m_navConvertBtn = nullptr;
+    QToolButton* m_navQueueBtn = nullptr;
+    QToolButton* m_navOpenBtn = nullptr;
+    QToolButton* m_navFullscreenBtn = nullptr;
+    QToolButton* m_navMiniBtn = nullptr;
+    QToolButton* m_navSettingsBtn = nullptr;
 
     QSplitter* m_splitter = nullptr;
     QStackedWidget* m_viewportStack = nullptr;
@@ -144,6 +201,11 @@ class MainWindow final : public QMainWindow {
     QAction* m_fullscreenAct = nullptr;
     QAction* m_onTopAct = nullptr;
     QAction* m_miniAct = nullptr;
+    QAction* m_pipAct = nullptr;
+    QAction* m_abSetAAct = nullptr;
+    QAction* m_abSetBAct = nullptr;
+    QAction* m_abClearAct = nullptr;
+    QAction* m_exportClipAct = nullptr;
     QAction* m_screenshotAct = nullptr;
     QAction* m_loadSubAct = nullptr;
     QAction* m_subSettingsAct = nullptr;
@@ -153,7 +215,14 @@ class MainWindow final : public QMainWindow {
     QAction* m_savePlaylistAct = nullptr;
     QAction* m_clearPlaylistAct = nullptr;
     QAction* m_settingsAct = nullptr;
+    QAction* m_formatsAct = nullptr;
+    QAction* m_checkUpdatesAct = nullptr;
     QAction* m_aboutAct = nullptr;
+    QLabel* m_versionBadge = nullptr;
+    QLabel* m_devBadge = nullptr;
+    QLabel* m_brandIconLbl = nullptr;
+    QLabel* m_brandTitleLbl = nullptr;
+    QToolButton* m_updateBtn = nullptr;
     QAction* m_themeDarkAct = nullptr;
     QAction* m_themeLightAct = nullptr;
     QAction* m_langPlAct = nullptr;
@@ -163,12 +232,19 @@ class MainWindow final : public QMainWindow {
 
     bool m_isFullscreen = false;
     bool m_isMiniPlayer = false;
+    bool m_isPipMode = false;
     bool m_isAlwaysOnTop = false;
     bool m_forceVisualizer = false;
     bool m_noResumeNextLoad = false;
+    bool m_suppressNextEngineLoad = false;
     double m_audioDelaySec = 0.0;
+    std::optional<double> m_loopA;
+    std::optional<double> m_loopB;
     QByteArray m_preMiniGeometry;
     bool m_preMiniPlaylistVisible = true;
+    QByteArray m_prePipGeometry;
+    bool m_prePipPlaylistVisible = true;
+    QString m_spectrumSource;
 };
 
 } // namespace memi::ui

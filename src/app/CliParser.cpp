@@ -2,6 +2,21 @@
 
 namespace memi::app {
 
+namespace {
+
+[[nodiscard]] std::optional<settings::AppLanguage> parseLangCode(const QString& raw) {
+    const QString val = raw.toLower();
+    if (val == QStringLiteral("pl")) {
+        return settings::AppLanguage::Polish;
+    }
+    if (val == QStringLiteral("en")) {
+        return settings::AppLanguage::English;
+    }
+    return std::nullopt;
+}
+
+} // namespace
+
 CliOptions CliParser::parse(const QStringList& arguments) {
     CliOptions opts;
     bool positionalOnly = false;
@@ -32,19 +47,21 @@ CliOptions CliParser::parse(const QStringList& arguments) {
                 opts.errorMessage = QStringLiteral("Missing value for --lang (expected pl or en).");
                 return opts;
             }
-            const QString val = arguments[++i].toLower();
-            if (val != QStringLiteral("pl") && val != QStringLiteral("en")) {
+            const QString val = arguments[++i];
+            const auto lang = parseLangCode(val);
+            if (!lang) {
                 opts.errorMessage = QStringLiteral("Unsupported language: %1").arg(val);
                 return opts;
             }
-            opts.languageOverride = val;
+            opts.languageOverride = *lang;
         } else if (arg.startsWith(QStringLiteral("--lang="))) {
-            const QString val = arg.mid(7).toLower();
-            if (val != QStringLiteral("pl") && val != QStringLiteral("en")) {
+            const QString val = arg.mid(7);
+            const auto lang = parseLangCode(val);
+            if (!lang) {
                 opts.errorMessage = QStringLiteral("Unsupported language: %1").arg(val);
                 return opts;
             }
-            opts.languageOverride = val;
+            opts.languageOverride = *lang;
         } else if (arg.startsWith(QLatin1Char('-')) && arg.size() > 1) {
             opts.errorMessage = QStringLiteral("Unknown option: %1").arg(arg);
             return opts;

@@ -14,12 +14,13 @@ namespace memi::ui {
 
 class EqualizerDialog final : public QDialog {
     Q_OBJECT
+    Q_DISABLE_COPY_MOVE(EqualizerDialog)
 
   public:
     EqualizerDialog(const engine::AudioEqualizerSettings& initial, settings::I18nManager* i18n,
                     QWidget* parent = nullptr);
 
-    engine::AudioEqualizerSettings settings() const;
+    [[nodiscard]] engine::AudioEqualizerSettings settings() const;
 
   signals:
     void settingsChanged(const memi::engine::AudioEqualizerSettings& settings);
@@ -30,7 +31,11 @@ class EqualizerDialog final : public QDialog {
 
     settings::I18nManager* m_i18n = nullptr;
     QCheckBox* m_enableCheck = nullptr;
-    QCheckBox* m_normalizeCheck = nullptr;
+    QComboBox* m_normCombo = nullptr;
+    QComboBox* m_replayGainCombo = nullptr;
+    QCheckBox* m_compressorCheck = nullptr;
+    QSlider* m_compressorSlider = nullptr;
+    QLabel* m_compressorValLbl = nullptr;
     QComboBox* m_presetCombo = nullptr;
     std::array<QSlider*, 10> m_sliders{};
     std::array<QLabel*, 10> m_dbLabels{};

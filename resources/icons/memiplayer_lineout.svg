@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="neonLine" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#b163ff"/>
+      <stop offset="50%" stop-color="#06b6d4"/>
+      <stop offset="100%" stop-color="#10b981"/>
+    </linearGradient>
+  </defs>
+  <rect x="14" y="14" width="228" height="228" rx="48" fill="#0b0d18" stroke="url(#neonLine)" stroke-width="6"/>
+  <!-- Left equalizer bars (line-art) -->
+  <rect x="38" y="114" width="10" height="28" rx="5" fill="none" stroke="url(#neonLine)" stroke-width="4.5"/>
+  <rect x="56" y="96" width="10" height="64" rx="5" fill="none" stroke="url(#neonLine)" stroke-width="4.5"/>
+  <rect x="74" y="80" width="10" height="96" rx="5" fill="none" stroke="url(#neonLine)" stroke-width="4.5"/>
+  <!-- Hollow Neon Play Emblem (matching uploaded silhouette) -->
+  <path d="M98 66 C98 54 109 48 120 54 L164 80 C172 85 176 92 176 102 L176 154 C176 164 172 171 164 176 L120 202 C109 208 98 202 98 190 Z"
+        fill="none" stroke="url(#neonLine)" stroke-width="7" stroke-linejoin="round"/>
+  <polygon points="122,98 156,128 122,158" fill="none" stroke="url(#neonLine)" stroke-width="6.5" stroke-linejoin="round"/>
+  <!-- Right equalizer bars (line-art) -->
+  <rect x="188" y="82" width="10" height="92" rx="5" fill="none" stroke="url(#neonLine)" stroke-width="4.5"/>
+  <rect x="206" y="98" width="10" height="60" rx="5" fill="none" stroke="url(#neonLine)" stroke-width="4.5"/>
+</svg>

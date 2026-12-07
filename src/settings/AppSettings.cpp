@@ -19,6 +19,9 @@ AppSettings::AppSettings(const QString& iniFilePath, QObject* parent)
     : QObject(parent), m_settings(std::make_unique<QSettings>(iniFilePath, QSettings::IniFormat)) {}
 
 ThemeMode AppSettings::theme() const {
+    if (themePreset() == ThemePreset::CrystalLight) {
+        return ThemeMode::Light;
+    }
     return m_settings->value(QStringLiteral("ui/theme"), QStringLiteral("dark")).toString() ==
                    QStringLiteral("light")
                ? ThemeMode::Light
@@ -29,12 +32,71 @@ void AppSettings::setTheme(ThemeMode mode) {
     m_settings->setValue(QStringLiteral("ui/theme"), mode == ThemeMode::Light
                                                          ? QStringLiteral("light")
                                                          : QStringLiteral("dark"));
+    if (mode == ThemeMode::Light) {
+        m_settings->setValue(QStringLiteral("ui/theme_preset"),
+                             static_cast<int>(ThemePreset::CrystalLight));
+    } else if (themePreset() == ThemePreset::CrystalLight) {
+        m_settings->setValue(QStringLiteral("ui/theme_preset"),
+                             static_cast<int>(ThemePreset::CyberKitsune));
+    }
+}
+
+ThemePreset AppSettings::themePreset() const {
+    const QVariant raw = m_settings->value(QStringLiteral("ui/theme_preset"));
+    if (raw.isValid()) {
+        const int idx = raw.toInt();
+        if (idx >= 0 && idx <= static_cast<int>(ThemePreset::CrystalLight)) {
+            return static_cast<ThemePreset>(idx);
+        }
+    }
+    return m_settings->value(QStringLiteral("ui/theme"), QStringLiteral("dark")).toString() ==
+                   QStringLiteral("light")
+               ? ThemePreset::CrystalLight
+               : ThemePreset::CyberKitsune;
+}
+
+void AppSettings::setThemePreset(ThemePreset preset) {
+    m_settings->setValue(QStringLiteral("ui/theme_preset"), static_cast<int>(preset));
+    m_settings->setValue(QStringLiteral("ui/theme"), preset == ThemePreset::CrystalLight
+                                                         ? QStringLiteral("light")
+                                                         : QStringLiteral("dark"));
+}
+
+UiLayoutMode AppSettings::layoutMode() const {
+    return m_settings->value(QStringLiteral("ui/layout_mode"), QStringLiteral("wide")).toString() ==
+                   QStringLiteral("centered")
+               ? UiLayoutMode::Centered
+               : UiLayoutMode::Wide;
+}
+
+void AppSettings::setLayoutMode(UiLayoutMode mode) {
+    m_settings->setValue(QStringLiteral("ui/layout_mode"), mode == UiLayoutMode::Centered
+                                                               ? QStringLiteral("centered")
+                                                               : QStringLiteral("wide"));
+}
+
+AppIconStyle AppSettings::iconStyle() const {
+    return m_settings->value(QStringLiteral("ui/icon_style"), QStringLiteral("lineout"))
+                       .toString() == QStringLiteral("glow")
+               ? AppIconStyle::NeonGlow
+               : AppIconStyle::LineArt;
+}
+
+void AppSettings::setIconStyle(AppIconStyle style) {
+    m_settings->setValue(QStringLiteral("ui/icon_style"), style == AppIconStyle::NeonGlow
+                                                              ? QStringLiteral("glow")
+                                                              : QStringLiteral("lineout"));
+}
+
+QString AppSettings::iconResourcePath(AppIconStyle style) {
+    return (style == AppIconStyle::NeonGlow) ? QStringLiteral(":/icons/memiplayer_glow.png")
+                                             : QStringLiteral(":/icons/memiplayer_lineout.svg");
 }
 
 AppLanguage AppSettings::language() const {
     const QString code =
-        m_settings->value(QStringLiteral("ui/language"), QStringLiteral("pl")).toString();
-    return code == QStringLiteral("en") ? AppLanguage::English : AppLanguage::Polish;
+        m_settings->value(QStringLiteral("ui/language"), QStringLiteral("en")).toString();
+    return code == QStringLiteral("pl") ? AppLanguage::Polish : AppLanguage::English;
 }
 
 void AppSettings::setLanguage(AppLanguage lang) {
@@ -44,11 +106,11 @@ void AppSettings::setLanguage(AppLanguage lang) {
 }
 
 int AppSettings::volume() const {
-    return std::clamp(m_settings->value(QStringLiteral("playback/volume"), 100).toInt(), 0, 150);
+    return (std::clamp)(m_settings->value(QStringLiteral("playback/volume"), 100).toInt(), 0, 150);
 }
 
 void AppSettings::setVolume(int volume) {
-    m_settings->setValue(QStringLiteral("playback/volume"), std::clamp(volume, 0, 150));
+    m_settings->setValue(QStringLiteral("playback/volume"), (std::clamp)(volume, 0, 150));
 }
 
 bool AppSettings::isMuted() const {
@@ -60,12 +122,12 @@ void AppSettings::setMuted(bool muted) {
 }
 
 double AppSettings::speed() const {
-    return std::clamp(m_settings->value(QStringLiteral("playback/speed"), 1.0).toDouble(), 0.25,
-                      4.0);
+    return (std::clamp)(m_settings->value(QStringLiteral("playback/speed"), 1.0).toDouble(), 0.25,
+                        4.0);
 }
 
 void AppSettings::setSpeed(double speed) {
-    m_settings->setValue(QStringLiteral("playback/speed"), std::clamp(speed, 0.25, 4.0));
+    m_settings->setValue(QStringLiteral("playback/speed"), (std::clamp)(speed, 0.25, 4.0));
 }
 
 engine::HwAccelMode AppSettings::hwAccelMode() const {
@@ -94,6 +156,14 @@ bool AppSettings::resumePlaybackEnabled() const {
 
 void AppSettings::setResumePlaybackEnabled(bool enabled) {
     m_settings->setValue(QStringLiteral("playback/resume_enabled"), enabled);
+}
+
+bool AppSettings::gaplessPlaybackEnabled() const {
+    return m_settings->value(QStringLiteral("playback/gapless_enabled"), true).toBool();
+}
+
+void AppSettings::setGaplessPlaybackEnabled(bool enabled) {
+    m_settings->setValue(QStringLiteral("playback/gapless_enabled"), enabled);
 }
 
 bool AppSettings::audioVisualizerEnabled() const {
@@ -133,8 +203,16 @@ engine::VideoFilterSettings AppSettings::videoFilters() const {
     f.contrast = m_settings->value(QStringLiteral("video/contrast"), 0).toInt();
     f.saturation = m_settings->value(QStringLiteral("video/saturation"), 0).toInt();
     f.deinterlace = m_settings->value(QStringLiteral("video/deinterlace"), false).toBool();
-    f.aspectRatio =
-        m_settings->value(QStringLiteral("video/aspect_ratio"), QStringLiteral("auto")).toString();
+    f.aspectRatio = engine::aspectRatioFromString(
+        m_settings->value(QStringLiteral("video/aspect_ratio"), QStringLiteral("auto")).toString());
+    const int rot = m_settings->value(QStringLiteral("video/rotation_deg"), 0).toInt();
+    f.rotationDeg = (rot == 90 || rot == 180 || rot == 270) ? rot : 0;
+    f.zoomPercent =
+        (std::clamp)(m_settings->value(QStringLiteral("video/zoom_percent"), 0).toInt(), -50, 150);
+    const int tm = m_settings->value(QStringLiteral("video/tone_mapping"), 0).toInt();
+    f.toneMapping = (tm >= 0 && tm <= static_cast<int>(engine::ToneMappingMode::Clip))
+                        ? static_cast<engine::ToneMappingMode>(tm)
+                        : engine::ToneMappingMode::Auto;
     return f;
 }
 
@@ -143,13 +221,33 @@ void AppSettings::setVideoFilters(const engine::VideoFilterSettings& filters) {
     m_settings->setValue(QStringLiteral("video/contrast"), filters.contrast);
     m_settings->setValue(QStringLiteral("video/saturation"), filters.saturation);
     m_settings->setValue(QStringLiteral("video/deinterlace"), filters.deinterlace);
-    m_settings->setValue(QStringLiteral("video/aspect_ratio"), filters.aspectRatio);
+    m_settings->setValue(QStringLiteral("video/aspect_ratio"),
+                         engine::aspectRatioToString(filters.aspectRatio));
+    m_settings->setValue(QStringLiteral("video/rotation_deg"), filters.rotationDeg);
+    m_settings->setValue(QStringLiteral("video/zoom_percent"),
+                         (std::clamp)(filters.zoomPercent, -50, 150));
+    m_settings->setValue(QStringLiteral("video/tone_mapping"),
+                         static_cast<int>(filters.toneMapping));
 }
 
 engine::AudioEqualizerSettings AppSettings::audioEqualizer() const {
     engine::AudioEqualizerSettings eq;
     eq.enabled = m_settings->value(QStringLiteral("audio/eq_enabled"), false).toBool();
     eq.normalize = m_settings->value(QStringLiteral("audio/normalize"), false).toBool();
+    const int nm =
+        m_settings->value(QStringLiteral("audio/norm_mode"), eq.normalize ? 1 : 0).toInt();
+    eq.normMode = (nm >= 0 && nm <= static_cast<int>(engine::AudioNormMode::LoudnormEbuR128))
+                      ? static_cast<engine::AudioNormMode>(nm)
+                      : engine::AudioNormMode::Off;
+    eq.normalize = (eq.normMode != engine::AudioNormMode::Off);
+    const int rg = m_settings->value(QStringLiteral("audio/replaygain"), 0).toInt();
+    eq.replayGain = (rg >= 0 && rg <= static_cast<int>(engine::ReplayGainMode::Album))
+                        ? static_cast<engine::ReplayGainMode>(rg)
+                        : engine::ReplayGainMode::Off;
+    eq.compressorEnabled =
+        m_settings->value(QStringLiteral("audio/compressor_enabled"), false).toBool();
+    const int val = m_settings->value(QStringLiteral("audio/compressor_strength"), 50).toInt();
+    eq.compressorStrength = (std::clamp)(val, 0, 100);
     for (size_t i = 0; i < eq.bandGainsDb.size(); ++i) {
         eq.bandGainsDb[i] =
             m_settings->value(QStringLiteral("audio/eq_band_%1").arg(i), 0.0).toDouble();
@@ -159,7 +257,13 @@ engine::AudioEqualizerSettings AppSettings::audioEqualizer() const {
 
 void AppSettings::setAudioEqualizer(const engine::AudioEqualizerSettings& eq) {
     m_settings->setValue(QStringLiteral("audio/eq_enabled"), eq.enabled);
-    m_settings->setValue(QStringLiteral("audio/normalize"), eq.normalize);
+    m_settings->setValue(QStringLiteral("audio/normalize"),
+                         eq.normalize || eq.normMode != engine::AudioNormMode::Off);
+    m_settings->setValue(QStringLiteral("audio/norm_mode"), static_cast<int>(eq.normMode));
+    m_settings->setValue(QStringLiteral("audio/replaygain"), static_cast<int>(eq.replayGain));
+    m_settings->setValue(QStringLiteral("audio/compressor_enabled"), eq.compressorEnabled);
+    m_settings->setValue(QStringLiteral("audio/compressor_strength"),
+                         (std::clamp)(eq.compressorStrength, 0, 100));
     for (size_t i = 0; i < eq.bandGainsDb.size(); ++i) {
         m_settings->setValue(QStringLiteral("audio/eq_band_%1").arg(i), eq.bandGainsDb[i]);
     }
@@ -213,6 +317,38 @@ QByteArray AppSettings::mainWindowGeometry() const {
 
 void AppSettings::setMainWindowGeometry(const QByteArray& geometry) {
     m_settings->setValue(QStringLiteral("ui/window_geometry"), geometry);
+}
+
+bool AppSettings::autoUpdateCheckEnabled() const {
+    return m_settings->value(QStringLiteral("updates/auto_check"), true).toBool();
+}
+
+void AppSettings::setAutoUpdateCheckEnabled(bool enabled) {
+    m_settings->setValue(QStringLiteral("updates/auto_check"), enabled);
+}
+
+qint64 AppSettings::lastUpdateCheckUnix() const {
+    return m_settings->value(QStringLiteral("updates/last_checked_unix"), 0).toLongLong();
+}
+
+void AppSettings::setLastUpdateCheckUnix(qint64 timestamp) {
+    m_settings->setValue(QStringLiteral("updates/last_checked_unix"), timestamp);
+}
+
+QString AppSettings::skippedUpdateVersion() const {
+    return m_settings->value(QStringLiteral("updates/skipped_version")).toString();
+}
+
+void AppSettings::setSkippedUpdateVersion(const QString& version) {
+    m_settings->setValue(QStringLiteral("updates/skipped_version"), version);
+}
+
+QString AppSettings::cachedUpdateJson() const {
+    return m_settings->value(QStringLiteral("updates/cached_result")).toString();
+}
+
+void AppSettings::setCachedUpdateJson(const QString& json) {
+    m_settings->setValue(QStringLiteral("updates/cached_result"), json);
 }
 
 void AppSettings::sync() {

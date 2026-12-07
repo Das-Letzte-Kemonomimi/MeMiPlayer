@@ -8,6 +8,8 @@
 #include <QList>
 #include <QSlider>
 
+#include <memory>
+
 namespace memi::ui {
 
 /**
@@ -15,10 +17,11 @@ namespace memi::ui {
  */
 class SeekPreviewSlider final : public QSlider {
     Q_OBJECT
+    Q_DISABLE_COPY_MOVE(SeekPreviewSlider)
 
   public:
     explicit SeekPreviewSlider(QWidget* parent = nullptr);
-    ~SeekPreviewSlider() override;
+    ~SeekPreviewSlider() override = default;
 
     void setDurationSeconds(double duration);
     void setChapters(const QList<engine::ChapterInfo>& chapters);
@@ -36,15 +39,15 @@ class SeekPreviewSlider final : public QSlider {
     void leaveEvent(QEvent* event) override;
 
   private:
-    double valueToSeconds(int val) const;
-    double xToSeconds(int x) const;
+    [[nodiscard]] double valueToSeconds(int val) const;
+    [[nodiscard]] double xToSeconds(int x) const;
     void updatePopup(int mouseX, double seconds);
 
     double m_durationSeconds = 0.0;
     QList<engine::ChapterInfo> m_chapters;
     bool m_dragging = false;
 
-    QFrame* m_popup = nullptr;
+    std::unique_ptr<QFrame> m_popup;
     QLabel* m_thumbLabel = nullptr;
     QLabel* m_timeLabel = nullptr;
     int m_lastHoverBucket = -1;

@@ -14,6 +14,7 @@ namespace memi::ui {
 
 class SubtitleSettingsDialog final : public QDialog {
     Q_OBJECT
+    Q_DISABLE_COPY_MOVE(SubtitleSettingsDialog)
 
   public:
     SubtitleSettingsDialog(const engine::SubtitleSettings& initial, double initialAudioDelaySec,

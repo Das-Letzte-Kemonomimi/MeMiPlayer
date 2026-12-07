@@ -1,0 +1,23 @@
+MeMiPlayer — Third-Party Software Notice
+
+MeMiPlayer is licensed under the GNU General Public License v3.0 or later (see LICENSE).
+
+This software incorporates or interfaces dynamically at runtime with the following third-party projects:
+
+1. Qt 6 (Core, Gui, Widgets, OpenGLWidgets, Network, Svg, Test)
+   Copyright (C) The Qt Company Ltd. and contributors
+   License: GNU LGPL v3.0 / GNU GPL v3.0
+
+2. libmpv (mpv)
+   Copyright (C) mpv developers
+   License: GNU GPL v2.0+ / GNU LGPL v2.1+
+
+3. FFmpeg (libavcodec, libavformat, libswscale, libswresample, ffmpeg CLI)
+   Copyright (C) FFmpeg developers
+   License: GNU LGPL v2.1+ or GNU GPL v2.0+/v3.0 (depending on distributor build flags; never --enable-nonfree)
+
+4. yt-dlp (optional external streaming resolver invoked out-of-process)
+   License: The Unlicense
+
+Legal notice for optical disc playback (dvd://, bd://):
+MeMiPlayer does not ship CSS/AACS circumvention keys. Optical disc playback relies strictly on OS/system-installed legal libraries where permitted by local law.

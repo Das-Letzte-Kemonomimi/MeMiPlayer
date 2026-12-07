@@ -1,6 +1,61 @@
 #include "settings/I18nManager.h"
 
+#include <QCoreApplication>
+#include <QDir>
+#include <QFile>
+#include <QJsonDocument>
+#include <QJsonObject>
+
 namespace memi::settings {
+
+namespace {
+
+QStringList candidateTranslationPaths(const QString& langCode) {
+    const QString fileName = QStringLiteral("%1.json").arg(langCode);
+    QStringList paths;
+
+    // 1. User / portable runtime override beside the executable
+    if (QCoreApplication::instance()) {
+        paths << QDir(QCoreApplication::applicationDirPath())
+                     .filePath(QStringLiteral("i18n/%1").arg(fileName));
+    }
+    // 2. Embedded Qt resource compiled into memiplayer_core
+    paths << QStringLiteral(":/i18n/%1").arg(fileName);
+    // 3. Relative working-directory fallback (developer runs / standalone test invocations)
+    paths << QStringLiteral("resources/i18n/%1").arg(fileName);
+#ifdef MEMIPLAYER_SOURCE_DIR
+    paths << QDir(QStringLiteral(MEMIPLAYER_SOURCE_DIR))
+                 .filePath(QStringLiteral("resources/i18n/%1").arg(fileName));
+#endif
+    return paths;
+}
+
+QHash<QString, QString> loadLanguageTable(const QString& langCode) {
+    QHash<QString, QString> table;
+    for (const QString& path : candidateTranslationPaths(langCode)) {
+        QFile file(path);
+        if (!file.exists() || !file.open(QIODevice::ReadOnly)) {
+            continue;
+        }
+        const QJsonDocument doc = QJsonDocument::fromJson(file.readAll());
+        if (!doc.isObject()) {
+            continue;
+        }
+        const QJsonObject obj = doc.object();
+        table.reserve(obj.size());
+        for (auto it = obj.constBegin(); it != obj.constEnd(); ++it) {
+            if (it.value().isString()) {
+                table.insert(it.key(), it.value().toString());
+            }
+        }
+        if (!table.isEmpty()) {
+            return table;
+        }
+    }
+    return table;
+}
+
+} // namespace
 
 I18nManager::I18nManager(AppLanguage initialLang, QObject* parent)
     : QObject(parent), m_language(initialLang) {}
@@ -26,312 +81,12 @@ QStringList I18nManager::allKeys() {
 }
 
 const QHash<QString, QString>& I18nManager::polishTable() {
-    static const QHash<QString, QString> table{
-        // Menus
-        {QStringLiteral("menu.file"), QStringLiteral("Plik")},
-        {QStringLiteral("menu.playback"), QStringLiteral("Odtwarzanie")},
-        {QStringLiteral("menu.audio"), QStringLiteral("Dźwięk")},
-        {QStringLiteral("menu.video"), QStringLiteral("Obraz")},
-        {QStringLiteral("menu.subtitles"), QStringLiteral("Napisy")},
-        {QStringLiteral("menu.playlist"), QStringLiteral("Playlista")},
-        {QStringLiteral("menu.tools"), QStringLiteral("Narzędzia")},
-        {QStringLiteral("menu.help"), QStringLiteral("Pomoc")},
-        {QStringLiteral("menu.recent"), QStringLiteral("Ostatnie pliki")},
-        {QStringLiteral("menu.speed"), QStringLiteral("Prędkość odtwarzania")},
-        {QStringLiteral("menu.audio_track"), QStringLiteral("Ścieżka dźwiękowa")},
-        {QStringLiteral("menu.sub_track"), QStringLiteral("Ścieżka napisów")},
-        {QStringLiteral("menu.chapters"), QStringLiteral("Rozdziały")},
-        {QStringLiteral("menu.aspect"), QStringLiteral("Proporcje obrazu")},
-        {QStringLiteral("menu.theme"), QStringLiteral("Motyw")},
-        {QStringLiteral("menu.language"), QStringLiteral("Język")},
-
-        // Actions
-        {QStringLiteral("action.open_file"), QStringLiteral("Otwórz plik...")},
-        {QStringLiteral("action.open_folder"), QStringLiteral("Otwórz folder...")},
-        {QStringLiteral("action.open_url"), QStringLiteral("Otwórz adres sieciowy / YouTube...")},
-        {QStringLiteral("action.convert"), QStringLiteral("Konwertuj / Nagraj strumień...")},
-        {QStringLiteral("action.quit"), QStringLiteral("Zakończ")},
-        {QStringLiteral("action.play_pause"), QStringLiteral("Odtwarzaj / Pauza")},
-        {QStringLiteral("action.stop"), QStringLiteral("Zatrzymaj")},
-        {QStringLiteral("action.prev"), QStringLiteral("Poprzedni")},
-        {QStringLiteral("action.next"), QStringLiteral("Następny")},
-        {QStringLiteral("action.seek_back"), QStringLiteral("Cofnij (-5 s)")},
-        {QStringLiteral("action.seek_fwd"), QStringLiteral("Przewiń (+5 s)")},
-        {QStringLiteral("action.mute"), QStringLiteral("Wycisz")},
-        {QStringLiteral("action.equalizer"), QStringLiteral("Equalizer i normalizacja...")},
-        {QStringLiteral("action.video_effects"), QStringLiteral("Filtry i korekcja obrazu...")},
-        {QStringLiteral("action.deinterlace"), QStringLiteral("Usuwanie przeplotu (Deinterlace)")},
-        {QStringLiteral("action.fullscreen"), QStringLiteral("Pełny ekran")},
-        {QStringLiteral("action.always_on_top"), QStringLiteral("Zawsze na wierzchu")},
-        {QStringLiteral("action.mini_player"), QStringLiteral("Tryb mini-playera")},
-        {QStringLiteral("action.screenshot"), QStringLiteral("Zrzut ekranu")},
-        {QStringLiteral("action.load_sub"), QStringLiteral("Wczytaj napisy z pliku...")},
-        {QStringLiteral("action.sub_settings"), QStringLiteral("Ustawienia napisów...")},
-        {QStringLiteral("action.sub_off"), QStringLiteral("Wyłącz napisy")},
-        {QStringLiteral("action.audio_off"), QStringLiteral("Wyłącz dźwięk")},
-        {QStringLiteral("action.toggle_playlist"), QStringLiteral("Pokaż / Ukryj playlistę")},
-        {QStringLiteral("action.toggle_visualizer"), QStringLiteral("Wizualizacja audio")},
-        {QStringLiteral("action.save_playlist"), QStringLiteral("Zapisz playlistę...")},
-        {QStringLiteral("action.load_playlist"), QStringLiteral("Wczytaj playlistę...")},
-        {QStringLiteral("action.clear_playlist"), QStringLiteral("Wyczyść playlistę")},
-        {QStringLiteral("action.settings"), QStringLiteral("Ustawienia i skróty...")},
-        {QStringLiteral("action.about"), QStringLiteral("O programie MeMiPlayer")},
-        {QStringLiteral("action.theme_dark"), QStringLiteral("Ciemny")},
-        {QStringLiteral("action.theme_light"), QStringLiteral("Jasny")},
-        {QStringLiteral("action.lang_pl"), QStringLiteral("Polski")},
-        {QStringLiteral("action.lang_en"), QStringLiteral("English")},
-        {QStringLiteral("action.clear_recent"), QStringLiteral("Wyczyść historię")},
-
-        // Controls & Playlist
-        {QStringLiteral("ctrl.play"), QStringLiteral("Odtwarzaj")},
-        {QStringLiteral("ctrl.pause"), QStringLiteral("Pauza")},
-        {QStringLiteral("ctrl.stop"), QStringLiteral("Stop")},
-        {QStringLiteral("ctrl.prev"), QStringLiteral("Poprzedni")},
-        {QStringLiteral("ctrl.next"), QStringLiteral("Następny")},
-        {QStringLiteral("ctrl.shuffle"), QStringLiteral("Losowo")},
-        {QStringLiteral("ctrl.repeat_off"), QStringLiteral("Powtarzanie: Wył.")},
-        {QStringLiteral("ctrl.repeat_all"), QStringLiteral("Powtarzanie: Lista")},
-        {QStringLiteral("ctrl.repeat_one"), QStringLiteral("Powtarzanie: Utwór")},
-        {QStringLiteral("ctrl.playlist"), QStringLiteral("Playlista")},
-        {QStringLiteral("ctrl.fullscreen"), QStringLiteral("Pełny ekran")},
-        {QStringLiteral("ctrl.mini"), QStringLiteral("Mini-player")},
-        {QStringLiteral("ctrl.ontop"), QStringLiteral("Na wierzchu")},
-        {QStringLiteral("playlist.title"), QStringLiteral("Kolejka odtwarzania")},
-        {QStringLiteral("playlist.add"), QStringLiteral("Dodaj")},
-        {QStringLiteral("playlist.remove"), QStringLiteral("Usuń")},
-        {QStringLiteral("playlist.up"), QStringLiteral("Góra")},
-        {QStringLiteral("playlist.down"), QStringLiteral("Dół")},
-        {QStringLiteral("playlist.save"), QStringLiteral("Zapisz")},
-        {QStringLiteral("playlist.load"), QStringLiteral("Wczytaj")},
-        {QStringLiteral("playlist.clear"), QStringLiteral("Wyczyść")},
-        {QStringLiteral("playlist.play_next"), QStringLiteral("Odtwórz jako następny")},
-
-        // Status / Drop / Errors
-        {QStringLiteral("status.ready"),
-         QStringLiteral("Gotowy — upuść pliki lub otwórz multimedia")},
-        {QStringLiteral("status.loading"), QStringLiteral("Ładowanie...")},
-        {QStringLiteral("status.playing"), QStringLiteral("Odtwarzanie")},
-        {QStringLiteral("status.paused"), QStringLiteral("Wstrzymano")},
-        {QStringLiteral("status.stopped"), QStringLiteral("Zatrzymano")},
-        {QStringLiteral("status.resumed"), QStringLiteral("Wznowiono od %1")},
-        {QStringLiteral("status.screenshot"), QStringLiteral("Zapisano zrzut ekranu: %1")},
-        {QStringLiteral("status.error"), QStringLiteral("Błąd odtwarzania: %1")},
-        {QStringLiteral("status.empty_tracks"), QStringLiteral("Brak ścieżek")},
-        {QStringLiteral("status.empty_chapters"), QStringLiteral("Brak rozdziałów")},
-
-        // Dialogs
-        {QStringLiteral("dlg.eq.title"), QStringLiteral("Equalizer graficzny i normalizacja")},
-        {QStringLiteral("dlg.eq.enable"), QStringLiteral("Włącz 10-pasmowy equalizer")},
-        {QStringLiteral("dlg.eq.normalize"),
-         QStringLiteral("Normalizacja głośności (Dynamiczny norm.)")},
-        {QStringLiteral("dlg.eq.preset"), QStringLiteral("Preset:")},
-        {QStringLiteral("dlg.eq.reset"), QStringLiteral("Resetuj")},
-        {QStringLiteral("dlg.video.title"), QStringLiteral("Filtry i korekcja obrazu")},
-        {QStringLiteral("dlg.video.brightness"), QStringLiteral("Jasność")},
-        {QStringLiteral("dlg.video.contrast"), QStringLiteral("Kontrast")},
-        {QStringLiteral("dlg.video.saturation"), QStringLiteral("Nasycenie")},
-        {QStringLiteral("dlg.video.deinterlace"),
-         QStringLiteral("Usuwanie przeplotu (Deinterlace)")},
-        {QStringLiteral("dlg.video.aspect"), QStringLiteral("Proporcje obrazu")},
-        {QStringLiteral("dlg.sub.title"), QStringLiteral("Ustawienia i synchronizacja napisów")},
-        {QStringLiteral("dlg.sub.visible"), QStringLiteral("Wyświetlaj napisy")},
-        {QStringLiteral("dlg.sub.size"), QStringLiteral("Rozmiar czcionki")},
-        {QStringLiteral("dlg.sub.color"), QStringLiteral("Kolor tekstu")},
-        {QStringLiteral("dlg.sub.pick_color"), QStringLiteral("Wybierz kolor...")},
-        {QStringLiteral("dlg.sub.font"), QStringLiteral("Czcionka")},
-        {QStringLiteral("dlg.sub.delay"), QStringLiteral("Opóźnienie napisów (s)")},
-        {QStringLiteral("dlg.sub.audio_delay"), QStringLiteral("Opóźnienie dźwięku (s)")},
-        {QStringLiteral("dlg.url.title"), QStringLiteral("Otwórz strumień sieciowy / YouTube")},
-        {QStringLiteral("dlg.url.label"),
-         QStringLiteral("Adres URL (HTTP/HTTPS, HLS, DASH, RTSP, RTMP, YouTube, dvd://, bd://):")},
-        {QStringLiteral("dlg.url.quality"), QStringLiteral("Maks. jakość yt-dlp:")},
-        {QStringLiteral("dlg.url.enqueue"), QStringLiteral("Dodaj do kolejki zamiast zastępować")},
-        {QStringLiteral("dlg.url.ytdlp_ok"),
-         QStringLiteral("Wykryto yt-dlp — streaming z YouTube aktywny.")},
-        {QStringLiteral("dlg.url.ytdlp_missing"),
-         QStringLiteral(
-             "Brak yt-dlp w PATH — bezpośrednie strumienie HTTP/HLS/RTSP nadal działają.")},
-        {QStringLiteral("dlg.convert.title"), QStringLiteral("Konwersja i nagrywanie strumienia")},
-        {QStringLiteral("dlg.convert.source"), QStringLiteral("Źródło (plik lub URL):")},
-        {QStringLiteral("dlg.convert.dest"), QStringLiteral("Plik wyjściowy:")},
-        {QStringLiteral("dlg.convert.format"), QStringLiteral("Format wyjściowy:")},
-        {QStringLiteral("dlg.convert.start"), QStringLiteral("Rozpocznij")},
-        {QStringLiteral("dlg.convert.cancel"), QStringLiteral("Anuluj zadanie")},
-        {QStringLiteral("dlg.settings.title"), QStringLiteral("Ustawienia MeMiPlayer")},
-        {QStringLiteral("dlg.settings.general"), QStringLiteral("Ogólne i silnik")},
-        {QStringLiteral("dlg.settings.shortcuts"), QStringLiteral("Skróty klawiszowe")},
-        {QStringLiteral("dlg.settings.hwdec"), QStringLiteral("Akceleracja sprzętowa:")},
-        {QStringLiteral("dlg.settings.resume"), QStringLiteral("Zapamiętuj pozycję odtwarzania")},
-        {QStringLiteral("dlg.settings.visualizer"),
-         QStringLiteral("Pokazuj wizualizator dla audio")},
-        {QStringLiteral("dlg.settings.screenshots"), QStringLiteral("Folder zrzutów ekranu:")},
-        {QStringLiteral("dlg.settings.theme"), QStringLiteral("Motyw interfejsu:")},
-        {QStringLiteral("dlg.settings.lang"), QStringLiteral("Język interfejsu:")},
-        {QStringLiteral("dlg.settings.reset_shortcuts"),
-         QStringLiteral("Przywróć domyślne skróty")},
-        {QStringLiteral("dlg.about.title"), QStringLiteral("O programie MeMiPlayer")},
-        {QStringLiteral("dlg.about.desc"),
-         QStringLiteral(
-             "Lekki, wieloplatformowy odtwarzacz multimedialny oparty o Qt 6 i libmpv (FFmpeg).\n"
-             "Licencja: GNU GPL v3.0 or later.")},
-        {QStringLiteral("common.close"), QStringLiteral("Zamknij")},
-        {QStringLiteral("common.ok"), QStringLiteral("OK")},
-        {QStringLiteral("common.cancel"), QStringLiteral("Anuluj")},
-        {QStringLiteral("common.browse"), QStringLiteral("Przeglądaj...")},
-    };
+    static const QHash<QString, QString> table = loadLanguageTable(QStringLiteral("pl"));
     return table;
 }
 
 const QHash<QString, QString>& I18nManager::englishTable() {
-    static const QHash<QString, QString> table{
-        // Menus
-        {QStringLiteral("menu.file"), QStringLiteral("File")},
-        {QStringLiteral("menu.playback"), QStringLiteral("Playback")},
-        {QStringLiteral("menu.audio"), QStringLiteral("Audio")},
-        {QStringLiteral("menu.video"), QStringLiteral("Video")},
-        {QStringLiteral("menu.subtitles"), QStringLiteral("Subtitles")},
-        {QStringLiteral("menu.playlist"), QStringLiteral("Playlist")},
-        {QStringLiteral("menu.tools"), QStringLiteral("Tools")},
-        {QStringLiteral("menu.help"), QStringLiteral("Help")},
-        {QStringLiteral("menu.recent"), QStringLiteral("Recent Files")},
-        {QStringLiteral("menu.speed"), QStringLiteral("Playback Speed")},
-        {QStringLiteral("menu.audio_track"), QStringLiteral("Audio Track")},
-        {QStringLiteral("menu.sub_track"), QStringLiteral("Subtitle Track")},
-        {QStringLiteral("menu.chapters"), QStringLiteral("Chapters")},
-        {QStringLiteral("menu.aspect"), QStringLiteral("Aspect Ratio")},
-        {QStringLiteral("menu.theme"), QStringLiteral("Theme")},
-        {QStringLiteral("menu.language"), QStringLiteral("Language")},
-
-        // Actions
-        {QStringLiteral("action.open_file"), QStringLiteral("Open File...")},
-        {QStringLiteral("action.open_folder"), QStringLiteral("Open Folder...")},
-        {QStringLiteral("action.open_url"), QStringLiteral("Open Network / YouTube URL...")},
-        {QStringLiteral("action.convert"), QStringLiteral("Convert / Record Stream...")},
-        {QStringLiteral("action.quit"), QStringLiteral("Quit")},
-        {QStringLiteral("action.play_pause"), QStringLiteral("Play / Pause")},
-        {QStringLiteral("action.stop"), QStringLiteral("Stop")},
-        {QStringLiteral("action.prev"), QStringLiteral("Previous")},
-        {QStringLiteral("action.next"), QStringLiteral("Next")},
-        {QStringLiteral("action.seek_back"), QStringLiteral("Seek Back (-5 s)")},
-        {QStringLiteral("action.seek_fwd"), QStringLiteral("Seek Forward (+5 s)")},
-        {QStringLiteral("action.mute"), QStringLiteral("Mute")},
-        {QStringLiteral("action.equalizer"), QStringLiteral("Equalizer & Normalization...")},
-        {QStringLiteral("action.video_effects"), QStringLiteral("Video Filters & Effects...")},
-        {QStringLiteral("action.deinterlace"), QStringLiteral("Deinterlace")},
-        {QStringLiteral("action.fullscreen"), QStringLiteral("Fullscreen")},
-        {QStringLiteral("action.always_on_top"), QStringLiteral("Always on Top")},
-        {QStringLiteral("action.mini_player"), QStringLiteral("Mini-Player Mode")},
-        {QStringLiteral("action.screenshot"), QStringLiteral("Take Screenshot")},
-        {QStringLiteral("action.load_sub"), QStringLiteral("Load Subtitle File...")},
-        {QStringLiteral("action.sub_settings"), QStringLiteral("Subtitle Settings...")},
-        {QStringLiteral("action.sub_off"), QStringLiteral("Disable Subtitles")},
-        {QStringLiteral("action.audio_off"), QStringLiteral("Disable Audio")},
-        {QStringLiteral("action.toggle_playlist"), QStringLiteral("Show / Hide Playlist")},
-        {QStringLiteral("action.toggle_visualizer"), QStringLiteral("Audio Visualizer")},
-        {QStringLiteral("action.save_playlist"), QStringLiteral("Save Playlist...")},
-        {QStringLiteral("action.load_playlist"), QStringLiteral("Load Playlist...")},
-        {QStringLiteral("action.clear_playlist"), QStringLiteral("Clear Playlist")},
-        {QStringLiteral("action.settings"), QStringLiteral("Settings & Shortcuts...")},
-        {QStringLiteral("action.about"), QStringLiteral("About MeMiPlayer")},
-        {QStringLiteral("action.theme_dark"), QStringLiteral("Dark")},
-        {QStringLiteral("action.theme_light"), QStringLiteral("Light")},
-        {QStringLiteral("action.lang_pl"), QStringLiteral("Polski")},
-        {QStringLiteral("action.lang_en"), QStringLiteral("English")},
-        {QStringLiteral("action.clear_recent"), QStringLiteral("Clear History")},
-
-        // Controls & Playlist
-        {QStringLiteral("ctrl.play"), QStringLiteral("Play")},
-        {QStringLiteral("ctrl.pause"), QStringLiteral("Pause")},
-        {QStringLiteral("ctrl.stop"), QStringLiteral("Stop")},
-        {QStringLiteral("ctrl.prev"), QStringLiteral("Previous")},
-        {QStringLiteral("ctrl.next"), QStringLiteral("Next")},
-        {QStringLiteral("ctrl.shuffle"), QStringLiteral("Shuffle")},
-        {QStringLiteral("ctrl.repeat_off"), QStringLiteral("Repeat: Off")},
-        {QStringLiteral("ctrl.repeat_all"), QStringLiteral("Repeat: All")},
-        {QStringLiteral("ctrl.repeat_one"), QStringLiteral("Repeat: One")},
-        {QStringLiteral("ctrl.playlist"), QStringLiteral("Playlist")},
-        {QStringLiteral("ctrl.fullscreen"), QStringLiteral("Fullscreen")},
-        {QStringLiteral("ctrl.mini"), QStringLiteral("Mini-player")},
-        {QStringLiteral("ctrl.ontop"), QStringLiteral("Always on top")},
-        {QStringLiteral("playlist.title"), QStringLiteral("Playback Queue")},
-        {QStringLiteral("playlist.add"), QStringLiteral("Add")},
-        {QStringLiteral("playlist.remove"), QStringLiteral("Remove")},
-        {QStringLiteral("playlist.up"), QStringLiteral("Up")},
-        {QStringLiteral("playlist.down"), QStringLiteral("Down")},
-        {QStringLiteral("playlist.save"), QStringLiteral("Save")},
-        {QStringLiteral("playlist.load"), QStringLiteral("Load")},
-        {QStringLiteral("playlist.clear"), QStringLiteral("Clear")},
-        {QStringLiteral("playlist.play_next"), QStringLiteral("Play Next")},
-
-        // Status / Drop / Errors
-        {QStringLiteral("status.ready"), QStringLiteral("Ready — drop media files or open URL")},
-        {QStringLiteral("status.loading"), QStringLiteral("Loading...")},
-        {QStringLiteral("status.playing"), QStringLiteral("Playing")},
-        {QStringLiteral("status.paused"), QStringLiteral("Paused")},
-        {QStringLiteral("status.stopped"), QStringLiteral("Stopped")},
-        {QStringLiteral("status.resumed"), QStringLiteral("Resumed from %1")},
-        {QStringLiteral("status.screenshot"), QStringLiteral("Screenshot saved: %1")},
-        {QStringLiteral("status.error"), QStringLiteral("Playback error: %1")},
-        {QStringLiteral("status.empty_tracks"), QStringLiteral("No tracks")},
-        {QStringLiteral("status.empty_chapters"), QStringLiteral("No chapters")},
-
-        // Dialogs
-        {QStringLiteral("dlg.eq.title"), QStringLiteral("Graphic Equalizer & Normalization")},
-        {QStringLiteral("dlg.eq.enable"), QStringLiteral("Enable 10-band equalizer")},
-        {QStringLiteral("dlg.eq.normalize"),
-         QStringLiteral("Volume normalization (Dynamic normalizer)")},
-        {QStringLiteral("dlg.eq.preset"), QStringLiteral("Preset:")},
-        {QStringLiteral("dlg.eq.reset"), QStringLiteral("Reset")},
-        {QStringLiteral("dlg.video.title"), QStringLiteral("Video Filters & Adjustments")},
-        {QStringLiteral("dlg.video.brightness"), QStringLiteral("Brightness")},
-        {QStringLiteral("dlg.video.contrast"), QStringLiteral("Contrast")},
-        {QStringLiteral("dlg.video.saturation"), QStringLiteral("Saturation")},
-        {QStringLiteral("dlg.video.deinterlace"), QStringLiteral("Deinterlacing")},
-        {QStringLiteral("dlg.video.aspect"), QStringLiteral("Aspect Ratio")},
-        {QStringLiteral("dlg.sub.title"), QStringLiteral("Subtitle Settings & Sync")},
-        {QStringLiteral("dlg.sub.visible"), QStringLiteral("Show subtitles")},
-        {QStringLiteral("dlg.sub.size"), QStringLiteral("Font size")},
-        {QStringLiteral("dlg.sub.color"), QStringLiteral("Text color")},
-        {QStringLiteral("dlg.sub.pick_color"), QStringLiteral("Pick color...")},
-        {QStringLiteral("dlg.sub.font"), QStringLiteral("Font family")},
-        {QStringLiteral("dlg.sub.delay"), QStringLiteral("Subtitle delay (s)")},
-        {QStringLiteral("dlg.sub.audio_delay"), QStringLiteral("Audio delay (s)")},
-        {QStringLiteral("dlg.url.title"), QStringLiteral("Open Network Stream / YouTube")},
-        {QStringLiteral("dlg.url.label"),
-         QStringLiteral("URL (HTTP/HTTPS, HLS, DASH, RTSP, RTMP, YouTube, dvd://, bd://):")},
-        {QStringLiteral("dlg.url.quality"), QStringLiteral("Max yt-dlp quality:")},
-        {QStringLiteral("dlg.url.enqueue"), QStringLiteral("Enqueue instead of replacing")},
-        {QStringLiteral("dlg.url.ytdlp_ok"),
-         QStringLiteral("yt-dlp detected — YouTube streaming enabled.")},
-        {QStringLiteral("dlg.url.ytdlp_missing"),
-         QStringLiteral("yt-dlp not found in PATH — direct HTTP/HLS/RTSP streams still work.")},
-        {QStringLiteral("dlg.convert.title"), QStringLiteral("Convert & Record Stream")},
-        {QStringLiteral("dlg.convert.source"), QStringLiteral("Source (file or URL):")},
-        {QStringLiteral("dlg.convert.dest"), QStringLiteral("Output file:")},
-        {QStringLiteral("dlg.convert.format"), QStringLiteral("Output format:")},
-        {QStringLiteral("dlg.convert.start"), QStringLiteral("Start")},
-        {QStringLiteral("dlg.convert.cancel"), QStringLiteral("Cancel Job")},
-        {QStringLiteral("dlg.settings.title"), QStringLiteral("MeMiPlayer Settings")},
-        {QStringLiteral("dlg.settings.general"), QStringLiteral("General & Engine")},
-        {QStringLiteral("dlg.settings.shortcuts"), QStringLiteral("Keyboard Shortcuts")},
-        {QStringLiteral("dlg.settings.hwdec"), QStringLiteral("Hardware Acceleration:")},
-        {QStringLiteral("dlg.settings.resume"), QStringLiteral("Remember playback position")},
-        {QStringLiteral("dlg.settings.visualizer"),
-         QStringLiteral("Show visualizer for audio files")},
-        {QStringLiteral("dlg.settings.screenshots"), QStringLiteral("Screenshot directory:")},
-        {QStringLiteral("dlg.settings.theme"), QStringLiteral("Interface theme:")},
-        {QStringLiteral("dlg.settings.lang"), QStringLiteral("Interface language:")},
-        {QStringLiteral("dlg.settings.reset_shortcuts"), QStringLiteral("Reset Default Shortcuts")},
-        {QStringLiteral("dlg.about.title"), QStringLiteral("About MeMiPlayer")},
-        {QStringLiteral("dlg.about.desc"),
-         QStringLiteral("Lightweight cross-platform universal media player powered by Qt 6 and "
-                        "libmpv (FFmpeg).\n"
-                        "License: GNU GPL v3.0 or later.")},
-        {QStringLiteral("common.close"), QStringLiteral("Close")},
-        {QStringLiteral("common.ok"), QStringLiteral("OK")},
-        {QStringLiteral("common.cancel"), QStringLiteral("Cancel")},
-        {QStringLiteral("common.browse"), QStringLiteral("Browse...")},
-    };
+    static const QHash<QString, QString> table = loadLanguageTable(QStringLiteral("en"));
     return table;
 }
 

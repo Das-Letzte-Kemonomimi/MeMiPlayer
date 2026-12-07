@@ -13,6 +13,7 @@ namespace memi::ui {
  */
 class AudioVisualizerWidget final : public QWidget {
     Q_OBJECT
+    Q_DISABLE_COPY_MOVE(AudioVisualizerWidget)
 
   public:
     explicit AudioVisualizerWidget(engine::AudioSpectrumExtractor* extractor,

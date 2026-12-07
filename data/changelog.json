@@ -1,10 +1,62 @@
 [
   {
+    "version": "1.0.1",
+    "codename": "Glassmorphism & Multiplatform Core",
+    "date": "2026-12-07",
+    "author": "Das Letzte Kemonomimi",
+    "isLatest": true,
+    "added": [
+      {
+        "en": "Added OS media session integration (Linux D-Bus MPRIS2, Windows WM_APPCOMMAND/media keys, macOS Now Playing), Picture-in-Picture (PiP) floating mode, mouse/touchpad scroll & middle-click gestures, A-B loop with FFmpeg segment clip export, external JSON translation files (resources/i18n/en.json & pl.json), and Windows (MSVC + NSIS) / macOS (DMG) CI packaging.",
+        "pl": "Dodano integrację systemową multimediów (MPRIS2 D-Bus na Linuksie, klawisze/WM_APPCOMMAND na Windows, macOS Now Playing), pływający tryb Picture-in-Picture (PiP), gesty myszy i touchpada, pętlę A-B z eksportem klipu przez FFmpeg, zewnętrzne pliki tłumaczeń JSON oraz CI/pakowanie Windows (MSVC + NSIS) i macOS (DMG)."
+      },
+      {
+        "en": "Redesigned Settings & main player chrome in glassmorphism style: categorized Settings sidebar, 6 selectable visual theme cards (Cyber-Kitsune, Tokyo Midnight, Sakura Blossom, Retro Synthwave, Lofi Chillroom, Crystal Light), Page Width (Wide/Centered) & App Icon cards, top navigation header pills, glowing transport deck with live DSP/HW badges, and live-filtered Playback Queue.",
+        "pl": "Przebudowano Ustawienia i główne okno w stylu glassmorphism: kategoryzowany pasek boczny w Ustawieniach, 6 klikalnych kart motywów (Cyber-Kitsune, Tokyo Midnight, Sakura Blossom, Retro Synthwave, Lofi Chillroom, Crystal Light), karty szerokości widoku (Wide/Centered) i stylu ikon, górny pasek nawigacji, panel sterowania ze wskaźnikami DSP/HW oraz wyszukiwarkę w kolejce odtwarzania."
+      },
+      {
+        "en": "Added gapless audio playback (gapless-audio + queue lookahead), dynamic range compressor (acompressor), ReplayGain (Track/Album), EBU R128 loudnorm normalization, HDR-to-SDR tone mapping, video rotation/zoom controls, and playlist drag-and-drop row reordering.",
+        "pl": "Dodano odtwarzanie bez przerw (gapless), kompresor dynamiki (acompressor), obsługę ReplayGain (Track/Album), normalizację EBU R128 (loudnorm), mapowanie tonów HDR → SDR, obrót/zoom obrazu oraz zmianę kolejności utworów na playliście metodą drag & drop."
+      },
+      {
+        "en": "Set English as default UI language, added a header brand/version/DEV badge with selectable Neon Line-Art and Neon Glow icons, enforced mandatory SHA-256 verification in AppUpdater, fixed CTest resource resolution, added frame-preview debouncing, lazy FFT spectrum extraction, and added a formal NOTICE file.",
+        "pl": "Ustawiono język angielski jako domyślny, dodano nagłówek z wersją/znacznikiem DEV oraz wyborem 2 stylów ikon (Neon Line-Art i Neon Glow), wymuszono weryfikację SHA-256 w AppUpdaterze, naprawiono ścieżkę w CTest, dodano debounce podglądu klatek, leniwe ładowanie widma FFT i plik NOTICE."
+      },
+      {
+        "en": "Added in-app Updates & Changelog button/tab (AppUpdater with SHA-256 + ELF AppImage self-update), dual-channel curl installer (install.sh with FUSE fallback & --uninstall), and fine seek/volume shortcuts (Left/Right ±10s, Shift+Left/Right ±3s, Up/Down ±5% volume).",
+        "pl": "Dodano przycisk i zakładkę Aktualizacje i zmiany (AppUpdater z weryfikacją SHA-256 i samoaktualizacją AppImage), dwukanałowy instalator curl (install.sh z obsługą FUSE i --uninstall) oraz dopracowane skróty (Strzałki ←/→ ±10 s, Shift+←/→ ±3 s, ↑/↓ ±5% głośności)."
+      },
+      {
+        "en": "Added an obsidian glassmorphism UI restyle (Dark & Light themes, frosted translucent panels, ambient visualizer glow) and a quick Convert button in the transport bar and context menu.",
+        "pl": "Odświeżono interfejs w stylu glassmorphism (ciemny i jasny motyw, półprzezroczyste karty, podświetlenie wizualizatora) oraz dodano szybki przycisk Konwersji na pasku sterowania i w menu kontekstowym."
+      },
+      {
+        "en": "Upgraded MediaConverter & ConvertDialog to support 15 Video & Audio formats (MP4 H.264/HEVC/Copy, MKV Copy/AV1, WebM VP9, MOV ProRes, Animated GIF, MP3, AAC/M4A, FLAC, Opus, OGG Vorbis, WAV, ALAC) with Video/Audio tabs, quick preset chips, auto-extension updates, and Fast/Balanced/High quality presets.",
+        "pl": "Rozbudowano konwerter o 15 formatów Wideo i Audio (MP4 H.264/HEVC/Copy, MKV Copy/AV1, WebM VP9, MOV ProRes, animowany GIF, MP3, AAC/M4A, FLAC, Opus, OGG Vorbis, WAV, ALAC) z przełącznikiem Wideo/Audio, szybkimi presetami, automatycznym rozszerzeniem pliku wyjściowego i 3 profilami jakości."
+      },
+      {
+        "en": "Added support for XSPF, CUE, ASX, and WPL playlists, 120+ media/lossless/DSD/tracker/disc extensions, DVD/Blu-ray ISO and BDMV/VIDEO_TS folders, and a searchable Supported Formats & Codecs inspector under Help.",
+        "pl": "Dodano obsługę playlist XSPF, CUE, ASX i WPL, ponad 120 rozszerzeń wideo/audio/DSD/tracker/płyt, folderów BDMV/VIDEO_TS i obrazów ISO oraz wyszukiwarkę obsługiwanych formatów i kodeków w menu Pomoc."
+      }
+    ],
+    "changed": [
+      {
+        "en": "Compact glowing icon-only Updates indicator in the top bar (lights up only when an update is available/ready), redesigned Updates tab with 2x2 BUILD grid, auto-check switch, status banner, and styled Changelog cards.",
+        "pl": "Kompaktowa świecąca ikonka aktualizacji w górnym pasku (podświetla się tylko przy dostępnej aktualizacji), przebudowana zakładka Aktualizacje z siatką 2x2 KOMPILACJA, przełącznikiem auto-sprawdzania i kartami listy zmian."
+      },
+      {
+        "en": "Expanded libmpv auto-detection for external subtitle/audio tracks, multichannel downmixing, and animated image formats.",
+        "pl": "Rozszerzono automatyczne wykrywanie zewnętrznych napisów i ścieżek audio, downmix dźwięku wielokanałowego oraz odtwarzanie animowanych obrazów."
+      }
+    ],
+    "fixed": []
+  },
+  {
     "version": "1.0.0",
     "codename": "Universal Media Core",
     "date": "2026-12-07",
     "author": "Das Letzte Kemonomimi",
-    "isLatest": true,
+    "isLatest": false,
     "added": [
       {
         "en": "Universal audio and video playback powered by Qt 6 and libmpv/FFmpeg with hardware acceleration (VAAPI, VDPAU, D3D11VA, DXVA2, VideoToolbox, NVDEC).",

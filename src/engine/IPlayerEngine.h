@@ -3,17 +3,74 @@
 #include <QList>
 #include <QObject>
 #include <QString>
+#include <QStringView>
+
 #include <array>
+#include <cstdint>
 
 namespace memi::engine {
 
-enum class PlaybackState { Stopped, Loading, Playing, Paused };
+enum class PlaybackState : uint8_t {
+    Stopped = 0,
+    Loading,
+    Playing,
+    Paused,
+};
 
-enum class HwAccelMode { Auto, Disabled, Vaapi, Vdpau, D3d11va, Dxva2, VideoToolbox, Nvdec };
+enum class HwAccelMode : uint8_t {
+    Auto = 0,
+    Disabled,
+    Vaapi,
+    Vdpau,
+    D3d11va,
+    Dxva2,
+    VideoToolbox,
+    Nvdec,
+};
+
+enum class TrackType : uint8_t {
+    Unknown = 0,
+    Video,
+    Audio,
+    Subtitle,
+};
+
+enum class AspectRatio : uint8_t {
+    Auto = 0,
+    Ratio16_9,
+    Ratio4_3,
+    Ratio21_9,
+    Ratio1_1,
+};
+
+enum class AudioNormMode : uint8_t {
+    Off = 0,
+    DynamicNorm,
+    LoudnormEbuR128,
+};
+
+enum class ReplayGainMode : uint8_t {
+    Off = 0,
+    Track,
+    Album,
+};
+
+enum class ToneMappingMode : uint8_t {
+    Auto = 0,
+    Bt2390,
+    Hable,
+    Reinhard,
+    Clip,
+};
+
+enum class EndOfFileStatus : uint8_t {
+    Completed = 0,
+    Error,
+};
 
 struct TrackInfo {
     int id = -1;
-    QString type; // "video", "audio", "sub"
+    TrackType type = TrackType::Unknown;
     QString title;
     QString lang;
     QString codec;
@@ -48,12 +105,19 @@ struct VideoFilterSettings {
     int contrast = 0;   // -100 .. 100
     int saturation = 0; // -100 .. 100
     bool deinterlace = false;
-    QString aspectRatio = QStringLiteral("auto"); // "auto", "16:9", "4:3", "21:9", "1:1"
+    AspectRatio aspectRatio = AspectRatio::Auto;
+    int rotationDeg = 0; // 0, 90, 180, 270
+    int zoomPercent = 0; // -50 .. 150 (%)
+    ToneMappingMode toneMapping = ToneMappingMode::Auto;
 };
 
 struct AudioEqualizerSettings {
     bool enabled = false;
     bool normalize = false;
+    AudioNormMode normMode = AudioNormMode::Off;
+    ReplayGainMode replayGain = ReplayGainMode::Off;
+    bool compressorEnabled = false;
+    int compressorStrength = 50; // 0 .. 100%
     // 10 ISO bands: 31, 62, 125, 250, 500, 1k, 2k, 4k, 8k, 16k Hz (-12..+12 dB)
     std::array<double, 10> bandGainsDb{0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0};
 };
@@ -66,26 +130,72 @@ struct SubtitleSettings {
     bool visible = true;
 };
 
+[[nodiscard]] inline QString aspectRatioToString(AspectRatio ratio) {
+    switch (ratio) {
+    case AspectRatio::Auto:
+        return QStringLiteral("auto");
+    case AspectRatio::Ratio16_9:
+        return QStringLiteral("16:9");
+    case AspectRatio::Ratio4_3:
+        return QStringLiteral("4:3");
+    case AspectRatio::Ratio21_9:
+        return QStringLiteral("21:9");
+    case AspectRatio::Ratio1_1:
+        return QStringLiteral("1:1");
+    }
+    return QStringLiteral("auto");
+}
+
+[[nodiscard]] inline AspectRatio aspectRatioFromString(QStringView value) {
+    if (value == u"16:9") {
+        return AspectRatio::Ratio16_9;
+    }
+    if (value == u"4:3") {
+        return AspectRatio::Ratio4_3;
+    }
+    if (value == u"21:9") {
+        return AspectRatio::Ratio21_9;
+    }
+    if (value == u"1:1") {
+        return AspectRatio::Ratio1_1;
+    }
+    return AspectRatio::Auto;
+}
+
+[[nodiscard]] inline TrackType trackTypeFromString(QStringView value) {
+    if (value == u"video") {
+        return TrackType::Video;
+    }
+    if (value == u"audio") {
+        return TrackType::Audio;
+    }
+    if (value == u"sub") {
+        return TrackType::Subtitle;
+    }
+    return TrackType::Unknown;
+}
+
 /**
  * @brief Abstract playback engine interface decoupling UI from the underlying media backend.
  */
 class IPlayerEngine : public QObject {
     Q_OBJECT
+    Q_DISABLE_COPY_MOVE(IPlayerEngine)
 
   public:
     explicit IPlayerEngine(QObject* parent = nullptr) : QObject(parent) {}
     ~IPlayerEngine() override = default;
 
-    virtual PlaybackState state() const = 0;
-    virtual double position() const = 0;
-    virtual double duration() const = 0;
-    virtual int volume() const = 0;
-    virtual bool isMuted() const = 0;
-    virtual double speed() const = 0;
-    virtual QString currentSource() const = 0;
-    virtual MediaMetadata metadata() const = 0;
-    virtual QList<TrackInfo> tracks() const = 0;
-    virtual QList<ChapterInfo> chapters() const = 0;
+    [[nodiscard]] virtual PlaybackState state() const = 0;
+    [[nodiscard]] virtual double position() const = 0;
+    [[nodiscard]] virtual double duration() const = 0;
+    [[nodiscard]] virtual int volume() const = 0;
+    [[nodiscard]] virtual bool isMuted() const = 0;
+    [[nodiscard]] virtual double speed() const = 0;
+    [[nodiscard]] virtual QString currentSource() const = 0;
+    [[nodiscard]] virtual MediaMetadata metadata() const = 0;
+    [[nodiscard]] virtual QList<TrackInfo> tracks() const = 0;
+    [[nodiscard]] virtual QList<ChapterInfo> chapters() const = 0;
 
     virtual void load(const QString& source, double startSeconds = 0.0) = 0;
     virtual void play() = 0;
@@ -110,6 +220,8 @@ class IPlayerEngine : public QObject {
     virtual void applySubtitleSettings(const SubtitleSettings& subs) = 0;
     virtual void setHwAccelMode(HwAccelMode mode) = 0;
     virtual void setYtDlpMaxHeight(int maxHeight) = 0;
+    virtual void setGaplessEnabled(bool enabled) = 0;
+    virtual void queueNextGapless(const QString& nextSource) = 0;
 
     virtual void captureScreenshot(const QString& filePath) = 0;
 
@@ -124,7 +236,8 @@ class IPlayerEngine : public QObject {
     void tracksChanged(const QList<memi::engine::TrackInfo>& tracks);
     void chaptersChanged(const QList<memi::engine::ChapterInfo>& chapters);
     void mediaLoaded(const QString& source);
-    void endOfFileReached(bool byError);
+    void gaplessTrackAdvanced(const QString& newSource);
+    void endOfFileReached(memi::engine::EndOfFileStatus status);
     void errorOccurred(const QString& message);
     void screenshotSaved(const QString& filePath);
 };

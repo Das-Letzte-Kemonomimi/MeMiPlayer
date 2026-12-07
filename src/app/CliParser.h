@@ -1,7 +1,11 @@
 #pragma once
 
+#include "settings/AppSettings.h"
+
 #include <QString>
 #include <QStringList>
+
+#include <optional>
 
 namespace memi::app {
 
@@ -12,7 +16,7 @@ struct CliOptions {
     bool startMiniPlayer = false;
     bool enqueue = false;
     bool noResume = false;
-    QString languageOverride; // "", "pl", "en"
+    std::optional<settings::AppLanguage> languageOverride;
     QStringList inputs;
     QString errorMessage;
 };
@@ -22,8 +26,8 @@ struct CliOptions {
  */
 class CliParser {
   public:
-    static CliOptions parse(const QStringList& arguments);
-    static QString helpText();
+    [[nodiscard]] static CliOptions parse(const QStringList& arguments);
+    [[nodiscard]] static QString helpText();
 };
 
 } // namespace memi::app

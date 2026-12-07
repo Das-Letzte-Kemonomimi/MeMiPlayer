@@ -1,7 +1,6 @@
 #include "playlist/PlaylistManager.h"
 
-#include "playlist/PlaylistParser.h"
-
+#include <QDir>
 #include <QDirIterator>
 #include <QFileInfo>
 #include <QRandomGenerator>
@@ -12,20 +11,179 @@
 namespace memi::playlist {
 
 PlaylistManager::PlaylistManager(QObject* parent)
-    : QObject(parent), m_model(new PlaylistModel(this)) {}
+    : QObject(parent), m_model(new PlaylistModel(this)) {
+    connect(m_model, &PlaylistModel::itemsReordered, this, [this]() {
+        rebuildShuffleOrder();
+        emit playlistModified();
+    });
+}
 
 QStringList PlaylistManager::supportedMediaExtensions() {
     return {
-        QStringLiteral("mp4"),  QStringLiteral("mkv"),  QStringLiteral("avi"),
-        QStringLiteral("mov"),  QStringLiteral("webm"), QStringLiteral("flv"),
-        QStringLiteral("ts"),   QStringLiteral("m2ts"), QStringLiteral("mpg"),
-        QStringLiteral("mpeg"), QStringLiteral("wmv"),  QStringLiteral("m4v"),
-        QStringLiteral("3gp"),  QStringLiteral("ogv"),  QStringLiteral("vob"),
-        QStringLiteral("divx"), QStringLiteral("mp3"),  QStringLiteral("aac"),
-        QStringLiteral("flac"), QStringLiteral("ogg"),  QStringLiteral("opus"),
-        QStringLiteral("wav"),  QStringLiteral("wma"),  QStringLiteral("m4a"),
-        QStringLiteral("alac"), QStringLiteral("ac3"),  QStringLiteral("dts"),
-        QStringLiteral("mka"),  QStringLiteral("wv"),   QStringLiteral("aiff"),
+        // Video & containers
+        QStringLiteral("mp4"),
+        QStringLiteral("m4v"),
+        QStringLiteral("mkv"),
+        QStringLiteral("mk3d"),
+        QStringLiteral("webm"),
+        QStringLiteral("avi"),
+        QStringLiteral("divx"),
+        QStringLiteral("xvid"),
+        QStringLiteral("mov"),
+        QStringLiteral("qt"),
+        QStringLiteral("flv"),
+        QStringLiteral("f4v"),
+        QStringLiteral("ts"),
+        QStringLiteral("m2ts"),
+        QStringLiteral("mts"),
+        QStringLiteral("m2t"),
+        QStringLiteral("tp"),
+        QStringLiteral("trp"),
+        QStringLiteral("mpg"),
+        QStringLiteral("mpeg"),
+        QStringLiteral("mpe"),
+        QStringLiteral("m1v"),
+        QStringLiteral("m2v"),
+        QStringLiteral("mpv"),
+        QStringLiteral("vob"),
+        QStringLiteral("evo"),
+        QStringLiteral("ifo"),
+        QStringLiteral("iso"),
+        QStringLiteral("wmv"),
+        QStringLiteral("asf"),
+        QStringLiteral("rm"),
+        QStringLiteral("rmvb"),
+        QStringLiteral("rv"),
+        QStringLiteral("ogv"),
+        QStringLiteral("ogm"),
+        QStringLiteral("ogx"),
+        QStringLiteral("3gp"),
+        QStringLiteral("3g2"),
+        QStringLiteral("3gpp"),
+        QStringLiteral("nut"),
+        QStringLiteral("y4m"),
+        QStringLiteral("ivf"),
+        QStringLiteral("bik"),
+        QStringLiteral("bk2"),
+        QStringLiteral("smk"),
+        QStringLiteral("nsv"),
+        QStringLiteral("wtv"),
+        QStringLiteral("dvr-ms"),
+        QStringLiteral("mxf"),
+        QStringLiteral("gxf"),
+        QStringLiteral("lxf"),
+        QStringLiteral("roq"),
+        QStringLiteral("thp"),
+        QStringLiteral("dv"),
+        QStringLiteral("dif"),
+        QStringLiteral("swf"),
+        QStringLiteral("mjpeg"),
+        QStringLiteral("mjpg"),
+        QStringLiteral("h264"),
+        QStringLiteral("264"),
+        QStringLiteral("h265"),
+        QStringLiteral("265"),
+        QStringLiteral("hevc"),
+        QStringLiteral("av1"),
+        QStringLiteral("obu"),
+        // Animated / still image media
+        QStringLiteral("gif"),
+        QStringLiteral("apng"),
+        QStringLiteral("webp"),
+        QStringLiteral("avif"),
+        QStringLiteral("jxl"),
+        // Audio: lossy, lossless, surround, pro, DSD, tracker/chiptune
+        QStringLiteral("mp3"),
+        QStringLiteral("mp2"),
+        QStringLiteral("mp1"),
+        QStringLiteral("mpa"),
+        QStringLiteral("aac"),
+        QStringLiteral("adts"),
+        QStringLiteral("m4a"),
+        QStringLiteral("m4b"),
+        QStringLiteral("m4p"),
+        QStringLiteral("m4r"),
+        QStringLiteral("flac"),
+        QStringLiteral("oga"),
+        QStringLiteral("ogg"),
+        QStringLiteral("opus"),
+        QStringLiteral("spx"),
+        QStringLiteral("wav"),
+        QStringLiteral("wave"),
+        QStringLiteral("w64"),
+        QStringLiteral("rf64"),
+        QStringLiteral("bwf"),
+        QStringLiteral("wma"),
+        QStringLiteral("alac"),
+        QStringLiteral("aiff"),
+        QStringLiteral("aif"),
+        QStringLiteral("aifc"),
+        QStringLiteral("caf"),
+        QStringLiteral("au"),
+        QStringLiteral("snd"),
+        QStringLiteral("ac3"),
+        QStringLiteral("eac3"),
+        QStringLiteral("ec3"),
+        QStringLiteral("ac4"),
+        QStringLiteral("dts"),
+        QStringLiteral("dtshd"),
+        QStringLiteral("dtsma"),
+        QStringLiteral("mlp"),
+        QStringLiteral("thd"),
+        QStringLiteral("truehd"),
+        QStringLiteral("mka"),
+        QStringLiteral("ape"),
+        QStringLiteral("mac"),
+        QStringLiteral("wv"),
+        QStringLiteral("wvc"),
+        QStringLiteral("tta"),
+        QStringLiteral("tak"),
+        QStringLiteral("ofr"),
+        QStringLiteral("ofs"),
+        QStringLiteral("mpc"),
+        QStringLiteral("mp+"),
+        QStringLiteral("mpp"),
+        QStringLiteral("dsf"),
+        QStringLiteral("dff"),
+        QStringLiteral("dsd"),
+        QStringLiteral("amr"),
+        QStringLiteral("awb"),
+        QStringLiteral("gsm"),
+        QStringLiteral("ra"),
+        QStringLiteral("ram"),
+        QStringLiteral("voc"),
+        QStringLiteral("adx"),
+        QStringLiteral("oma"),
+        QStringLiteral("aa3"),
+        QStringLiteral("at3"),
+        QStringLiteral("mod"),
+        QStringLiteral("xm"),
+        QStringLiteral("s3m"),
+        QStringLiteral("it"),
+        QStringLiteral("669"),
+        QStringLiteral("mtm"),
+        QStringLiteral("umx"),
+        QStringLiteral("med"),
+        QStringLiteral("okt"),
+        QStringLiteral("far"),
+        QStringLiteral("ult"),
+        QStringLiteral("stm"),
+        QStringLiteral("mid"),
+        QStringLiteral("midi"),
+        QStringLiteral("kar"),
+        QStringLiteral("sid"),
+        QStringLiteral("spc"),
+        QStringLiteral("nsf"),
+        QStringLiteral("nsfe"),
+        QStringLiteral("gbs"),
+        QStringLiteral("vgm"),
+        QStringLiteral("vgz"),
+        QStringLiteral("gym"),
+        QStringLiteral("psf"),
+        QStringLiteral("psf2"),
+        QStringLiteral("brstm"),
+        QStringLiteral("bcstm"),
+        QStringLiteral("bfstm"),
     };
 }
 
@@ -85,7 +243,7 @@ void PlaylistManager::rebuildShuffleOrder() {
     }
 }
 
-int PlaylistManager::addSources(const QStringList& sources, bool playFirstAdded) {
+int PlaylistManager::addSources(const QStringList& sources, AddBehavior behavior) {
     QList<MediaItem> toAdd;
     for (const QString& src : sources) {
         if (src.trimmed().isEmpty()) {
@@ -93,6 +251,12 @@ int PlaylistManager::addSources(const QStringList& sources, bool playFirstAdded)
         }
         const QFileInfo fi(src);
         if (fi.exists() && fi.isDir()) {
+            const QDir dir(src);
+            if (dir.exists(QStringLiteral("BDMV")) || dir.exists(QStringLiteral("VIDEO_TS")) ||
+                dir.dirName().compare(QStringLiteral("VIDEO_TS"), Qt::CaseInsensitive) == 0) {
+                toAdd.push_back(MediaItem::fromSource(src, dir.dirName()));
+                continue;
+            }
             QStringList dirFiles;
             QDirIterator it(src, QDir::Files, QDirIterator::Subdirectories);
             while (it.hasNext()) {
@@ -106,7 +270,7 @@ int PlaylistManager::addSources(const QStringList& sources, bool playFirstAdded)
                 toAdd.push_back(MediaItem::fromSource(f));
             }
         } else if (fi.exists() && PlaylistParser::isPlaylistExtension(src)) {
-            toAdd.append(PlaylistParser::parseFile(src));
+            toAdd.append(PlaylistParser::parseFile(src).items);
         } else {
             toAdd.push_back(MediaItem::fromSource(src));
         }
@@ -121,10 +285,10 @@ int PlaylistManager::addSources(const QStringList& sources, bool playFirstAdded)
     rebuildShuffleOrder();
     emit playlistModified();
 
-    if (playFirstAdded) {
+    if (behavior == AddBehavior::PlayFirstAdded) {
         selectIndex(firstIdx);
     }
-    return toAdd.size();
+    return static_cast<int>(toAdd.size());
 }
 
 int PlaylistManager::enqueueNext(const QString& source) {
@@ -169,14 +333,51 @@ int PlaylistManager::selectIndex(int index) {
     return index;
 }
 
-int PlaylistManager::nextIndex(bool autoAdvance) {
+int PlaylistManager::peekNextIndex(AdvanceReason reason) const {
     const int n = m_model->rowCount();
     if (n <= 0) {
         return -1;
     }
 
     const int cur = m_model->currentIndex();
-    if (autoAdvance && m_repeatMode == RepeatMode::One && cur >= 0) {
+    if (reason == AdvanceReason::AutoEndOfFile && m_repeatMode == RepeatMode::One && cur >= 0) {
+        return cur;
+    }
+
+    if (m_shuffle) {
+        if (m_shuffleOrder.size() != n) {
+            return -1;
+        }
+        const int pos = m_shuffleOrder.indexOf(cur);
+        if (pos >= 0 && pos + 1 < m_shuffleOrder.size()) {
+            return m_shuffleOrder[pos + 1];
+        }
+        if (m_repeatMode == RepeatMode::All && !m_shuffleOrder.isEmpty()) {
+            return m_shuffleOrder.first();
+        }
+        return -1;
+    }
+
+    if (cur < 0) {
+        return 0;
+    }
+    if (cur + 1 < n) {
+        return cur + 1;
+    }
+    if (m_repeatMode == RepeatMode::All) {
+        return 0;
+    }
+    return -1;
+}
+
+int PlaylistManager::nextIndex(AdvanceReason reason) {
+    const int n = m_model->rowCount();
+    if (n <= 0) {
+        return -1;
+    }
+
+    const int cur = m_model->currentIndex();
+    if (reason == AdvanceReason::AutoEndOfFile && m_repeatMode == RepeatMode::One && cur >= 0) {
         return selectIndex(cur);
     }
 
@@ -234,24 +435,26 @@ int PlaylistManager::previousIndex() {
     return selectIndex(cur - 1);
 }
 
-bool PlaylistManager::loadPlaylistFile(const QString& filePath, bool replaceExisting,
-                                       QString* errorOut) {
-    const QList<MediaItem> items = PlaylistParser::parseFile(filePath, errorOut);
-    if (items.isEmpty()) {
-        return false;
+PlaylistWriteResult PlaylistManager::loadPlaylistFile(const QString& filePath, LoadMode mode) {
+    const PlaylistParseResult parsed = PlaylistParser::parseFile(filePath);
+    if (!parsed.isOk()) {
+        return {.ok = false, .error = parsed.error};
     }
-    if (replaceExisting) {
-        m_model->setItems(items);
+    if (parsed.items.isEmpty()) {
+        return {.ok = false, .error = QStringLiteral("Playlist is empty.")};
+    }
+    if (mode == LoadMode::Replace) {
+        m_model->setItems(parsed.items);
     } else {
-        m_model->appendItems(items);
+        m_model->appendItems(parsed.items);
     }
     rebuildShuffleOrder();
     emit playlistModified();
-    return true;
+    return {.ok = true, .error = {}};
 }
 
-bool PlaylistManager::savePlaylistFile(const QString& filePath, QString* errorOut) const {
-    return PlaylistParser::writeFile(filePath, m_model->items(), PlaylistFormat::Auto, errorOut);
+PlaylistWriteResult PlaylistManager::savePlaylistFile(const QString& filePath) const {
+    return PlaylistParser::writeFile(filePath, m_model->items(), PlaylistFormat::Auto);
 }
 
 } // namespace memi::playlist

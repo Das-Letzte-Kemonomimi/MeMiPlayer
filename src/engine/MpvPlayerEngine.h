@@ -9,17 +9,26 @@
 
 namespace memi::engine {
 
+struct CodecEntry {
+    QString codec;
+    QString description;
+};
+
 /**
  * @brief libmpv-backed implementation of IPlayerEngine with OpenGL render context support.
  */
 class MpvPlayerEngine final : public IPlayerEngine {
     Q_OBJECT
+    Q_DISABLE_COPY_MOVE(MpvPlayerEngine)
 
   public:
     explicit MpvPlayerEngine(QObject* parent = nullptr);
     ~MpvPlayerEngine() override;
 
-    bool isInitialized() const { return m_mpv != nullptr; }
+    [[nodiscard]] bool isInitialized() const noexcept { return m_mpv != nullptr; }
+
+    [[nodiscard]] QList<CodecEntry> supportedDecoders() const;
+    [[nodiscard]] QList<QString> supportedDemuxers() const;
 
     // OpenGL render context lifecycle (called from VideoWidget on the GL thread)
     bool initRenderContext(void* (*getProcAddress)(void*, const char*), void* procAddressCtx);
@@ -27,16 +36,16 @@ class MpvPlayerEngine final : public IPlayerEngine {
     void reportSwap();
     void destroyRenderContext();
 
-    PlaybackState state() const override { return m_state; }
-    double position() const override { return m_position; }
-    double duration() const override { return m_duration; }
-    int volume() const override { return m_volume; }
-    bool isMuted() const override { return m_muted; }
-    double speed() const override { return m_speed; }
-    QString currentSource() const override { return m_currentSource; }
-    MediaMetadata metadata() const override { return m_metadata; }
-    QList<TrackInfo> tracks() const override { return m_tracks; }
-    QList<ChapterInfo> chapters() const override { return m_chapters; }
+    [[nodiscard]] PlaybackState state() const override { return m_state; }
+    [[nodiscard]] double position() const override { return m_position; }
+    [[nodiscard]] double duration() const override { return m_duration; }
+    [[nodiscard]] int volume() const override { return m_volume; }
+    [[nodiscard]] bool isMuted() const override { return m_muted; }
+    [[nodiscard]] double speed() const override { return m_speed; }
+    [[nodiscard]] QString currentSource() const override { return m_currentSource; }
+    [[nodiscard]] MediaMetadata metadata() const override { return m_metadata; }
+    [[nodiscard]] QList<TrackInfo> tracks() const override { return m_tracks; }
+    [[nodiscard]] QList<ChapterInfo> chapters() const override { return m_chapters; }
 
     void load(const QString& source, double startSeconds = 0.0) override;
     void play() override;
@@ -61,11 +70,16 @@ class MpvPlayerEngine final : public IPlayerEngine {
     void applySubtitleSettings(const SubtitleSettings& subs) override;
     void setHwAccelMode(HwAccelMode mode) override;
     void setYtDlpMaxHeight(int maxHeight) override;
+    void setGaplessEnabled(bool enabled) override;
+    void queueNextGapless(const QString& nextSource) override;
 
     void captureScreenshot(const QString& filePath) override;
 
-    static QString hwAccelToMpvString(HwAccelMode mode);
-    static QString buildEqualizerFilterString(const AudioEqualizerSettings& eq);
+    [[nodiscard]] static QString hwAccelToMpvString(HwAccelMode mode);
+    [[nodiscard]] static QString replayGainToMpvString(ReplayGainMode mode);
+    [[nodiscard]] static QString toneMappingToMpvString(ToneMappingMode mode);
+    [[nodiscard]] static double zoomPercentToMpvLog2(int zoomPercent);
+    [[nodiscard]] static QString buildEqualizerFilterString(const AudioEqualizerSettings& eq);
 
   signals:
     void frameReadyToDraw();
@@ -98,11 +112,11 @@ class MpvPlayerEngine final : public IPlayerEngine {
     bool m_muted = false;
     double m_speed = 1.0;
     bool m_pausedForFile = false;
-    bool m_eofReached = false;
+    bool m_gaplessEnabled = true;
     double m_pendingStartSeconds = 0.0;
 
     QString m_currentSource;
-    QString m_pendingScreenshotPath;
+    QString m_queuedGaplessSource;
     MediaMetadata m_metadata;
     QList<TrackInfo> m_tracks;
     QList<ChapterInfo> m_chapters;
