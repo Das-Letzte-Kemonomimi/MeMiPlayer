@@ -151,7 +151,13 @@ jobs:
             Copy-Item $offscreenPlugin "build-win\Release\platforms\" -Force
           }
           $env:QT_QPA_PLATFORM = "offscreen"
-          ctest --test-dir build-win -C Release --output-on-failure
+          ctest --test-dir build-win -C Release --output-on-failure -V
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "=== Direct test_settings_resume diagnostic ==="
+            & ".\build-win\Release\test_settings_resume.exe" -v2 -o -,txt
+            Write-Host "test_settings_resume exit code: $LASTEXITCODE"
+            exit 1
+          }
 
       - name: Package ZIP & NSIS installer
         shell: pwsh
