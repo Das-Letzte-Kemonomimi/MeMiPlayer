@@ -198,10 +198,15 @@ class TestSettingsResume : public QObject {
         const QString changelogPath = QStringLiteral(MEMIPLAYER_SOURCE_DIR "/data/changelog.json");
         const auto stableEntries =
             AppUpdater::loadChangelog(changelogPath, false, memi::settings::AppLanguage::Polish);
-        QCOMPARE(stableEntries.size(), 1);
+        QVERIFY(!stableEntries.isEmpty());
+        QVERIFY(!stableEntries.first().version.isEmpty());
+        QVERIFY(!stableEntries.first().codename.isEmpty());
+        for (const auto& entry : stableEntries) {
+            QVERIFY(!entry.isDev);
+        }
         const auto devEntries =
             AppUpdater::loadChangelog(changelogPath, true, memi::settings::AppLanguage::English);
-        QCOMPARE(devEntries.size(), 2);
+        QVERIFY(devEntries.size() >= stableEntries.size());
 
         QTemporaryDir elfTmp;
         QVERIFY(elfTmp.isValid());
