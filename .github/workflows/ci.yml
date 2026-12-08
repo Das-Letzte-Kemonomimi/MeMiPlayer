@@ -154,8 +154,13 @@ jobs:
           ctest --test-dir build-win -C Release --output-on-failure -V
           if ($LASTEXITCODE -ne 0) {
             Write-Host "=== Direct test_settings_resume diagnostic ==="
-            & ".\build-win\Release\test_settings_resume.exe" -v2 -o -,txt
+            & ".\build-win\Release\test_settings_resume.exe" -v2 -o "build-win\test_diag.txt,txt"
             Write-Host "test_settings_resume exit code: $LASTEXITCODE"
+            if (Test-Path "build-win\test_diag.txt") {
+              Get-Content "build-win\test_diag.txt"
+            } else {
+              Write-Host "No test_diag.txt produced (exited before QTest::qExec)."
+            }
             exit 1
           }
 
