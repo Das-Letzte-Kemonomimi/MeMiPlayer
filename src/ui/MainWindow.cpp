@@ -58,10 +58,10 @@ MainWindow::MainWindow(const app::CliOptions& cliOpts, QWidget* parent)
 
     auto* central = new QWidget(this);
     m_centralLayout = new QVBoxLayout(central);
-    m_centralLayout->setContentsMargins(12, 8, 12, 10);
-    m_centralLayout->setSpacing(8);
+    m_centralLayout->setContentsMargins(10, 8, 10, 10);
+    m_centralLayout->setSpacing(7);
 
-    // Auralune-style Top Navigation Header Card
+    // Unified glass navigation header
     m_topHeaderCard = new QFrame(central);
     m_topHeaderCard->setObjectName(QStringLiteral("topHeaderCard"));
     m_topHeaderCard->setAttribute(Qt::WA_StyledBackground, true);
@@ -129,6 +129,8 @@ MainWindow::MainWindow(const app::CliOptions& cliOpts, QWidget* parent)
     m_splitter = new QSplitter(Qt::Horizontal, central);
     m_splitter->setHandleWidth(8);
     m_viewportStack = new QStackedWidget(m_splitter);
+    m_viewportStack->setObjectName(QStringLiteral("viewportSurface"));
+    m_viewportStack->setAttribute(Qt::WA_StyledBackground, true);
     m_videoWidget = new engine::VideoWidget(m_engine, m_viewportStack);
     m_visualizer = new AudioVisualizerWidget(m_spectrumExtractor, m_viewportStack);
     m_viewportStack->addWidget(m_videoWidget);
@@ -499,6 +501,10 @@ void MainWindow::setupConnections() {
             &MainWindow::onTogglePictureInPicture);
     connect(m_controlsBar, &PlayerControlsBar::fullscreenToggled, this,
             &MainWindow::onToggleFullscreen);
+    connect(m_controlsBar, &PlayerControlsBar::subtitleClicked, this,
+            &MainWindow::onLoadSubtitleFile);
+    connect(m_controlsBar, &PlayerControlsBar::screenshotClicked, this,
+            &MainWindow::onTakeScreenshot);
 
     // Video widget gestures & frame previewer
     connect(m_videoWidget, &engine::VideoWidget::doubleClicked, this,

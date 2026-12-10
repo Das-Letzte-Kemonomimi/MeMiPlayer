@@ -2,9 +2,9 @@ name: CI/CD & Release Pipeline
 
 on:
   push:
-    branches: [ "main", "dev", "develop" ]
+    branches: [ "main", "dev" ]
   pull_request:
-    branches: [ "main", "dev", "develop" ]
+    branches: [ "main", "dev" ]
   workflow_dispatch:
     inputs:
       dry_run:
@@ -249,7 +249,12 @@ jobs:
 
   build-dev-appimage:
     name: Build Rolling Dev AppImage
-    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/develop')
+    needs:
+      - lint-and-validate
+      - cpp-build-test
+      - cpp-build-test-windows
+      - cpp-build-test-macos
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/dev'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
 
@@ -272,7 +277,8 @@ jobs:
             exit 1
           fi
           if [[ "$VERSION" != *-dev ]]; then
-            echo "::warning::dev branch VERSION '$VERSION' does not end with -dev."
+            echo "::error::dev branch VERSION '$VERSION' does not end with -dev."
+            exit 1
           fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
@@ -313,8 +319,13 @@ jobs:
 
   publish-dev-release:
     name: Publish Rolling Dev AppImage
-    needs: [lint-and-validate, cpp-build-test, build-dev-appimage]
-    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/develop')
+    needs:
+      - lint-and-validate
+      - cpp-build-test
+      - cpp-build-test-windows
+      - cpp-build-test-macos
+      - build-dev-appimage
+    if: ${{ !cancelled() && needs.lint-and-validate.result == 'success' && needs.cpp-build-test.result == 'success' && needs.cpp-build-test-windows.result == 'success' && needs.cpp-build-test-macos.result == 'success' && needs.build-dev-appimage.result == 'success' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/dev' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

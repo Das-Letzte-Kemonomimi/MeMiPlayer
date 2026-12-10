@@ -10,5 +10,6 @@
 
 ## Branching & CI/CD Workflow (1:1 with Auralune)
 
-- **`dev`**: Active integration branch (`X.Y.Z-dev` in `VERSION`). Pushes and PRs trigger `lint-and-validate` + `cpp-build-test`. Manual `workflow_dispatch` builds and publishes the rolling `dev-build` AppImage + portable `.tar.gz` pre-release.
+- **`dev`**: Sole integration branch (`X.Y.Z-dev` in `VERSION`). Pushes and PRs trigger all validation jobs. A dev push or manual `workflow_dispatch` publishes `dev-build` only after Linux, Windows, and macOS checks succeed.
 - **`main`**: Stable release branch (`X.Y.Z` in `VERSION`). Merging a prepared release to `main` validates `packaging/check-release-content.sh`, builds AppImage + `.deb` + portable `.tar.gz` + `SHA256SUMS`, and publishes the GitHub Release `vX.Y.Z`.
+- **Feature branches**: Branch from `dev`, open a PR back to `dev`, and merge only after CI passes. Do not push integration commits directly to `main`; do not use `develop` as an alias.

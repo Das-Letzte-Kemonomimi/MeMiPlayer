@@ -227,6 +227,7 @@ QWidget* SettingsDialog::buildSidebar() {
         btn->setCursor(Qt::PointingHandCursor);
         m_navGroup->addButton(btn, id);
         lay->addWidget(btn);
+        return btn;
     };
 
     addHeader(m_i18n->trKey(QStringLiteral("dlg.settings.sec.personal")));
@@ -244,8 +245,9 @@ QWidget* SettingsDialog::buildSidebar() {
 
     lay->addSpacing(8);
     addHeader(m_i18n->trKey(QStringLiteral("dlg.settings.sec.system")));
-    addNavBtn(UpdatesSection,
-              QStringLiteral("⟳  ") + m_i18n->trKey(QStringLiteral("dlg.settings.updates")));
+    m_updatesNavBtn =
+        addNavBtn(UpdatesSection,
+                  QStringLiteral("⟳  ") + m_i18n->trKey(QStringLiteral("dlg.settings.updates")));
     addNavBtn(AboutSection,
               QStringLiteral("ℹ  ") + m_i18n->trKey(QStringLiteral("dlg.settings.about")));
 
@@ -697,6 +699,10 @@ QWidget* SettingsDialog::buildUpdatesPage() {
     m_autoUpdateCheck->setObjectName(QStringLiteral("pillSwitch"));
     m_autoUpdateCheck->setCursor(Qt::PointingHandCursor);
     m_autoUpdateCheck->setChecked(m_appSettings->autoUpdateCheckEnabled());
+    connect(m_autoUpdateCheck, &QCheckBox::toggled, this, [this](bool enabled) {
+        m_appSettings->setAutoUpdateCheckEnabled(enabled);
+        m_appSettings->sync();
+    });
 
     autoRow->addLayout(autoTextCol, 1);
     autoRow->addWidget(m_autoUpdateCheck, 0, Qt::AlignVCenter);
@@ -1012,6 +1018,14 @@ void SettingsDialog::refreshUpdatesTab() {
     m_checkUpdatesBtn->setText(QStringLiteral("⟳  ") +
                                m_i18n->trKey(checking ? QStringLiteral("updates.checking")
                                                       : QStringLiteral("updates.check_now")));
+    if (m_updatesNavBtn) {
+        const bool showBadge = m_updater->hasActionableUpdate();
+        const QString updateLabel = m_i18n->trKey(QStringLiteral("dlg.settings.updates"));
+        m_updatesNavBtn->setText(
+            showBadge ? QStringLiteral("⟳  %1  •  %2")
+                            .arg(updateLabel, m_i18n->trKey(QStringLiteral("updates.badge")))
+                      : QStringLiteral("⟳  %1").arg(updateLabel));
+    }
 
     if (installed) {
         m_updateOkCard->hide();

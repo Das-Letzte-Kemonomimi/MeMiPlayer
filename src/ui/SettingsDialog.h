@@ -114,6 +114,7 @@ class SettingsDialog final : public QDialog {
     QCheckBox* m_autoUpdateCheck = nullptr;
     QLabel* m_autoUpdateDescLbl = nullptr;
     QPushButton* m_checkUpdatesBtn = nullptr;
+    QPushButton* m_updatesNavBtn = nullptr;
     QFrame* m_updateOkCard = nullptr;
     QLabel* m_updateOkLbl = nullptr;
     QLabel* m_updateStatusLbl = nullptr;

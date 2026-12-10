@@ -7,8 +7,18 @@
     "isDev": true,
     "isLatest": false,
     "added": [],
-    "changed": [],
-    "fixed": []
+    "changed": [
+      {
+        "en": "Unified the player chrome around a stronger glassmorphism surface system and added directly accessible subtitle and screenshot controls to the transport deck.",
+        "pl": "Ujednolicono wygląd odtwarzacza w bardziej spójnym stylu glassmorphism i dodano bezpośrednie przyciski napisów oraz zrzutu ekranu na panel sterowania."
+      }
+    ],
+    "fixed": [
+      {
+        "en": "Made update checks install-aware across restarts: cached update results now include the checked build commit, so a newly installed development build cannot keep showing the previous update.",
+        "pl": "Dostosowano sprawdzanie aktualizacji do aktualnie zainstalowanej kompilacji: zapisane wyniki zawierają teraz commit sprawdzanej wersji, więc nowa wersja deweloperska nie wyświetla starej aktualizacji."
+      }
+    ]
   },
   {
     "version": "1.0.1",

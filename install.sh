@@ -24,7 +24,7 @@ CHANNEL="stable"
 
 if [[ -n "$SCRIPT_DIR" ]] && command -v git &>/dev/null; then
     CURRENT_GIT_BRANCH="$(git -C "$SCRIPT_DIR" rev-parse --abbrev-ref HEAD 2>/dev/null || echo "")"
-    if [[ "$CURRENT_GIT_BRANCH" == "dev" || "$CURRENT_GIT_BRANCH" == "develop" ]]; then
+    if [[ "$CURRENT_GIT_BRANCH" == "dev" ]]; then
         CHANNEL="dev"
     elif [[ "$CURRENT_GIT_BRANCH" == "main" || "$CURRENT_GIT_BRANCH" == "master" ]]; then
         CHANNEL="stable"

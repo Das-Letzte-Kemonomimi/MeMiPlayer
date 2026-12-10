@@ -212,6 +212,7 @@
   "updates.auto_never": "never",
   "updates.auto_title": "Check for updates automatically",
   "updates.available": "New update available:",
+  "updates.badge": "Update",
   "updates.btn_available": "● Update",
   "updates.btn_header": "Updates",
   "updates.btn_ready": "↻ Restart",

@@ -61,6 +61,7 @@ QString serializeUpdateInfo(const UpdateInfo& info) {
         (info.channel == UpdateChannel::Dev) ? QStringLiteral("dev") : QStringLiteral("stable");
     obj[QStringLiteral("installKind")] = static_cast<int>(info.installKind);
     obj[QStringLiteral("currentVersion")] = info.currentVersion;
+    obj[QStringLiteral("currentCommit")] = info.currentCommit;
     obj[QStringLiteral("latestVersion")] = info.latestVersion;
     obj[QStringLiteral("latestCommit")] = info.latestCommit;
     obj[QStringLiteral("releaseNotes")] = info.releaseNotes;
@@ -91,6 +92,7 @@ std::optional<UpdateInfo> deserializeUpdateInfo(const QString& raw) {
                        : UpdateChannel::Stable;
     info.installKind = static_cast<InstallKind>(obj.value(QStringLiteral("installKind")).toInt());
     info.currentVersion = obj.value(QStringLiteral("currentVersion")).toString();
+    info.currentCommit = obj.value(QStringLiteral("currentCommit")).toString();
     info.latestVersion = obj.value(QStringLiteral("latestVersion")).toString();
     info.latestCommit = obj.value(QStringLiteral("latestCommit")).toString();
     info.releaseNotes = obj.value(QStringLiteral("releaseNotes")).toString();
@@ -111,6 +113,13 @@ AppUpdater::AppUpdater(AppSettings* settings, QObject* parent)
     if (m_settings) {
         m_latestInfo = loadCachedInfo(currentBuildInfo());
     }
+    m_backgroundTimer.setInterval(kAutoCheckIntervalSecs * 1000);
+    connect(&m_backgroundTimer, &QTimer::timeout, this, [this]() {
+        if (m_settings && m_settings->autoUpdateCheckEnabled()) {
+            checkForUpdates(false);
+        }
+    });
+    m_backgroundTimer.start();
 }
 
 AppUpdater::~AppUpdater() {
@@ -467,6 +476,7 @@ void AppUpdater::fetchRelease(bool /*force*/) {
                 empty.channel = build.channel;
                 empty.installKind = build.installKind;
                 empty.currentVersion = build.version;
+                empty.currentCommit = build.commit;
                 empty.checkedAtUnix = QDateTime::currentSecsSinceEpoch();
                 m_latestInfo = empty;
                 saveCachedInfo(empty);
@@ -495,6 +505,7 @@ void AppUpdater::fetchRelease(bool /*force*/) {
         info.channel = build.channel;
         info.installKind = build.installKind;
         info.currentVersion = build.version;
+        info.currentCommit = build.commit;
         info.releaseUrl = rel.value(QStringLiteral("html_url")).toString();
         info.releaseNotes = body.trimmed().left(4000);
         info.checkedAtUnix = QDateTime::currentSecsSinceEpoch();
@@ -743,8 +754,8 @@ std::optional<UpdateInfo> AppUpdater::loadCachedInfo(const BuildInfo& build) con
     if (!info) {
         return std::nullopt;
     }
-    if (info->currentVersion != build.version || info->installKind != build.installKind ||
-        info->channel != build.channel) {
+    if (info->currentVersion != build.version || info->currentCommit != build.commit ||
+        info->installKind != build.installKind || info->channel != build.channel) {
         return std::nullopt;
     }
     return info;

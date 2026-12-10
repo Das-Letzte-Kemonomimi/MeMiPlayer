@@ -9,6 +9,7 @@
 #include <QPointer>
 #include <QString>
 #include <QStringList>
+#include <QTimer>
 
 #include <cstdint>
 #include <optional>
@@ -41,6 +42,7 @@ struct UpdateInfo {
     UpdateChannel channel = UpdateChannel::Stable;
     InstallKind installKind = InstallKind::System;
     QString currentVersion;
+    QString currentCommit;
     QString latestVersion;
     QString latestCommit;
     QString releaseNotes;
@@ -142,6 +144,7 @@ class AppUpdater final : public QObject {
     bool m_checking = false;
     bool m_installing = false;
     bool m_installedReady = false;
+    QTimer m_backgroundTimer;
 };
 
 } // namespace memi::settings

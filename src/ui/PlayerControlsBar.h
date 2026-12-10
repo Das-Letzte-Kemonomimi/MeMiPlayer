@@ -64,6 +64,8 @@ class PlayerControlsBar final : public QWidget {
     void pipToggled();
     void alwaysOnTopToggled();
     void fullscreenToggled();
+    void subtitleClicked();
+    void screenshotClicked();
 
   private:
     settings::I18nManager* m_i18n = nullptr;
@@ -99,6 +101,8 @@ class PlayerControlsBar final : public QWidget {
     QToolButton* m_miniBtn = nullptr;
     QToolButton* m_pipBtn = nullptr;
     QToolButton* m_fullscreenBtn = nullptr;
+    QToolButton* m_subtitleBtn = nullptr;
+    QToolButton* m_screenshotBtn = nullptr;
 
     engine::PlaybackState m_state = engine::PlaybackState::Stopped;
     playlist::RepeatMode m_repeatMode = playlist::RepeatMode::Off;

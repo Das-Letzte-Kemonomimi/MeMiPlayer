@@ -106,6 +106,10 @@ PlayerControlsBar::PlayerControlsBar(settings::I18nManager* i18n, QWidget* paren
     m_miniBtn = makeBtn(QStringLiteral("❐"), true);
     m_pipBtn = makeBtn(QStringLiteral("PiP"), true);
     m_fullscreenBtn = makeBtn(QStringLiteral("⛶"));
+    m_subtitleBtn = makeBtn(QStringLiteral("CC"));
+    m_screenshotBtn = makeBtn(QStringLiteral("◉"));
+    m_subtitleBtn->setObjectName(QStringLiteral("transportUtilityBtn"));
+    m_screenshotBtn->setObjectName(QStringLiteral("transportUtilityBtn"));
 
     btnRow->addWidget(m_shuffleBtn);
     btnRow->addWidget(m_prevBtn);
@@ -130,6 +134,8 @@ PlayerControlsBar::PlayerControlsBar(settings::I18nManager* i18n, QWidget* paren
     btnRow->addWidget(m_miniBtn);
     btnRow->addWidget(m_pipBtn);
     btnRow->addWidget(m_fullscreenBtn);
+    btnRow->addWidget(m_subtitleBtn);
+    btnRow->addWidget(m_screenshotBtn);
 
     root->addLayout(btnRow);
 
@@ -160,6 +166,8 @@ PlayerControlsBar::PlayerControlsBar(settings::I18nManager* i18n, QWidget* paren
     connect(m_miniBtn, &QToolButton::clicked, this, &PlayerControlsBar::miniPlayerToggled);
     connect(m_pipBtn, &QToolButton::clicked, this, &PlayerControlsBar::pipToggled);
     connect(m_fullscreenBtn, &QToolButton::clicked, this, &PlayerControlsBar::fullscreenToggled);
+    connect(m_subtitleBtn, &QToolButton::clicked, this, &PlayerControlsBar::subtitleClicked);
+    connect(m_screenshotBtn, &QToolButton::clicked, this, &PlayerControlsBar::screenshotClicked);
 
     retranslate();
 }
@@ -313,6 +321,8 @@ void PlayerControlsBar::setMiniMode(bool mini) {
     m_clipBtn->setVisible(!mini);
     m_convertBtn->setVisible(!mini);
     m_playlistBtn->setVisible(!mini);
+    m_subtitleBtn->setVisible(!mini);
+    m_screenshotBtn->setVisible(!mini);
     m_volumeLabel->setVisible(!mini);
 }
 
@@ -395,6 +405,10 @@ void PlayerControlsBar::retranslate() {
     m_pipBtn->setAccessibleName(m_pipBtn->toolTip());
     m_fullscreenBtn->setToolTip(m_i18n->trKey(QStringLiteral("ctrl.fullscreen")));
     m_fullscreenBtn->setAccessibleName(m_fullscreenBtn->toolTip());
+    m_subtitleBtn->setToolTip(m_i18n->trKey(QStringLiteral("action.load_sub")));
+    m_subtitleBtn->setAccessibleName(m_subtitleBtn->toolTip());
+    m_screenshotBtn->setToolTip(m_i18n->trKey(QStringLiteral("action.screenshot")));
+    m_screenshotBtn->setAccessibleName(m_screenshotBtn->toolTip());
 }
 
 } // namespace memi::ui

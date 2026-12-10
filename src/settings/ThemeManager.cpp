@@ -301,7 +301,15 @@ QString renderStyleSheet(const ThemePalette& p) {
         QWidget#glassPanel, QFrame#glassCard, QFrame#topHeaderCard {
             background-color: {{GLASS_PANEL_BG}};
             border: 1px solid {{GLASS_BORDER}};
-            border-radius: 14px;
+            border-radius: 16px;
+        }
+        QFrame#topHeaderCard {
+            border-radius: 18px;
+        }
+        QStackedWidget#viewportSurface {
+            background-color: {{SIDEBAR_BG}};
+            border: 1px solid {{GLASS_BORDER}};
+            border-radius: 18px;
         }
         QFrame#settingsCard {
             background-color: {{GLASS_CARD_BG}};
@@ -393,6 +401,16 @@ QString renderStyleSheet(const ThemePalette& p) {
         }
         QPushButton:pressed, QToolButton:pressed {
             background-color: {{BTN_PRESSED_BG}};
+        }
+        QToolButton#transportUtilityBtn {
+            min-width: 34px;
+            max-width: 34px;
+            min-height: 32px;
+            max-height: 32px;
+            padding: 4px;
+            border-radius: 16px;
+            font-size: 12px;
+            font-weight: 800;
         }
         QPushButton#sidebarNavBtn {
             background-color: transparent;
