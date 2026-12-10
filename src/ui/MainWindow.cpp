@@ -4,22 +4,32 @@
 #include "settings/ThemeManager.h"
 #include "ui/AboutDialog.h"
 #include "ui/ConvertDialog.h"
+#include "ui/DlnaCastController.h"
+#include "ui/DlnaCastDialog.h"
 #include "ui/EqualizerDialog.h"
 #include "ui/FormatsDialog.h"
+#include "ui/LibraryDialog.h"
 #include "ui/OpenUrlDialog.h"
+#include "ui/RemoteMediaDialog.h"
 #include "ui/SettingsDialog.h"
 #include "ui/SubtitleSettingsDialog.h"
 #include "ui/VideoEffectsDialog.h"
+#include "ui/YouTubeSearchDialog.h"
 
+#include "app/SourcePrivacy.h"
 #include <QApplication>
 #include <QCloseEvent>
 #include <QDateTime>
+#include <QDesktopServices>
 #include <QDir>
 #include <QDragEnterEvent>
 #include <QDropEvent>
 #include <QFileDialog>
+#include <QFileInfo>
 #include <QHBoxLayout>
 #include <QIcon>
+#include <QInputDialog>
+#include <QLineEdit>
 #include <QMenuBar>
 #include <QMimeData>
 #include <QScreen>
@@ -46,6 +56,7 @@ MainWindow::MainWindow(const app::CliOptions& cliOpts, QWidget* parent)
       m_framePreviewer(new engine::FramePreviewer(this)),
       m_spectrumExtractor(new engine::AudioSpectrumExtractor(this)),
       m_playlist(new playlist::PlaylistManager(this)) {
+    m_dlnaCastController = new DlnaCastController(m_i18n, this);
     setWindowTitle(QStringLiteral("MeMiPlayer"));
     setWindowIcon(QIcon(QStringLiteral(":/icons/memiplayer.svg")));
     setAcceptDrops(true);
@@ -170,6 +181,14 @@ MainWindow::MainWindow(const app::CliOptions& cliOpts, QWidget* parent)
     connect(&m_resumeSaveTimer, &QTimer::timeout, this, &MainWindow::saveCurrentResumePosition);
     m_resumeSaveTimer.start();
 
+    m_sleepTimer.setSingleShot(true);
+    connect(&m_sleepTimer, &QTimer::timeout, this, [this]() {
+        m_sleepAtEndOfTrack = false;
+        saveCurrentResumePosition();
+        m_engine->stop();
+        showToast(m_i18n->trKey(QStringLiteral("sleep.timer_finished")));
+    });
+
     m_fullscreenHideTimer.setSingleShot(true);
     m_fullscreenHideTimer.setInterval(2500ms);
     connect(&m_fullscreenHideTimer, &QTimer::timeout, this, [this]() {
@@ -212,6 +231,8 @@ void MainWindow::createMenusAndActions() {
     m_openFileAct = m_fileMenu->addAction(QString());
     m_openFolderAct = m_fileMenu->addAction(QString());
     m_openUrlAct = m_fileMenu->addAction(QString());
+    m_youtubeSearchAct = m_fileMenu->addAction(QString());
+    m_remoteMediaAct = m_fileMenu->addAction(QString());
     m_recentMenu = m_fileMenu->addMenu(QString());
     m_fileMenu->addSeparator();
     m_convertAct = m_fileMenu->addAction(QString());
@@ -240,6 +261,48 @@ void MainWindow::createMenusAndActions() {
     m_abSetBAct = m_playbackMenu->addAction(QString());
     m_abClearAct = m_playbackMenu->addAction(QString());
     m_exportClipAct = m_playbackMenu->addAction(QString());
+    m_playbackMenu->addSeparator();
+    m_addBookmarkAct = m_playbackMenu->addAction(QString());
+    m_bookmarksMenu = m_playbackMenu->addMenu(QString());
+    m_sleepTimerMenu = m_playbackMenu->addMenu(QString());
+    const auto addSleepChoice = [this](const QString& key, const int minutes) {
+        QAction* action = m_sleepTimerMenu->addAction(m_i18n->trKey(key));
+        connect(action, &QAction::triggered, this, [this, minutes]() {
+            m_sleepAtEndOfTrack = false;
+            m_sleepTimer.start(minutes * 60 * 1000);
+            showToast(m_i18n->trKey(QStringLiteral("sleep.timer_started")).arg(minutes));
+        });
+    };
+    addSleepChoice(QStringLiteral("sleep.15_minutes"), 15);
+    addSleepChoice(QStringLiteral("sleep.30_minutes"), 30);
+    addSleepChoice(QStringLiteral("sleep.60_minutes"), 60);
+    QAction* customSleepAction =
+        m_sleepTimerMenu->addAction(m_i18n->trKey(QStringLiteral("sleep.custom")));
+    connect(customSleepAction, &QAction::triggered, this, [this]() {
+        bool accepted = false;
+        const int minutes = QInputDialog::getInt(
+            this, m_i18n->trKey(QStringLiteral("menu.sleep_timer")),
+            m_i18n->trKey(QStringLiteral("sleep.custom_prompt")), 30, 1, 1440, 1, &accepted);
+        if (accepted) {
+            m_sleepAtEndOfTrack = false;
+            m_sleepTimer.start(minutes * 60 * 1000);
+            showToast(m_i18n->trKey(QStringLiteral("sleep.timer_started")).arg(minutes));
+        }
+    });
+    QAction* endOfTrackSleepAction =
+        m_sleepTimerMenu->addAction(m_i18n->trKey(QStringLiteral("sleep.end_of_track")));
+    connect(endOfTrackSleepAction, &QAction::triggered, this, [this]() {
+        m_sleepTimer.stop();
+        m_sleepAtEndOfTrack = true;
+        showToast(m_i18n->trKey(QStringLiteral("sleep.end_of_track_set")));
+    });
+    QAction* cancelSleepAction =
+        m_sleepTimerMenu->addAction(m_i18n->trKey(QStringLiteral("sleep.cancel")));
+    connect(cancelSleepAction, &QAction::triggered, this, [this]() {
+        m_sleepTimer.stop();
+        m_sleepAtEndOfTrack = false;
+        showToast(m_i18n->trKey(QStringLiteral("sleep.cancelled")));
+    });
 
     m_audioMenu = bar->addMenu(QString());
     m_muteAct = m_audioMenu->addAction(QString());
@@ -280,6 +343,11 @@ void MainWindow::createMenusAndActions() {
 
     m_subMenu = bar->addMenu(QString());
     m_loadSubAct = m_subMenu->addAction(QString());
+    m_searchSubtitlesAct = m_subMenu->addAction(QString());
+    m_subMenu->addSeparator();
+    m_subDelayDownAct = m_subMenu->addAction(QString());
+    m_subDelayUpAct = m_subMenu->addAction(QString());
+    m_subDelayResetAct = m_subMenu->addAction(QString());
     m_subTrackMenu = m_subMenu->addMenu(QString());
     m_subSettingsAct = m_subMenu->addAction(QString());
 
@@ -289,6 +357,7 @@ void MainWindow::createMenusAndActions() {
     m_loadPlaylistAct = m_playlistMenu->addAction(QString());
     m_savePlaylistAct = m_playlistMenu->addAction(QString());
     m_clearPlaylistAct = m_playlistMenu->addAction(QString());
+    m_libraryAct = m_playlistMenu->addAction(QString());
 
     m_toolsMenu = bar->addMenu(QString());
     m_themeMenu = m_toolsMenu->addMenu(QString());
@@ -297,6 +366,9 @@ void MainWindow::createMenusAndActions() {
     m_langMenu = m_toolsMenu->addMenu(QString());
     m_langPlAct = m_langMenu->addAction(QString());
     m_langEnAct = m_langMenu->addAction(QString());
+    m_toolsMenu->addSeparator();
+    m_castAct = m_toolsMenu->addAction(QString());
+    m_stopCastingAct = m_toolsMenu->addAction(QString());
     m_toolsMenu->addSeparator();
     m_settingsAct = m_toolsMenu->addAction(QString());
 
@@ -311,6 +383,8 @@ void MainWindow::setupConnections() {
     connect(m_openFileAct, &QAction::triggered, this, &MainWindow::onOpenFiles);
     connect(m_openFolderAct, &QAction::triggered, this, &MainWindow::onOpenFolder);
     connect(m_openUrlAct, &QAction::triggered, this, &MainWindow::onOpenUrl);
+    connect(m_youtubeSearchAct, &QAction::triggered, this, &MainWindow::onSearchYouTube);
+    connect(m_remoteMediaAct, &QAction::triggered, this, &MainWindow::onOpenRemoteMedia);
     connect(m_convertAct, &QAction::triggered, this, &MainWindow::onShowConvertDialog);
     connect(m_quitAct, &QAction::triggered, this, &QWidget::close);
 
@@ -342,6 +416,16 @@ void MainWindow::setupConnections() {
     connect(m_abSetBAct, &QAction::triggered, this, &MainWindow::onSetLoopB);
     connect(m_abClearAct, &QAction::triggered, this, &MainWindow::onClearAbLoop);
     connect(m_exportClipAct, &QAction::triggered, this, &MainWindow::onExportAbClip);
+    connect(m_addBookmarkAct, &QAction::triggered, this, &MainWindow::onAddBookmark);
+    connect(m_bookmarksMenu, &QMenu::aboutToShow, this, &MainWindow::rebuildBookmarksMenu);
+    connect(m_searchSubtitlesAct, &QAction::triggered, this, &MainWindow::onSearchSubtitles);
+    connect(m_subDelayDownAct, &QAction::triggered, this,
+            [this]() { onAdjustSubtitleDelay(-0.1); });
+    connect(m_subDelayUpAct, &QAction::triggered, this, [this]() { onAdjustSubtitleDelay(0.1); });
+    connect(m_subDelayResetAct, &QAction::triggered, this, [this]() {
+        const auto current = m_settings->subtitleSettings();
+        onAdjustSubtitleDelay(-current.delaySeconds);
+    });
     connect(m_deinterlaceAct, &QAction::triggered, this, [this](bool checked) {
         auto f = m_settings->videoFilters();
         f.deinterlace = checked;
@@ -358,6 +442,10 @@ void MainWindow::setupConnections() {
     connect(m_loadPlaylistAct, &QAction::triggered, this, &MainWindow::onLoadPlaylist);
     connect(m_savePlaylistAct, &QAction::triggered, this, &MainWindow::onSavePlaylist);
     connect(m_clearPlaylistAct, &QAction::triggered, m_playlist, &playlist::PlaylistManager::clear);
+    connect(m_libraryAct, &QAction::triggered, this, &MainWindow::onShowLibrary);
+    connect(m_castAct, &QAction::triggered, this, &MainWindow::onCastToDlna);
+    connect(m_stopCastingAct, &QAction::triggered, m_dlnaCastController,
+            &DlnaCastController::stopCast);
 
     connect(m_themeDarkAct, &QAction::triggered, this, [this]() {
         m_settings->setTheme(settings::ThemeMode::Dark);
@@ -804,6 +892,8 @@ void MainWindow::retranslateUi() {
     m_openFileAct->setText(m_i18n->trKey(QStringLiteral("action.open_file")));
     m_openFolderAct->setText(m_i18n->trKey(QStringLiteral("action.open_folder")));
     m_openUrlAct->setText(m_i18n->trKey(QStringLiteral("action.open_url")));
+    m_youtubeSearchAct->setText(m_i18n->trKey(QStringLiteral("action.youtube_search")));
+    m_remoteMediaAct->setText(m_i18n->trKey(QStringLiteral("action.remote_media")));
     m_convertAct->setText(m_i18n->trKey(QStringLiteral("action.convert")));
     m_quitAct->setText(m_i18n->trKey(QStringLiteral("action.quit")));
     m_playPauseAct->setText(m_i18n->trKey(QStringLiteral("action.play_pause")));
@@ -827,11 +917,29 @@ void MainWindow::retranslateUi() {
     m_videoEffectsAct->setText(m_i18n->trKey(QStringLiteral("action.video_effects")));
     m_screenshotAct->setText(m_i18n->trKey(QStringLiteral("action.screenshot")));
     m_loadSubAct->setText(m_i18n->trKey(QStringLiteral("action.load_sub")));
+    m_searchSubtitlesAct->setText(m_i18n->trKey(QStringLiteral("action.search_subtitles")));
+    m_subDelayDownAct->setText(m_i18n->trKey(QStringLiteral("action.subtitle_delay_down")));
+    m_subDelayUpAct->setText(m_i18n->trKey(QStringLiteral("action.subtitle_delay_up")));
+    m_addBookmarkAct->setText(m_i18n->trKey(QStringLiteral("action.add_bookmark")));
+    m_bookmarksMenu->setTitle(m_i18n->trKey(QStringLiteral("menu.bookmarks")));
+    m_sleepTimerMenu->setTitle(m_i18n->trKey(QStringLiteral("menu.sleep_timer")));
+    m_subDelayResetAct->setText(m_i18n->trKey(QStringLiteral("action.reset_subtitle_delay")));
+    const QStringList sleepChoices{
+        QStringLiteral("sleep.15_minutes"),   QStringLiteral("sleep.30_minutes"),
+        QStringLiteral("sleep.60_minutes"),   QStringLiteral("sleep.custom"),
+        QStringLiteral("sleep.end_of_track"), QStringLiteral("sleep.cancel")};
+    const QList<QAction*> sleepActions = m_sleepTimerMenu->actions();
+    for (qsizetype i = 0; i < qMin(sleepChoices.size(), sleepActions.size()); ++i) {
+        sleepActions.at(i)->setText(m_i18n->trKey(sleepChoices.at(i)));
+    }
     m_subSettingsAct->setText(m_i18n->trKey(QStringLiteral("action.sub_settings")));
     m_togglePlaylistAct->setText(m_i18n->trKey(QStringLiteral("action.toggle_playlist")));
     m_loadPlaylistAct->setText(m_i18n->trKey(QStringLiteral("action.load_playlist")));
     m_savePlaylistAct->setText(m_i18n->trKey(QStringLiteral("action.save_playlist")));
     m_clearPlaylistAct->setText(m_i18n->trKey(QStringLiteral("action.clear_playlist")));
+    m_libraryAct->setText(m_i18n->trKey(QStringLiteral("library.open")));
+    m_castAct->setText(m_i18n->trKey(QStringLiteral("dlna.cast")));
+    m_stopCastingAct->setText(m_i18n->trKey(QStringLiteral("dlna.stop_cast")));
     m_themeDarkAct->setText(m_i18n->trKey(QStringLiteral("action.theme_dark")));
     m_themeLightAct->setText(m_i18n->trKey(QStringLiteral("action.theme_light")));
     m_langPlAct->setText(m_i18n->trKey(QStringLiteral("action.lang_pl")));
@@ -1075,6 +1183,13 @@ void MainWindow::rebuildRecentMenu() {
 
 void MainWindow::onEndOfFileReached(engine::EndOfFileStatus status) {
     saveCurrentResumePosition();
+    if (m_sleepAtEndOfTrack && status == engine::EndOfFileStatus::Completed) {
+        m_sleepAtEndOfTrack = false;
+        m_sleepTimer.stop();
+        m_engine->stop();
+        showToast(m_i18n->trKey(QStringLiteral("sleep.timer_finished")));
+        return;
+    }
     if (status == engine::EndOfFileStatus::Completed) {
         m_playlist->nextIndex(playlist::AdvanceReason::AutoEndOfFile);
     }
@@ -1108,6 +1223,17 @@ void MainWindow::onOpenFolder() {
     }
 }
 
+void MainWindow::onShowLibrary() {
+    LibraryDialog dialog(m_settings->libraryFolders(),
+                         playlist::PlaylistManager::supportedMediaExtensions(), m_i18n, this);
+    connect(&dialog, &LibraryDialog::playRequested, this, [this](const QString& path) {
+        m_playlist->addSources({path}, playlist::AddBehavior::PlayFirstAdded);
+    });
+    dialog.exec();
+    m_settings->setLibraryFolders(dialog.folders());
+    m_settings->sync();
+}
+
 void MainWindow::onOpenUrl() {
     OpenUrlDialog dlg(m_settings->ytDlpMaxHeight(), m_i18n, this);
     if (dlg.exec() == QDialog::Accepted && !dlg.url().isEmpty()) {
@@ -1117,6 +1243,30 @@ void MainWindow::onOpenUrl() {
     }
 }
 
+void MainWindow::onOpenRemoteMedia() {
+    RemoteMediaDialog dialog(m_settings, m_i18n, this);
+    connect(&dialog, &RemoteMediaDialog::mediaRequested, this,
+            [this](const QString& source, const QString& title, bool enqueue) {
+                const playlist::MediaItem item = playlist::MediaItem::fromSource(source, title);
+                m_playlist->addMediaItems({item}, enqueue ? playlist::AddBehavior::AppendOnly
+                                                          : playlist::AddBehavior::PlayFirstAdded);
+            });
+    dialog.exec();
+}
+
+void MainWindow::onSearchYouTube() {
+    YouTubeSearchDialog dialog(m_settings->ytDlpMaxHeight(), m_i18n, this);
+    connect(&dialog, &YouTubeSearchDialog::mediaRequested, this,
+            [this](const QString& source, const QString& title, bool enqueue, int maxHeight) {
+                m_settings->setYtDlpMaxHeight(maxHeight);
+                m_engine->setYtDlpMaxHeight(maxHeight);
+                const playlist::MediaItem item = playlist::MediaItem::fromSource(source, title);
+                m_playlist->addMediaItems({item}, enqueue ? playlist::AddBehavior::AppendOnly
+                                                          : playlist::AddBehavior::PlayFirstAdded);
+            });
+    dialog.exec();
+}
+
 void MainWindow::onLoadSubtitleFile() {
     const QString filter = QStringLiteral(
         "Subtitles (*.srt *.ass *.ssa *.vtt *.sub *.idx *.sup *.smi *.sami *.rt *.lrc "
@@ -1124,6 +1274,88 @@ void MainWindow::onLoadSubtitleFile() {
     const QString file = QFileDialog::getOpenFileName(this, QString(), QString(), filter);
     if (!file.isEmpty()) {
         m_engine->addExternalSubtitle(file);
+    }
+}
+
+void MainWindow::onSearchSubtitles() {
+    QString query = m_engine->metadata().title.trimmed();
+    if (query.isEmpty()) {
+        query = QFileInfo(m_engine->currentSource()).completeBaseName();
+    }
+    if (query.isEmpty()) {
+        showToast(m_i18n->trKey(QStringLiteral("subtitle.search_no_media")));
+        return;
+    }
+    const QByteArray encodedQuery = QUrl::toPercentEncoding(query);
+    const QUrl searchUrl(QStringLiteral("https://www.opensubtitles.com/en/search-all?query=%1")
+                             .arg(QString::fromLatin1(encodedQuery)));
+    if (!QDesktopServices::openUrl(searchUrl)) {
+        showToast(m_i18n->trKey(QStringLiteral("subtitle.search_failed")), ToastLevel::Error);
+    }
+}
+
+void MainWindow::onCastToDlna() {
+    DlnaCastDialog dialog(m_dlnaCastController, m_engine->currentSource(), m_i18n, this);
+    dialog.exec();
+}
+
+void MainWindow::onAddBookmark() {
+    const QString source = m_engine->currentSource();
+    if (source.isEmpty()) {
+        showToast(m_i18n->trKey(QStringLiteral("bookmark.no_media")));
+        return;
+    }
+    const QString position = playlist::PlaylistModel::formatDuration(m_engine->position());
+    const QString defaultLabel =
+        m_i18n->trKey(QStringLiteral("bookmark.default_label")).arg(position);
+    bool accepted = false;
+    const QString label =
+        QInputDialog::getText(this, m_i18n->trKey(QStringLiteral("menu.bookmarks")),
+                              m_i18n->trKey(QStringLiteral("bookmark.label_prompt")),
+                              QLineEdit::Normal, defaultLabel, &accepted);
+    if (!accepted || label.trimmed().isEmpty()) {
+        return;
+    }
+    m_settings->addPlaybackBookmark(source, {m_engine->position(), label});
+    m_settings->sync();
+    showToast(m_i18n->trKey(QStringLiteral("bookmark.saved")));
+}
+
+void MainWindow::onAdjustSubtitleDelay(const double deltaSeconds) {
+    engine::SubtitleSettings settings = m_settings->subtitleSettings();
+    settings.delaySeconds = std::clamp(settings.delaySeconds + deltaSeconds, -30.0, 30.0);
+    m_settings->setSubtitleSettings(settings);
+    m_engine->applySubtitleSettings(settings);
+    showToast(
+        m_i18n->trKey(QStringLiteral("subtitle.delay_set")).arg(settings.delaySeconds, 0, 'f', 1));
+}
+
+void MainWindow::rebuildBookmarksMenu() {
+    m_bookmarksMenu->clear();
+    const QString source = m_engine->currentSource();
+    const QList<settings::PlaybackBookmark> bookmarks = source.isEmpty()
+                                                            ? QList<settings::PlaybackBookmark>{}
+                                                            : m_settings->playbackBookmarks(source);
+    if (bookmarks.isEmpty()) {
+        QAction* emptyAction =
+            m_bookmarksMenu->addAction(m_i18n->trKey(QStringLiteral("bookmark.empty")));
+        emptyAction->setEnabled(false);
+    } else {
+        for (const settings::PlaybackBookmark& bookmark : bookmarks) {
+            const QString text = QStringLiteral("%1 — %2").arg(
+                bookmark.label, playlist::PlaylistModel::formatDuration(bookmark.positionSeconds));
+            QAction* action = m_bookmarksMenu->addAction(text);
+            connect(action, &QAction::triggered, this,
+                    [this, bookmark]() { m_engine->seekAbsolute(bookmark.positionSeconds); });
+        }
+        m_bookmarksMenu->addSeparator();
+        QAction* clearAction =
+            m_bookmarksMenu->addAction(m_i18n->trKey(QStringLiteral("bookmark.clear")));
+        connect(clearAction, &QAction::triggered, this, [this, source]() {
+            m_settings->clearPlaybackBookmarks(source);
+            m_settings->sync();
+            rebuildBookmarksMenu();
+        });
     }
 }
 
@@ -1144,6 +1376,17 @@ void MainWindow::onLoadPlaylist() {
 }
 
 void MainWindow::onSavePlaylist() {
+    const bool containsCredentials =
+        std::any_of(m_playlist->model()->items().cbegin(), m_playlist->model()->items().cend(),
+                    [](const playlist::MediaItem& item) {
+                        return app::sourceContainsCredentials(item.source);
+                    });
+    if (containsCredentials) {
+        showToast(m_i18n->trKey(QStringLiteral("remote.credentials_playlist_blocked")),
+                  ToastLevel::Error);
+        return;
+    }
+
     const QString filter = QStringLiteral("M3U8 Playlist (*.m3u8);;M3U Playlist (*.m3u);;PLS "
                                           "Playlist (*.pls);;XSPF Playlist (*.xspf)");
     const QString file =

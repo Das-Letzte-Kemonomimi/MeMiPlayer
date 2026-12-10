@@ -126,6 +126,7 @@ SettingsDialog::SettingsDialog(settings::AppSettings* appSettings,
     m_stack->addWidget(wrapInScrollArea(buildGeneralPage(), m_stack));
     m_stack->addWidget(wrapInScrollArea(buildAppearancePage(), m_stack));
     m_stack->addWidget(wrapInScrollArea(buildPlaybackPage(), m_stack));
+    m_stack->addWidget(wrapInScrollArea(buildServicesPage(), m_stack));
     m_stack->addWidget(buildShortcutsPage());
     m_stack->addWidget(wrapInScrollArea(buildUpdatesPage(), m_stack));
     m_stack->addWidget(wrapInScrollArea(buildAboutPage(), m_stack));
@@ -240,6 +241,8 @@ QWidget* SettingsDialog::buildSidebar() {
     addHeader(m_i18n->trKey(QStringLiteral("dlg.settings.sec.playback")));
     addNavBtn(PlaybackSection,
               QStringLiteral("▶  ") + m_i18n->trKey(QStringLiteral("dlg.settings.playback")));
+    addNavBtn(ServicesSection,
+              QStringLiteral("☁  ") + m_i18n->trKey(QStringLiteral("dlg.settings.services")));
     addNavBtn(ShortcutsSection,
               QStringLiteral("⌨  ") + m_i18n->trKey(QStringLiteral("dlg.settings.shortcuts")));
 
@@ -558,6 +561,37 @@ QWidget* SettingsDialog::buildPlaybackPage() {
     form->addRow(QString(), m_visualizerCheck);
 
     lay->addWidget(card);
+    lay->addStretch(1);
+    return page;
+}
+
+QWidget* SettingsDialog::buildServicesPage() {
+    auto* page = new QWidget(this);
+    auto* lay = new QVBoxLayout(page);
+    lay->setContentsMargins(24, 20, 24, 20);
+    lay->setSpacing(14);
+
+    lay->addWidget(makePageTitleBanner(
+        QStringLiteral("☁"), m_i18n->trKey(QStringLiteral("dlg.settings.services")), page));
+
+    auto* card = makeSectionCard(page);
+    auto* form = new QFormLayout(card);
+    form->setContentsMargins(18, 16, 18, 16);
+    form->setSpacing(12);
+
+    m_jellyfinUrlEdit = new QLineEdit(m_appSettings->jellyfinServerUrl(), card);
+    m_jellyfinUrlEdit->setPlaceholderText(QStringLiteral("https://jellyfin.example.com"));
+    form->addRow(m_i18n->trKey(QStringLiteral("services.jellyfin_url")), m_jellyfinUrlEdit);
+
+    m_navidromeUrlEdit = new QLineEdit(m_appSettings->navidromeServerUrl(), card);
+    m_navidromeUrlEdit->setPlaceholderText(QStringLiteral("https://navidrome.example.com"));
+    form->addRow(m_i18n->trKey(QStringLiteral("services.navidrome_url")), m_navidromeUrlEdit);
+
+    auto* note = new QLabel(m_i18n->trKey(QStringLiteral("services.credentials_note")), page);
+    note->setObjectName(QStringLiteral("mutedSubtitle"));
+    note->setWordWrap(true);
+    lay->addWidget(card);
+    lay->addWidget(note);
     lay->addStretch(1);
     return page;
 }
@@ -1175,6 +1209,8 @@ void SettingsDialog::applyAndSave() {
     m_appSettings->setGaplessPlaybackEnabled(m_gaplessCheck->isChecked());
     m_appSettings->setAudioVisualizerEnabled(m_visualizerCheck->isChecked());
     m_appSettings->setScreenshotDirectory(m_screenshotDirEdit->text().trimmed());
+    m_appSettings->setJellyfinServerUrl(m_jellyfinUrlEdit->text());
+    m_appSettings->setNavidromeServerUrl(m_navidromeUrlEdit->text());
     m_appSettings->setAutoUpdateCheckEnabled(m_autoUpdateCheck->isChecked());
     m_appSettings->sync();
 

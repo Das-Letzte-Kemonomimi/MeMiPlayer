@@ -1,12 +1,37 @@
 [
   {
-    "version": "1.0.2-dev",
+    "version": "1.1.0-dev",
     "codename": "Development Channel",
-    "date": "2026-12-07",
+    "date": "2026-12-11",
     "author": "Das Letzte Kemonomimi",
     "isDev": true,
     "isLatest": false,
-    "added": [],
+    "added": [
+      {
+        "en": "Added a searchable local media library with saved folder roots, FFprobe metadata, and locally sourced cover art.",
+        "pl": "Dodano przeszukiwalną lokalną bibliotekę multimediów z zapamiętywaniem folderów, metadanymi FFprobe i lokalnie pobieranymi okładkami."
+      },
+      {
+        "en": "Added per-media playback bookmarks, a configurable sleep timer, quick subtitle delay controls, and OpenSubtitles web search.",
+        "pl": "Dodano zakładki pozycji dla plików, konfigurowalny wyłącznik czasowy, szybkie sterowanie opóźnieniem napisów i wyszukiwanie w serwisie OpenSubtitles."
+      },
+      {
+        "en": "Added DLNA player discovery and casting with a temporary local HTTP media stream for local files.",
+        "pl": "Dodano wykrywanie odtwarzaczy DLNA i przesyłanie multimediów z tymczasowym lokalnym strumieniem HTTP dla plików."
+      },
+      {
+        "en": "Added Google Chromecast discovery and Cast V2 playback for local files, with a confirmation before sharing authenticated stream URLs with a receiver.",
+        "pl": "Dodano wykrywanie Google Chromecast i odtwarzanie przez Cast V2 dla plików lokalnych oraz potwierdzenie przed udostępnieniem odbiornikowi uwierzytelnionych adresów strumieni."
+      },
+      {
+        "en": "Added Jellyfin and Navidrome server browsing with transient authentication, private stream URLs, play/queue actions, and credential-safe history and playlist handling.",
+        "pl": "Dodano przeglądanie serwerów Jellyfin i Navidrome z tymczasowym uwierzytelnianiem, prywatnymi adresami strumieni, odtwarzaniem i kolejką oraz ochroną danych logowania w historii i playlistach."
+      },
+      {
+        "en": "Added in-app YouTube video search through yt-dlp with selectable playback quality and direct playback or queueing in libmpv.",
+        "pl": "Dodano wyszukiwanie filmów YouTube w aplikacji przez yt-dlp z wyborem jakości oraz bezpośrednim odtwarzaniem lub dodaniem do kolejki libmpv."
+      }
+    ],
     "changed": [
       {
         "en": "Unified the player chrome around a stronger glassmorphism surface system and added directly accessible subtitle and screenshot controls to the transport deck.",

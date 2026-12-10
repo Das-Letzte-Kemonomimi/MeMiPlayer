@@ -1,5 +1,6 @@
 #include "playlist/PlaylistParser.h"
 
+#include <QFile>
 #include <QTemporaryDir>
 #include <QtTest>
 
@@ -67,6 +68,22 @@ class TestPlaylistParser : public QObject {
         QCOMPARE(reloaded.items.size(), 2);
         QCOMPARE(reloaded.items[0].title, QStringLiteral("First Track"));
         QCOMPARE(reloaded.items[1].source, QStringLiteral("http://radio.example.org/stream"));
+    }
+
+    void testAuthenticatedUrlsAreNotWritten() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const QString path = tmp.filePath(QStringLiteral("private.m3u8"));
+        const QList<MediaItem> items{
+            MediaItem::fromSource(
+                QStringLiteral("https://media.example/Videos/1/stream?api_key=private-token"),
+                QStringLiteral("Private video")),
+        };
+
+        const PlaylistWriteResult result = PlaylistParser::writeFile(path, items);
+        QVERIFY(!result.ok);
+        QVERIFY(result.error.contains(QStringLiteral("credentials"), Qt::CaseInsensitive));
+        QVERIFY(!QFile::exists(path));
     }
 
     void testExtensionDetection() {

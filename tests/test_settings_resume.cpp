@@ -1,3 +1,4 @@
+#include "app/SourcePrivacy.h"
 #include "engine/AudioSpectrumExtractor.h"
 #include "engine/MediaConverter.h"
 #include "engine/MpvPlayerEngine.h"
@@ -9,6 +10,7 @@
 #include "settings/ThemeManager.h"
 
 #include <QCryptographicHash>
+#include <QDir>
 #include <QTemporaryDir>
 #include <QtTest>
 
@@ -53,6 +55,10 @@ class TestSettingsResume : public QObject {
             s.setVolume(85);
             s.setSpeed(1.5);
             s.setHwAccelMode(HwAccelMode::Vaapi);
+            s.setLibraryFolders(
+                {tmp.filePath(QStringLiteral("Music")), tmp.filePath(QStringLiteral("Videos"))});
+            s.addPlaybackBookmark(QStringLiteral("/v/movie.mkv"),
+                                  {95.5, QStringLiteral("Favorite scene")});
 
             VideoFilterSettings vf;
             vf.brightness = 12;
@@ -85,6 +91,14 @@ class TestSettingsResume : public QObject {
         QCOMPARE(reloaded.volume(), 85);
         QCOMPARE(reloaded.speed(), 1.5);
         QCOMPARE(reloaded.hwAccelMode(), HwAccelMode::Vaapi);
+        QCOMPARE(reloaded.libraryFolders(), QStringList({tmp.filePath(QStringLiteral("Music")),
+                                                         tmp.filePath(QStringLiteral("Videos"))}));
+        const QList<PlaybackBookmark> bookmarks =
+            reloaded.playbackBookmarks(QStringLiteral("/v/movie.mkv"));
+        QCOMPARE(bookmarks.size(), 1);
+        QCOMPARE(bookmarks.first().positionSeconds, 95.5);
+        QCOMPARE(bookmarks.first().label, QStringLiteral("Favorite scene"));
+        QVERIFY(reloaded.playbackBookmarks(QStringLiteral("/v/other.mkv")).isEmpty());
         QCOMPARE(reloaded.videoFilters().brightness, 12);
         QCOMPARE(reloaded.videoFilters().deinterlace, true);
         QCOMPARE(reloaded.videoFilters().aspectRatio, AspectRatio::Ratio16_9);
@@ -98,6 +112,18 @@ class TestSettingsResume : public QObject {
         QCOMPARE(reloaded.audioEqualizer().compressorEnabled, true);
         QCOMPARE(reloaded.audioEqualizer().compressorStrength, 75);
         QCOMPARE(reloaded.audioEqualizer().bandGainsDb[0], 4.5);
+
+        AppSettings serviceSettings(tmp.filePath(QStringLiteral("services.ini")));
+        serviceSettings.setJellyfinServerUrl(
+            QStringLiteral("http://user:password@media.example:8096/jellyfin?api_key=secret#frag"));
+        serviceSettings.setNavidromeServerUrl(QStringLiteral("https://music.example:4533"));
+        QCOMPARE(serviceSettings.jellyfinServerUrl(),
+                 QStringLiteral("http://media.example:8096/jellyfin"));
+        QCOMPARE(serviceSettings.navidromeServerUrl(),
+                 QStringLiteral("https://music.example:4533"));
+        serviceSettings.addRecentFile(
+            QStringLiteral("https://media.example/Items/1/Download?api_key=secret"));
+        QVERIFY(serviceSettings.recentFiles().isEmpty());
     }
 
     void testResumeHistoryStore() {
@@ -110,6 +136,11 @@ class TestSettingsResume : public QObject {
             store.recordPosition(QStringLiteral("/v/too_early.mp4"), 2.0, 100.0);
             store.recordPosition(QStringLiteral("/v/middle.mkv"), 120.5, 600.0);
             store.recordPosition(QStringLiteral("/v/finished.mkv"), 590.0, 600.0);
+            store.recordPosition(
+                QStringLiteral("https://media.example/Items/1/Download?api_key=secret"), 120.5,
+                600.0);
+            QVERIFY(memi::app::sourceContainsCredentials(
+                QStringLiteral("https://music.example/rest/stream.view?id=1&t=secret&s=salt")));
             QVERIFY(store.save());
         }
 
@@ -117,6 +148,9 @@ class TestSettingsResume : public QObject {
         QCOMPARE(reloaded.savedPosition(QStringLiteral("/v/too_early.mp4")), 0.0);
         QCOMPARE(reloaded.savedPosition(QStringLiteral("/v/middle.mkv")), 120.5);
         QCOMPARE(reloaded.savedPosition(QStringLiteral("/v/finished.mkv")), 0.0);
+        QCOMPARE(reloaded.savedPosition(
+                     QStringLiteral("https://media.example/Items/1/Download?api_key=secret")),
+                 0.0);
     }
 
     void testShortcutManager() {
@@ -146,16 +180,16 @@ class TestSettingsResume : public QObject {
         using memi::settings::InstallKind;
         using memi::settings::UpdateChannel;
 
-        const QString home = QStringLiteral("/home/tester");
-        QCOMPARE(AppUpdater::classifyInstall(
-                     QStringLiteral("/home/tester/.local/share/memiplayer/memiplayer.AppImage"),
-                     home, true, false),
+        const QString home = QDir(QDir::rootPath()).filePath(QStringLiteral("home/tester"));
+        const QString stableAppImage =
+            QDir(home).filePath(QStringLiteral(".local/share/memiplayer/memiplayer.AppImage"));
+        const QString devAppImage =
+            QDir(home).filePath(QStringLiteral(".local/share/memiplayer-dev/"
+                                               "memiplayer-dev.AppImage"));
+        QCOMPARE(AppUpdater::classifyInstall(stableAppImage, home, true, false),
                  InstallKind::AppImageManaged);
-        QCOMPARE(
-            AppUpdater::classifyInstall(
-                QStringLiteral("/home/tester/.local/share/memiplayer-dev/memiplayer-dev.AppImage"),
-                home, true, true),
-            InstallKind::AppImageManaged);
+        QCOMPARE(AppUpdater::classifyInstall(devAppImage, home, true, true),
+                 InstallKind::AppImageManaged);
         QCOMPARE(
             AppUpdater::classifyInstall(QStringLiteral("/tmp/other.AppImage"), home, true, false),
             InstallKind::AppImageOther);

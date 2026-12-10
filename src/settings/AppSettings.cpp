@@ -1,7 +1,14 @@
 #include "settings/AppSettings.h"
 
+#include "app/SourcePrivacy.h"
+
+#include <QCryptographicHash>
 #include <QDir>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QStandardPaths>
+#include <QUrl>
 
 #include <algorithm>
 
@@ -9,6 +16,20 @@ namespace memi::settings {
 
 namespace {
 constexpr int kMaxRecentFiles = 15;
+
+QString sanitizedServerUrl(const QString& value) {
+    const QUrl url = QUrl::fromUserInput(value.trimmed());
+    if (!url.isValid() || url.host().isEmpty() ||
+        (url.scheme() != QStringLiteral("http") && url.scheme() != QStringLiteral("https"))) {
+        return {};
+    }
+
+    QUrl sanitized = url;
+    sanitized.setUserInfo(QString{});
+    sanitized.setQuery(QString{});
+    sanitized.setFragment(QString{});
+    return sanitized.toString(QUrl::FullyEncoded);
+}
 } // namespace
 
 AppSettings::AppSettings(QObject* parent)
@@ -148,6 +169,22 @@ int AppSettings::ytDlpMaxHeight() const {
 
 void AppSettings::setYtDlpMaxHeight(int maxHeight) {
     m_settings->setValue(QStringLiteral("network/ytdl_max_height"), maxHeight);
+}
+
+QString AppSettings::jellyfinServerUrl() const {
+    return m_settings->value(QStringLiteral("services/jellyfin_url")).toString();
+}
+
+void AppSettings::setJellyfinServerUrl(const QString& url) {
+    m_settings->setValue(QStringLiteral("services/jellyfin_url"), sanitizedServerUrl(url));
+}
+
+QString AppSettings::navidromeServerUrl() const {
+    return m_settings->value(QStringLiteral("services/navidrome_url")).toString();
+}
+
+void AppSettings::setNavidromeServerUrl(const QString& url) {
+    m_settings->setValue(QStringLiteral("services/navidrome_url"), sanitizedServerUrl(url));
 }
 
 bool AppSettings::resumePlaybackEnabled() const {
@@ -295,7 +332,7 @@ QStringList AppSettings::recentFiles() const {
 }
 
 void AppSettings::addRecentFile(const QString& path) {
-    if (path.trimmed().isEmpty()) {
+    if (path.trimmed().isEmpty() || app::sourceContainsCredentials(path)) {
         return;
     }
     QStringList list = recentFiles();
@@ -309,6 +346,65 @@ void AppSettings::addRecentFile(const QString& path) {
 
 void AppSettings::clearRecentFiles() {
     m_settings->remove(QStringLiteral("history/recent_files"));
+}
+
+QStringList AppSettings::libraryFolders() const {
+    return m_settings->value(QStringLiteral("library/folders")).toStringList();
+}
+
+void AppSettings::setLibraryFolders(const QStringList& folders) {
+    m_settings->setValue(QStringLiteral("library/folders"), folders);
+}
+
+QList<PlaybackBookmark> AppSettings::playbackBookmarks(const QString& source) const {
+    const QByteArray key =
+        QCryptographicHash::hash(source.toUtf8(), QCryptographicHash::Sha256).toHex();
+    const QJsonDocument document = QJsonDocument::fromJson(
+        m_settings->value(QStringLiteral("bookmarks/%1").arg(QString::fromLatin1(key)))
+            .toByteArray());
+    QList<PlaybackBookmark> bookmarks;
+    if (!document.isArray()) {
+        return bookmarks;
+    }
+    for (const QJsonValue& value : document.array()) {
+        if (!value.isObject()) {
+            continue;
+        }
+        const QJsonObject object = value.toObject();
+        const double position = object.value(QStringLiteral("position")).toDouble(-1.0);
+        const QString label = object.value(QStringLiteral("label")).toString();
+        if (position >= 0.0 && !label.isEmpty()) {
+            bookmarks.append({position, label});
+        }
+    }
+    return bookmarks;
+}
+
+void AppSettings::addPlaybackBookmark(const QString& source, const PlaybackBookmark& bookmark) {
+    if (source.isEmpty() || bookmark.positionSeconds < 0.0 || bookmark.label.trimmed().isEmpty()) {
+        return;
+    }
+    QList<PlaybackBookmark> bookmarks = playbackBookmarks(source);
+    bookmarks.append({bookmark.positionSeconds, bookmark.label.trimmed()});
+    constexpr qsizetype kMaxBookmarksPerMedia = 100;
+    while (bookmarks.size() > kMaxBookmarksPerMedia) {
+        bookmarks.removeFirst();
+    }
+    QJsonArray array;
+    for (const PlaybackBookmark& entry : bookmarks) {
+        array.append(QJsonObject{{QStringLiteral("position"), entry.positionSeconds},
+                                 {QStringLiteral("label"), entry.label}});
+    }
+    const QByteArray key =
+        QCryptographicHash::hash(source.toUtf8(), QCryptographicHash::Sha256).toHex();
+    m_settings->setValue(QStringLiteral("bookmarks/%1").arg(QString::fromLatin1(key)),
+                         QJsonDocument(array).toJson(QJsonDocument::Compact));
+}
+
+void AppSettings::clearPlaybackBookmarks(const QString& source) {
+    const QByteArray key =
+        QCryptographicHash::hash(source.toUtf8(), QCryptographicHash::Sha256).toHex();
+    m_settings->remove(QStringLiteral("bookmarks/%1").arg(QString::fromLatin1(key)));
 }
 
 QByteArray AppSettings::mainWindowGeometry() const {

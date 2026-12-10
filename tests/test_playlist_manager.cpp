@@ -65,6 +65,16 @@ class TestPlaylistManager : public QObject {
         QCOMPARE(mgr.previousIndex(), 1);
     }
 
+    void testAddMediaItemsKeepsFriendlyTitle() {
+        PlaylistManager mgr;
+        const MediaItem remote = MediaItem::fromSource(
+            QStringLiteral("https://media.example/Videos/1/stream?api_key=secret"),
+            QStringLiteral("A movie"));
+        QCOMPARE(mgr.addMediaItems({remote}, AddBehavior::PlayFirstAdded), 1);
+        QCOMPARE(mgr.currentItem().title, QStringLiteral("A movie"));
+        QCOMPARE(mgr.currentItem().source, remote.source);
+    }
+
     void testShuffleMaintainsValidRange() {
         PlaylistManager mgr;
         mgr.addSources({QStringLiteral("1.mp3"), QStringLiteral("2.mp3"), QStringLiteral("3.mp3"),

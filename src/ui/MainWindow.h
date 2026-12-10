@@ -34,6 +34,8 @@
 
 namespace memi::ui {
 
+class DlnaCastController;
+
 enum class OpenMode : uint8_t {
     Replace = 0,
     Enqueue,
@@ -72,8 +74,15 @@ class MainWindow final : public QMainWindow {
   private slots:
     void onOpenFiles();
     void onOpenFolder();
+    void onShowLibrary();
     void onOpenUrl();
+    void onOpenRemoteMedia();
+    void onSearchYouTube();
     void onLoadSubtitleFile();
+    void onSearchSubtitles();
+    void onCastToDlna();
+    void onAddBookmark();
+    void onAdjustSubtitleDelay(double deltaSeconds);
     void onLoadPlaylist();
     void onSavePlaylist();
     void onTakeScreenshot();
@@ -114,6 +123,7 @@ class MainWindow final : public QMainWindow {
     void retranslateUi();
     void rebuildTrackAndChapterMenus();
     void rebuildRecentMenu();
+    void rebuildBookmarksMenu();
     void updateWindowTitle();
     void updateViewportMode();
     void showToast(const QString& message, ToastLevel level = ToastLevel::Info);
@@ -139,6 +149,7 @@ class MainWindow final : public QMainWindow {
     engine::FramePreviewer* m_framePreviewer = nullptr;
     engine::AudioSpectrumExtractor* m_spectrumExtractor = nullptr;
     playlist::PlaylistManager* m_playlist = nullptr;
+    DlnaCastController* m_dlnaCastController = nullptr;
 
     QVBoxLayout* m_centralLayout = nullptr;
     QFrame* m_topHeaderCard = nullptr;
@@ -163,6 +174,7 @@ class MainWindow final : public QMainWindow {
     QTimer m_toastTimer;
     QTimer m_resumeSaveTimer;
     QTimer m_fullscreenHideTimer;
+    QTimer m_sleepTimer;
 
     // Menus
     QMenu* m_fileMenu = nullptr;
@@ -175,6 +187,8 @@ class MainWindow final : public QMainWindow {
     QMenu* m_aspectMenu = nullptr;
     QMenu* m_subMenu = nullptr;
     QMenu* m_subTrackMenu = nullptr;
+    QMenu* m_bookmarksMenu = nullptr;
+    QMenu* m_sleepTimerMenu = nullptr;
     QMenu* m_chaptersMenu = nullptr;
     QMenu* m_playlistMenu = nullptr;
     QMenu* m_toolsMenu = nullptr;
@@ -186,6 +200,8 @@ class MainWindow final : public QMainWindow {
     QAction* m_openFileAct = nullptr;
     QAction* m_openFolderAct = nullptr;
     QAction* m_openUrlAct = nullptr;
+    QAction* m_remoteMediaAct = nullptr;
+    QAction* m_youtubeSearchAct = nullptr;
     QAction* m_convertAct = nullptr;
     QAction* m_quitAct = nullptr;
     QAction* m_playPauseAct = nullptr;
@@ -208,12 +224,20 @@ class MainWindow final : public QMainWindow {
     QAction* m_exportClipAct = nullptr;
     QAction* m_screenshotAct = nullptr;
     QAction* m_loadSubAct = nullptr;
+    QAction* m_searchSubtitlesAct = nullptr;
+    QAction* m_subDelayDownAct = nullptr;
+    QAction* m_subDelayUpAct = nullptr;
+    QAction* m_subDelayResetAct = nullptr;
     QAction* m_subSettingsAct = nullptr;
+    QAction* m_addBookmarkAct = nullptr;
     QAction* m_togglePlaylistAct = nullptr;
     QAction* m_toggleVisualizerAct = nullptr;
     QAction* m_loadPlaylistAct = nullptr;
     QAction* m_savePlaylistAct = nullptr;
     QAction* m_clearPlaylistAct = nullptr;
+    QAction* m_libraryAct = nullptr;
+    QAction* m_castAct = nullptr;
+    QAction* m_stopCastingAct = nullptr;
     QAction* m_settingsAct = nullptr;
     QAction* m_formatsAct = nullptr;
     QAction* m_checkUpdatesAct = nullptr;
@@ -234,6 +258,7 @@ class MainWindow final : public QMainWindow {
     bool m_isMiniPlayer = false;
     bool m_isPipMode = false;
     bool m_isAlwaysOnTop = false;
+    bool m_sleepAtEndOfTrack = false;
     bool m_forceVisualizer = false;
     bool m_noResumeNextLoad = false;
     bool m_suppressNextEngineLoad = false;

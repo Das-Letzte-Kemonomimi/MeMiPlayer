@@ -1,5 +1,7 @@
 #include "settings/ResumeHistoryStore.h"
 
+#include "app/SourcePrivacy.h"
+
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
@@ -85,6 +87,10 @@ bool ResumeHistoryStore::save() const {
 void ResumeHistoryStore::recordPosition(const QString& source, double positionSeconds,
                                         double durationSeconds) {
     if (source.trimmed().isEmpty()) {
+        return;
+    }
+    if (app::sourceContainsCredentials(source)) {
+        m_entries.remove(source);
         return;
     }
 

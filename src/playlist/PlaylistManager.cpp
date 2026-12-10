@@ -280,15 +280,23 @@ int PlaylistManager::addSources(const QStringList& sources, AddBehavior behavior
         return 0;
     }
 
+    return addMediaItems(toAdd, behavior);
+}
+
+int PlaylistManager::addMediaItems(const QList<MediaItem>& items, AddBehavior behavior) {
+    if (items.isEmpty()) {
+        return 0;
+    }
+
     const int firstIdx = m_model->rowCount();
-    m_model->appendItems(toAdd);
+    m_model->appendItems(items);
     rebuildShuffleOrder();
     emit playlistModified();
 
     if (behavior == AddBehavior::PlayFirstAdded) {
         selectIndex(firstIdx);
     }
-    return static_cast<int>(toAdd.size());
+    return static_cast<int>(items.size());
 }
 
 int PlaylistManager::enqueueNext(const QString& source) {

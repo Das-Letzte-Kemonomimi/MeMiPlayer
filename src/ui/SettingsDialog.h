@@ -30,6 +30,7 @@ class SettingsDialog final : public QDialog {
         GeneralSection = 0,
         AppearanceSection,
         PlaybackSection,
+        ServicesSection,
         ShortcutsSection,
         UpdatesSection,
         AboutSection,
@@ -54,6 +55,7 @@ class SettingsDialog final : public QDialog {
     QWidget* buildGeneralPage();
     QWidget* buildAppearancePage();
     QWidget* buildPlaybackPage();
+    QWidget* buildServicesPage();
     QWidget* buildShortcutsPage();
     QWidget* buildUpdatesPage();
     QWidget* buildAboutPage();
@@ -88,6 +90,8 @@ class SettingsDialog final : public QDialog {
     QCheckBox* m_gaplessCheck = nullptr;
     QCheckBox* m_visualizerCheck = nullptr;
     QLineEdit* m_screenshotDirEdit = nullptr;
+    QLineEdit* m_jellyfinUrlEdit = nullptr;
+    QLineEdit* m_navidromeUrlEdit = nullptr;
     QTableWidget* m_shortcutTable = nullptr;
 
     struct ThemeCardWidgets {

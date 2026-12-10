@@ -56,6 +56,8 @@ class PlaylistManager final : public QObject {
     [[nodiscard]] MediaItem currentItem() const { return m_model->itemAt(m_model->currentIndex()); }
 
     int addSources(const QStringList& sources, AddBehavior behavior = AddBehavior::AppendOnly);
+    int addMediaItems(const QList<MediaItem>& items,
+                      AddBehavior behavior = AddBehavior::AppendOnly);
     int enqueueNext(const QString& source);
     void removeAt(int index);
     bool moveItem(int fromIndex, int toIndex);

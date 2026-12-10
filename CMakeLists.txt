@@ -137,6 +137,7 @@ qt_add_library(memiplayer_core STATIC
     src/platform/MediaSessionMpris_p.h
     src/app/CliParser.h
     src/app/CliParser.cpp
+    src/app/SourcePrivacy.h
 )
 if(APPLE)
     enable_language(OBJCXX)
@@ -206,6 +207,13 @@ set(MEMIPLAYER_APP_SOURCES
     src/ui/PlayerControlsBar.cpp
     src/ui/PlaylistPanel.h
     src/ui/PlaylistPanel.cpp
+    src/ui/LibraryDialog.h
+    src/ui/LibraryDialog.cpp
+    src/ui/CastV2Protocol.h
+    src/ui/DlnaCastController.h
+    src/ui/DlnaCastController.cpp
+    src/ui/DlnaCastDialog.h
+    src/ui/DlnaCastDialog.cpp
     src/ui/EqualizerDialog.h
     src/ui/EqualizerDialog.cpp
     src/ui/VideoEffectsDialog.h
@@ -214,6 +222,10 @@ set(MEMIPLAYER_APP_SOURCES
     src/ui/SubtitleSettingsDialog.cpp
     src/ui/OpenUrlDialog.h
     src/ui/OpenUrlDialog.cpp
+    src/ui/RemoteMediaDialog.h
+    src/ui/RemoteMediaDialog.cpp
+    src/ui/YouTubeSearchDialog.h
+    src/ui/YouTubeSearchDialog.cpp
     src/ui/ConvertDialog.h
     src/ui/ConvertDialog.cpp
     src/ui/SettingsDialog.h
@@ -300,6 +312,7 @@ if(MEMIPLAYER_BUILD_TESTS)
     add_memiplayer_test(test_playlist_manager tests/test_playlist_manager.cpp)
     add_memiplayer_test(test_settings_resume tests/test_settings_resume.cpp)
     add_memiplayer_test(test_cli_i18n tests/test_cli_i18n.cpp)
+    add_memiplayer_test(test_cast_protocol tests/test_cast_protocol.cpp)
 endif()
 
 # Packaging (CPack)

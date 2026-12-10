@@ -2,6 +2,7 @@
 
 #include "engine/IPlayerEngine.h"
 
+#include <QList>
 #include <QObject>
 #include <QSettings>
 #include <QString>
@@ -39,6 +40,11 @@ enum class AppLanguage : uint8_t {
 enum class AppIconStyle : uint8_t {
     LineArt = 0,
     NeonGlow,
+};
+
+struct PlaybackBookmark {
+    double positionSeconds = 0.0;
+    QString label;
 };
 
 /**
@@ -83,6 +89,11 @@ class AppSettings final : public QObject {
     [[nodiscard]] int ytDlpMaxHeight() const;
     void setYtDlpMaxHeight(int maxHeight);
 
+    [[nodiscard]] QString jellyfinServerUrl() const;
+    void setJellyfinServerUrl(const QString& url);
+    [[nodiscard]] QString navidromeServerUrl() const;
+    void setNavidromeServerUrl(const QString& url);
+
     [[nodiscard]] bool resumePlaybackEnabled() const;
     void setResumePlaybackEnabled(bool enabled);
 
@@ -110,6 +121,11 @@ class AppSettings final : public QObject {
     [[nodiscard]] QStringList recentFiles() const;
     void addRecentFile(const QString& path);
     void clearRecentFiles();
+    [[nodiscard]] QStringList libraryFolders() const;
+    void setLibraryFolders(const QStringList& folders);
+    [[nodiscard]] QList<PlaybackBookmark> playbackBookmarks(const QString& source) const;
+    void addPlaybackBookmark(const QString& source, const PlaybackBookmark& bookmark);
+    void clearPlaybackBookmarks(const QString& source);
 
     [[nodiscard]] QByteArray mainWindowGeometry() const;
     void setMainWindowGeometry(const QByteArray& geometry);

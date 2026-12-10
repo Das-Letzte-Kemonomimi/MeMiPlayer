@@ -1,5 +1,7 @@
 #include "playlist/PlaylistParser.h"
 
+#include "app/SourcePrivacy.h"
+
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -10,6 +12,7 @@
 #include <QXmlStreamReader>
 #include <QXmlStreamWriter>
 
+#include <algorithm>
 #include <cmath>
 
 namespace memi::playlist {
@@ -354,6 +357,13 @@ QString PlaylistParser::serializeXspf(const QList<MediaItem>& items) {
 PlaylistWriteResult PlaylistParser::writeFile(const QString& filePath,
                                               const QList<MediaItem>& items,
                                               PlaylistFormat format) {
+    if (std::any_of(items.cbegin(), items.cend(), [](const MediaItem& item) {
+            return app::sourceContainsCredentials(item.source);
+        })) {
+        return {.ok = false,
+                .error = QStringLiteral("Refusing to save playlist URLs containing credentials.")};
+    }
+
     if (format == PlaylistFormat::Auto) {
         if (filePath.endsWith(QStringLiteral(".pls"), Qt::CaseInsensitive)) {
             format = PlaylistFormat::Pls;

@@ -29,6 +29,7 @@ Legenda oszacowań: **S** (małe, do kilku godzin), **M** (średnie, ~1–2 dni)
 | **P1-5** | Picture-in-Picture + gesty myszy/touchpada + tryb A-B / nagrywanie fragmentu | **M** | `feature/pip-gestures-ab-clip` | Osobny tryb PiP (ramka bez obramowania w rogu ekranu), obsługa przewijania/głośności gestami touchpada i rolką myszy, znaczniki pętli A-B oraz eksport klipu A-B / szybkie nagrywanie bieżącego źródła. |
 | **P1-6** | Zewnętrzne pliki tłumaczeń (`i18n` JSON/Qt Linguist) | **M** | `feature/i18n-external-files` | Przeniesienie słowników PL/EN z kodu C++ (`I18nManager.cpp`) do zewnętrznych plików zasobów tłumaczeń z automatycznym testem kompletności kluczy. |
 | **P1-7** | CI/CD dla **Windows (MSVC + NSIS)** i **macOS (DMG)** + plik `NOTICE` | **L** | `feature/multiplatform-ci-packaging` | Dodanie jobów GitHub Actions dla `windows-latest` (`windeployqt` + NSIS `.exe`/`.msi`) oraz `macos-latest` (`macdeployqt` + `.dmg`), komplet skryptów w `packaging/windows/` i `packaging/macos/`, dodanie `NOTICE` i testów weryfikujących brak `--enable-nonfree`. |
+| **P1-8 (MVP)** | Zakładki odtwarzania i wyłącznik czasowy | **S** | `feature/bookmarks-sleep-timer` | Wykonano: zakładki pozycji zapisywane dla pliku, szybki wybór zakładki oraz wyłącznik po wybranym czasie lub na końcu utworu. |
 
 ---
 
@@ -36,10 +37,11 @@ Legenda oszacowań: **S** (małe, do kilku godzin), **M** (średnie, ~1–2 dni)
 
 | ID | Zadanie | Oszacowanie | Gałąź docelowa | Opis i kryterium ukończenia |
 |---|---|---|---|---|
-| **P2-1** | Biblioteka mediów z miniaturami i metadanymi (ID3 / okładki) | **L** | `feature/media-library-tags` | Lokalne indeksowanie folderów (SQLite + TagLib / FFmpeg metadata), ekstrakcja okładek albumów, miniatury wideo oraz widok katalogowy w panelu bocznym. |
-| **P2-2** | Automatyczne pobieranie napisów (OpenSubtitles API) | **M** | `feature/opensubtitles-search` | Opcjonalny klient REST OpenSubtitles z kluczem API przechowywanym w ustawieniach, wyszukiwaniem po hashu pliku/nazwie i pobieraniem `.srt` do pamięci/dysku. |
+| **P2-1 (MVP)** | Lokalna biblioteka mediów | **M** | `feature/media-library-tags` | Wykonano: zapis folderów, rekurencyjne skanowanie, wyszukiwanie, metadane FFprobe i lokalne okładki. SQLite, indeksowanie w tle i miniatury wideo pozostają do rozbudowy. |
+| **P2-2 (MVP)** | Wyszukiwanie napisów i synchronizacja | **M** | `feature/opensubtitles-search` | Wykonano: wyszukiwanie OpenSubtitles w przeglądarce oraz szybkie korekty opóźnienia; pobieranie przez API, klucz użytkownika i automatyczne dopasowanie napisów pozostają do rozbudowy. |
 | **P2-3** | System rozszerzeń / wtyczek (Lua lub JS przez QJSEngine) | **L** | `feature/plugins-qjs-lua` | Lekkie API skryptowe dla zdarzeń odtwarzania, własnych źródeł i filtrów (piaskownica w `QJSEngine` bez dostępu do systemu bez zgody). |
-| **P2-4** | Streaming sieciowy wyjściowy (Chromecast / DLNA) | **L** | `feature/cast-chromecast-dlna` | Wykrywanie urządzeń w sieci lokalnej (mDNS/SSDP) i przekazywanie strumienia/transkodowania przez FFmpeg HTTP server. |
+| **P2-4 (MVP)** | Przesyłanie do odtwarzaczy DLNA i Chromecast | **L** | `feature/cast-chromecast-dlna` | Wykonano: wyszukiwanie SSDP, sterowanie DLNA AVTransport, wykrywanie urządzeń Google Cast i odtwarzanie przez Cast V2 oraz tymczasowy serwer HTTP z obsługą zakresów dla plików lokalnych. Transkodowanie pozostaje do rozbudowy. |
+| **P2-5 (MVP)** | Serwery Jellyfin/Navidrome i wyszukiwanie YouTube | **L** | `feature/media-services-youtube` | Wykonano: zapis adresów serwerów, tymczasowe logowanie i wyszukiwanie/odtwarzanie w Jellyfin oraz Navidrome, wyszukiwanie YouTube przez yt-dlp, wybór jakości i ochrona danych logowania w historii oraz playlistach. |
 
 ---
 
@@ -48,4 +50,4 @@ Legenda oszacowań: **S** (małe, do kilku godzin), **M** (średnie, ~1–2 dni)
 1. **Etap 1 (naprawy krytyczne P0-1..P0-4)**: naprawa testu `data/changelog.json` na CI, wzmocnienie `AppUpdater`, ustawienie domyślnego języka `en` + nagłówka wersji/DEV i przełącznika 2 ikon, debounce podglądu i leniwe FFT.
 2. **Etap 2 (rdzeń odtwarzania P0-5, P1-1, P1-2, P1-3)**: gapless playback, kompresor + ReplayGain/`loudnorm`, HDR tone-mapping + obrót/zoom, drag-and-drop w playliście.
 3. **Etap 3 (system, eksport i pakowanie P1-4..P1-7)**: MPRIS/SMTC/Now Playing, PiP + gesty + A-B clip, pliki tłumaczeń, pełne CI/instalatory Windows + macOS + Flatpak.
-4. **Etap 4 (rozbudowa P2-1..P2-4)**: biblioteka mediów, OpenSubtitles, system wtyczek i Chromecast/DLNA.
+4. **Etap 4 (pozostałe rozszerzenia P2)**: rozbudowa biblioteki i integracji napisów, system wtyczek oraz transkodowanie dla przesyłania; dostępne MVP biblioteki, wyszukiwania napisów, DLNA/Chromecast i serwerów mediów opisano w tabeli powyżej.
