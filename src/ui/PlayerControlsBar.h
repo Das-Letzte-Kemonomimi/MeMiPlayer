@@ -11,6 +11,8 @@
 #include <QToolButton>
 #include <QWidget>
 
+class QMenu;
+
 namespace memi::ui {
 
 /**
@@ -38,6 +40,8 @@ class PlayerControlsBar final : public QWidget {
     void setPipMode(bool pip);
     void setAlwaysOnTop(bool onTop);
     void setAbLoopState(bool hasA, bool hasB, const QString& summary = {});
+    void setMediaAvailable(bool available);
+    void setBookmarksMenu(QMenu* menu);
     void setMediaInfo(const QString& title, const QString& detailTag = {});
     void setDspStatus(bool eqActive, bool compActive, bool normActive, const QString& hwLabel);
     void retranslate();
@@ -56,7 +60,9 @@ class PlayerControlsBar final : public QWidget {
     void repeatCycled();
     void equalizerClicked();
     void videoEffectsClicked();
-    void abLoopClicked();
+    void loopPointAClicked();
+    void loopPointBClicked();
+    void bookmarkClicked();
     void exportClipClicked();
     void convertClicked();
     void playlistToggled();
@@ -93,7 +99,9 @@ class PlayerControlsBar final : public QWidget {
 
     QToolButton* m_eqBtn = nullptr;
     QToolButton* m_fxBtn = nullptr;
-    QToolButton* m_abBtn = nullptr;
+    QToolButton* m_loopABtn = nullptr;
+    QToolButton* m_loopBBtn = nullptr;
+    QToolButton* m_bookmarkBtn = nullptr;
     QToolButton* m_clipBtn = nullptr;
     QToolButton* m_convertBtn = nullptr;
     QToolButton* m_playlistBtn = nullptr;
@@ -107,6 +115,8 @@ class PlayerControlsBar final : public QWidget {
     engine::PlaybackState m_state = engine::PlaybackState::Stopped;
     playlist::RepeatMode m_repeatMode = playlist::RepeatMode::Off;
     QString m_mediaTitle;
+    bool m_mediaAvailable = false;
+    bool m_hasLoopA = false;
     bool m_muted = false;
     bool m_miniMode = false;
 };

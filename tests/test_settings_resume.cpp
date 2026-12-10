@@ -39,6 +39,7 @@ class TestSettingsResume : public QObject {
             AppSettings defaults(tmp.filePath(QStringLiteral("defaults.ini")));
             QCOMPARE(defaults.language(), AppLanguage::English);
             QCOMPARE(defaults.iconStyle(), AppIconStyle::LineArt);
+            QVERIFY(defaults.rememberTrackPreferencesEnabled());
             QCOMPARE(AppSettings::iconResourcePath(AppIconStyle::LineArt),
                      QStringLiteral(":/icons/memiplayer_lineout.svg"));
             QCOMPARE(AppSettings::iconResourcePath(AppIconStyle::NeonGlow),
@@ -59,6 +60,16 @@ class TestSettingsResume : public QObject {
                 {tmp.filePath(QStringLiteral("Music")), tmp.filePath(QStringLiteral("Videos"))});
             s.addPlaybackBookmark(QStringLiteral("/v/movie.mkv"),
                                   {95.5, QStringLiteral("Favorite scene")});
+            s.setRememberTrackPreferencesEnabled(false);
+            MediaTrackPreferences trackPreferences;
+            trackPreferences.audio.configured = true;
+            trackPreferences.audio.language = QStringLiteral("eng");
+            trackPreferences.audio.title = QStringLiteral("English 5.1");
+            trackPreferences.audio.codec = QStringLiteral("aac");
+            trackPreferences.audio.ordinal = 1;
+            trackPreferences.subtitle.configured = true;
+            trackPreferences.subtitle.disabled = true;
+            s.setTrackPreferencesForFolder(QStringLiteral("/v/series"), trackPreferences);
 
             VideoFilterSettings vf;
             vf.brightness = 12;
@@ -93,6 +104,17 @@ class TestSettingsResume : public QObject {
         QCOMPARE(reloaded.hwAccelMode(), HwAccelMode::Vaapi);
         QCOMPARE(reloaded.libraryFolders(), QStringList({tmp.filePath(QStringLiteral("Music")),
                                                          tmp.filePath(QStringLiteral("Videos"))}));
+        QVERIFY(!reloaded.rememberTrackPreferencesEnabled());
+        const MediaTrackPreferences trackPreferences =
+            reloaded.trackPreferencesForFolder(QStringLiteral("/v/series"));
+        QVERIFY(trackPreferences.audio.configured);
+        QCOMPARE(trackPreferences.audio.language, QStringLiteral("eng"));
+        QCOMPARE(trackPreferences.audio.title, QStringLiteral("English 5.1"));
+        QCOMPARE(trackPreferences.audio.codec, QStringLiteral("aac"));
+        QCOMPARE(trackPreferences.audio.ordinal, 1);
+        QVERIFY(trackPreferences.subtitle.configured);
+        QVERIFY(trackPreferences.subtitle.disabled);
+        QVERIFY(!reloaded.trackPreferencesForFolder(QStringLiteral("/v/other")).audio.configured);
         const QList<PlaybackBookmark> bookmarks =
             reloaded.playbackBookmarks(QStringLiteral("/v/movie.mkv"));
         QCOMPARE(bookmarks.size(), 1);
@@ -241,6 +263,8 @@ class TestSettingsResume : public QObject {
         const auto devEntries =
             AppUpdater::loadChangelog(changelogPath, true, memi::settings::AppLanguage::English);
         QVERIFY(devEntries.size() >= stableEntries.size());
+        QCOMPARE(devEntries.first().author, QStringLiteral("Das Letzte Kemonomimi"));
+        QVERIFY(!devEntries.first().changed.isEmpty());
 
         QTemporaryDir elfTmp;
         QVERIFY(elfTmp.isValid());

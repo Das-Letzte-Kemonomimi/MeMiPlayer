@@ -68,6 +68,7 @@ class SettingsDialog final : public QDialog {
     void populateShortcutsTable();
     void refreshUpdatesTab();
     void populateChangelog();
+    void renderChangelogPage();
     void applyAndSave();
 
     settings::AppSettings* m_appSettings = nullptr;
@@ -88,6 +89,7 @@ class SettingsDialog final : public QDialog {
     QComboBox* m_hwdecCombo = nullptr;
     QCheckBox* m_resumeCheck = nullptr;
     QCheckBox* m_gaplessCheck = nullptr;
+    QCheckBox* m_rememberTracksCheck = nullptr;
     QCheckBox* m_visualizerCheck = nullptr;
     QLineEdit* m_screenshotDirEdit = nullptr;
     QLineEdit* m_jellyfinUrlEdit = nullptr;
@@ -122,6 +124,7 @@ class SettingsDialog final : public QDialog {
     QFrame* m_updateOkCard = nullptr;
     QLabel* m_updateOkLbl = nullptr;
     QLabel* m_updateStatusLbl = nullptr;
+    QLabel* m_updateStatusIcon = nullptr;
     QFrame* m_updateErrCard = nullptr;
     QFrame* m_updateCard = nullptr;
     QLabel* m_updateTitleLbl = nullptr;
@@ -132,8 +135,16 @@ class SettingsDialog final : public QDialog {
     QPushButton* m_restartBtn = nullptr;
     QPushButton* m_openReleaseBtn = nullptr;
     QPushButton* m_skipUpdateBtn = nullptr;
+    QLabel* m_latestReleaseLbl = nullptr;
     QLabel* m_changelogCountLbl = nullptr;
+    QLabel* m_changelogPageLbl = nullptr;
+    QPushButton* m_changelogPrevBtn = nullptr;
+    QPushButton* m_changelogNextBtn = nullptr;
+    QButtonGroup* m_changelogPageSizeGroup = nullptr;
     QTextBrowser* m_changelogView = nullptr;
+    QList<settings::ChangelogEntryView> m_changelogEntries;
+    int m_changelogPage = 0;
+    int m_changelogPageSize = 5;
 };
 
 } // namespace memi::ui

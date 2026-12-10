@@ -17,6 +17,35 @@ namespace memi::settings {
 namespace {
 constexpr int kMaxRecentFiles = 15;
 
+QString hashedKey(const QString& value) {
+    return QString::fromLatin1(
+        QCryptographicHash::hash(value.toUtf8(), QCryptographicHash::Sha256).toHex());
+}
+
+QJsonObject trackPreferenceToJson(const TrackPreferenceSelection& preference) {
+    return {{QStringLiteral("configured"), preference.configured},
+            {QStringLiteral("disabled"), preference.disabled},
+            {QStringLiteral("language"), preference.language},
+            {QStringLiteral("title"), preference.title},
+            {QStringLiteral("codec"), preference.codec},
+            {QStringLiteral("ordinal"), preference.ordinal}};
+}
+
+TrackPreferenceSelection trackPreferenceFromJson(const QJsonValue& value) {
+    const QJsonObject object = value.toObject();
+    TrackPreferenceSelection preference;
+    preference.configured = object.value(QStringLiteral("configured")).toBool();
+    preference.disabled = object.value(QStringLiteral("disabled")).toBool();
+    preference.language = object.value(QStringLiteral("language")).toString();
+    preference.title = object.value(QStringLiteral("title")).toString();
+    preference.codec = object.value(QStringLiteral("codec")).toString();
+    preference.ordinal = object.value(QStringLiteral("ordinal")).toInt(-1);
+    if (preference.ordinal < 0) {
+        preference.ordinal = -1;
+    }
+    return preference;
+}
+
 QString sanitizedServerUrl(const QString& value) {
     const QUrl url = QUrl::fromUserInput(value.trimmed());
     if (!url.isValid() || url.host().isEmpty() ||
@@ -203,6 +232,50 @@ void AppSettings::setGaplessPlaybackEnabled(bool enabled) {
     m_settings->setValue(QStringLiteral("playback/gapless_enabled"), enabled);
 }
 
+bool AppSettings::rememberTrackPreferencesEnabled() const {
+    return m_settings->value(QStringLiteral("playback/remember_track_preferences"), true).toBool();
+}
+
+void AppSettings::setRememberTrackPreferencesEnabled(bool enabled) {
+    m_settings->setValue(QStringLiteral("playback/remember_track_preferences"), enabled);
+}
+
+MediaTrackPreferences AppSettings::trackPreferencesForFolder(const QString& folder) const {
+    if (folder.trimmed().isEmpty()) {
+        return {};
+    }
+
+    const QByteArray json =
+        m_settings->value(QStringLiteral("playback/track_preferences/%1").arg(hashedKey(folder)))
+            .toByteArray();
+    const QJsonDocument document = QJsonDocument::fromJson(json);
+    if (!document.isObject()) {
+        return {};
+    }
+
+    const QJsonObject object = document.object();
+    return {trackPreferenceFromJson(object.value(QStringLiteral("audio"))),
+            trackPreferenceFromJson(object.value(QStringLiteral("subtitle")))};
+}
+
+void AppSettings::setTrackPreferencesForFolder(const QString& folder,
+                                               const MediaTrackPreferences& preferences) {
+    if (folder.trimmed().isEmpty()) {
+        return;
+    }
+
+    const QString key = QStringLiteral("playback/track_preferences/%1").arg(hashedKey(folder));
+    if (!preferences.audio.configured && !preferences.subtitle.configured) {
+        m_settings->remove(key);
+        return;
+    }
+
+    const QJsonObject object{
+        {QStringLiteral("audio"), trackPreferenceToJson(preferences.audio)},
+        {QStringLiteral("subtitle"), trackPreferenceToJson(preferences.subtitle)}};
+    m_settings->setValue(key, QJsonDocument(object).toJson(QJsonDocument::Compact));
+}
+
 bool AppSettings::audioVisualizerEnabled() const {
     return m_settings->value(QStringLiteral("ui/audio_visualizer"), true).toBool();
 }
@@ -357,11 +430,8 @@ void AppSettings::setLibraryFolders(const QStringList& folders) {
 }
 
 QList<PlaybackBookmark> AppSettings::playbackBookmarks(const QString& source) const {
-    const QByteArray key =
-        QCryptographicHash::hash(source.toUtf8(), QCryptographicHash::Sha256).toHex();
     const QJsonDocument document = QJsonDocument::fromJson(
-        m_settings->value(QStringLiteral("bookmarks/%1").arg(QString::fromLatin1(key)))
-            .toByteArray());
+        m_settings->value(QStringLiteral("bookmarks/%1").arg(hashedKey(source))).toByteArray());
     QList<PlaybackBookmark> bookmarks;
     if (!document.isArray()) {
         return bookmarks;
@@ -395,16 +465,12 @@ void AppSettings::addPlaybackBookmark(const QString& source, const PlaybackBookm
         array.append(QJsonObject{{QStringLiteral("position"), entry.positionSeconds},
                                  {QStringLiteral("label"), entry.label}});
     }
-    const QByteArray key =
-        QCryptographicHash::hash(source.toUtf8(), QCryptographicHash::Sha256).toHex();
-    m_settings->setValue(QStringLiteral("bookmarks/%1").arg(QString::fromLatin1(key)),
+    m_settings->setValue(QStringLiteral("bookmarks/%1").arg(hashedKey(source)),
                          QJsonDocument(array).toJson(QJsonDocument::Compact));
 }
 
 void AppSettings::clearPlaybackBookmarks(const QString& source) {
-    const QByteArray key =
-        QCryptographicHash::hash(source.toUtf8(), QCryptographicHash::Sha256).toHex();
-    m_settings->remove(QStringLiteral("bookmarks/%1").arg(QString::fromLatin1(key)));
+    m_settings->remove(QStringLiteral("bookmarks/%1").arg(hashedKey(source)));
 }
 
 QByteArray AppSettings::mainWindowGeometry() const {

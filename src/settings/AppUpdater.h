@@ -59,6 +59,7 @@ struct ChangelogEntryView {
     QString version;
     QString codename;
     QString date;
+    QString author;
     bool isDev = false;
     QStringList added;
     QStringList changed;

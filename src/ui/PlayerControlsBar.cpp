@@ -1,6 +1,7 @@
 #include "ui/PlayerControlsBar.h"
 
 #include "playlist/PlaylistModel.h"
+#include "ui/UiIcons.h"
 
 #include <QHBoxLayout>
 #include <QVBoxLayout>
@@ -57,37 +58,42 @@ PlayerControlsBar::PlayerControlsBar(settings::I18nManager* i18n, QWidget* paren
 
     // Transport & utility buttons row
     auto* btnRow = new QHBoxLayout();
-    btnRow->setSpacing(6);
+    btnRow->setSpacing(4);
 
-    auto makeBtn = [this](const QString& text, bool checkable = false) {
+    auto makeBtn = [this](icons::Name icon, bool checkable = false) {
         auto* b = new QToolButton(this);
-        b->setText(text);
+        b->setObjectName(QStringLiteral("transportControlBtn"));
+        b->setIcon(icons::make(icon));
+        b->setIconSize(QSize(18, 18));
+        b->setToolButtonStyle(Qt::ToolButtonIconOnly);
         b->setCheckable(checkable);
-        b->setFocusPolicy(Qt::NoFocus);
+        b->setFocusPolicy(Qt::StrongFocus);
         b->setCursor(Qt::PointingHandCursor);
-        b->setMinimumHeight(32);
+        b->setFixedSize(36, 34);
         return b;
     };
 
-    m_prevBtn = makeBtn(QStringLiteral("⏮"));
-    m_playPauseBtn = makeBtn(QStringLiteral("▶"));
+    m_prevBtn = makeBtn(icons::Name::Previous);
+    m_playPauseBtn = makeBtn(icons::Name::Play);
     m_playPauseBtn->setObjectName(QStringLiteral("primaryPlayBtn"));
-    m_stopBtn = makeBtn(QStringLiteral("⏹"));
-    m_nextBtn = makeBtn(QStringLiteral("⏭"));
-    m_shuffleBtn = makeBtn(QStringLiteral("🔀"), true);
-    m_repeatBtn = makeBtn(QStringLiteral("🔁"));
+    m_playPauseBtn->setFixedSize(46, 40);
+    m_playPauseBtn->setIconSize(QSize(20, 20));
+    m_stopBtn = makeBtn(icons::Name::Stop);
+    m_nextBtn = makeBtn(icons::Name::Next);
+    m_shuffleBtn = makeBtn(icons::Name::Shuffle, true);
+    m_repeatBtn = makeBtn(icons::Name::Repeat);
 
     m_speedCombo = new QComboBox(this);
-    m_speedCombo->setFocusPolicy(Qt::NoFocus);
+    m_speedCombo->setFocusPolicy(Qt::StrongFocus);
     for (double spd : {0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 3.0, 4.0}) {
         m_speedCombo->addItem(QStringLiteral("%1x").arg(spd, 0, 'g', 3), spd);
     }
     m_speedCombo->setCurrentIndex(3); // 1.0x
     m_speedCombo->setMinimumWidth(68);
 
-    m_muteBtn = makeBtn(QStringLiteral("🔊"));
+    m_muteBtn = makeBtn(icons::Name::Volume);
     m_volumeSlider = new QSlider(Qt::Horizontal, this);
-    m_volumeSlider->setFocusPolicy(Qt::NoFocus);
+    m_volumeSlider->setFocusPolicy(Qt::StrongFocus);
     m_volumeSlider->setRange(0, 150);
     m_volumeSlider->setValue(100);
     m_volumeSlider->setFixedWidth(96);
@@ -96,21 +102,41 @@ PlayerControlsBar::PlayerControlsBar(settings::I18nManager* i18n, QWidget* paren
     m_volumeLabel->setFixedWidth(40);
     m_volumeLabel->setStyleSheet(QStringLiteral("font-family: monospace; font-size: 12px;"));
 
-    m_eqBtn = makeBtn(QStringLiteral("EQ"));
-    m_fxBtn = makeBtn(QStringLiteral("FX"));
-    m_abBtn = makeBtn(QStringLiteral("A-B"), true);
-    m_clipBtn = makeBtn(QStringLiteral("✂"));
-    m_convertBtn = makeBtn(QStringLiteral("⇄"));
-    m_playlistBtn = makeBtn(QStringLiteral("☰"), true);
-    m_onTopBtn = makeBtn(QStringLiteral("📌"), true);
-    m_miniBtn = makeBtn(QStringLiteral("❐"), true);
-    m_pipBtn = makeBtn(QStringLiteral("PiP"), true);
-    m_fullscreenBtn = makeBtn(QStringLiteral("⛶"));
-    m_subtitleBtn = makeBtn(QStringLiteral("CC"));
-    m_screenshotBtn = makeBtn(QStringLiteral("◉"));
-    m_subtitleBtn->setObjectName(QStringLiteral("transportUtilityBtn"));
-    m_screenshotBtn->setObjectName(QStringLiteral("transportUtilityBtn"));
-
+    m_eqBtn = makeBtn(icons::Name::Equalizer);
+    m_fxBtn = makeBtn(icons::Name::Effects);
+    const auto makeLoopPointBtn = [this](const QString& text, const QString& objectName) {
+        auto* button = new QToolButton(this);
+        button->setObjectName(objectName);
+        button->setText(text);
+        button->setToolButtonStyle(Qt::ToolButtonTextOnly);
+        button->setCheckable(true);
+        button->setFocusPolicy(Qt::StrongFocus);
+        button->setCursor(Qt::PointingHandCursor);
+        button->setFixedSize(34, 34);
+        return button;
+    };
+    m_loopABtn = makeLoopPointBtn(QStringLiteral("A"), QStringLiteral("loopPointA"));
+    m_loopBBtn = makeLoopPointBtn(QStringLiteral("B"), QStringLiteral("loopPointB"));
+    m_loopBBtn->setEnabled(false);
+    m_bookmarkBtn = new QToolButton(this);
+    m_bookmarkBtn->setObjectName(QStringLiteral("bookmarkBtn"));
+    m_bookmarkBtn->setIcon(icons::make(icons::Name::Bookmark));
+    m_bookmarkBtn->setIconSize(QSize(16, 16));
+    m_bookmarkBtn->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    m_bookmarkBtn->setPopupMode(QToolButton::MenuButtonPopup);
+    m_bookmarkBtn->setFocusPolicy(Qt::StrongFocus);
+    m_bookmarkBtn->setCursor(Qt::PointingHandCursor);
+    m_bookmarkBtn->setMinimumHeight(34);
+    m_bookmarkBtn->setEnabled(false);
+    m_clipBtn = makeBtn(icons::Name::Clip);
+    m_convertBtn = makeBtn(icons::Name::Convert);
+    m_playlistBtn = makeBtn(icons::Name::Queue, true);
+    m_onTopBtn = makeBtn(icons::Name::Pin, true);
+    m_miniBtn = makeBtn(icons::Name::MiniPlayer, true);
+    m_pipBtn = makeBtn(icons::Name::PictureInPicture, true);
+    m_fullscreenBtn = makeBtn(icons::Name::Fullscreen);
+    m_subtitleBtn = makeBtn(icons::Name::Subtitles);
+    m_screenshotBtn = makeBtn(icons::Name::Screenshot);
     btnRow->addWidget(m_shuffleBtn);
     btnRow->addWidget(m_prevBtn);
     btnRow->addWidget(m_playPauseBtn);
@@ -124,9 +150,11 @@ PlayerControlsBar::PlayerControlsBar(settings::I18nManager* i18n, QWidget* paren
     btnRow->addWidget(m_volumeSlider);
     btnRow->addWidget(m_volumeLabel);
     btnRow->addSpacing(4);
+    btnRow->addWidget(m_bookmarkBtn);
+    btnRow->addWidget(m_loopABtn);
+    btnRow->addWidget(m_loopBBtn);
     btnRow->addWidget(m_eqBtn);
     btnRow->addWidget(m_fxBtn);
-    btnRow->addWidget(m_abBtn);
     btnRow->addWidget(m_clipBtn);
     btnRow->addWidget(m_convertBtn);
     btnRow->addWidget(m_playlistBtn);
@@ -158,7 +186,9 @@ PlayerControlsBar::PlayerControlsBar(settings::I18nManager* i18n, QWidget* paren
             [this](int idx) { emit speedSelected(m_speedCombo->itemData(idx).toDouble()); });
     connect(m_eqBtn, &QToolButton::clicked, this, &PlayerControlsBar::equalizerClicked);
     connect(m_fxBtn, &QToolButton::clicked, this, &PlayerControlsBar::videoEffectsClicked);
-    connect(m_abBtn, &QToolButton::clicked, this, &PlayerControlsBar::abLoopClicked);
+    connect(m_loopABtn, &QToolButton::clicked, this, &PlayerControlsBar::loopPointAClicked);
+    connect(m_loopBBtn, &QToolButton::clicked, this, &PlayerControlsBar::loopPointBClicked);
+    connect(m_bookmarkBtn, &QToolButton::clicked, this, &PlayerControlsBar::bookmarkClicked);
     connect(m_clipBtn, &QToolButton::clicked, this, &PlayerControlsBar::exportClipClicked);
     connect(m_convertBtn, &QToolButton::clicked, this, &PlayerControlsBar::convertClicked);
     connect(m_playlistBtn, &QToolButton::clicked, this, &PlayerControlsBar::playlistToggled);
@@ -174,8 +204,8 @@ PlayerControlsBar::PlayerControlsBar(settings::I18nManager* i18n, QWidget* paren
 
 void PlayerControlsBar::setPlaybackState(engine::PlaybackState state) {
     m_state = state;
-    m_playPauseBtn->setText(state == engine::PlaybackState::Playing ? QStringLiteral("⏸")
-                                                                    : QStringLiteral("▶"));
+    m_playPauseBtn->setIcon(icons::make(
+        state == engine::PlaybackState::Playing ? icons::Name::Pause : icons::Name::Play));
     switch (state) {
     case engine::PlaybackState::Playing:
         m_statePill->setText(QStringLiteral("PLAYING"));
@@ -262,7 +292,7 @@ void PlayerControlsBar::setVolume(int volume) {
 
 void PlayerControlsBar::setMuted(bool muted) {
     m_muted = muted;
-    m_muteBtn->setText(muted ? QStringLiteral("🔇") : QStringLiteral("🔊"));
+    m_muteBtn->setIcon(icons::make(muted ? icons::Name::Muted : icons::Name::Volume));
 }
 
 void PlayerControlsBar::setSpeed(double rate) {
@@ -288,15 +318,15 @@ void PlayerControlsBar::setRepeatMode(playlist::RepeatMode mode) {
     m_repeatMode = mode;
     switch (mode) {
     case playlist::RepeatMode::Off:
-        m_repeatBtn->setText(QStringLiteral("🔁"));
+        m_repeatBtn->setIcon(icons::make(icons::Name::Repeat));
         m_repeatBtn->setChecked(false);
         break;
     case playlist::RepeatMode::All:
-        m_repeatBtn->setText(QStringLiteral("🔁"));
+        m_repeatBtn->setIcon(icons::make(icons::Name::Repeat));
         m_repeatBtn->setChecked(true);
         break;
     case playlist::RepeatMode::One:
-        m_repeatBtn->setText(QStringLiteral("🔂"));
+        m_repeatBtn->setIcon(icons::make(icons::Name::RepeatOne));
         m_repeatBtn->setChecked(true);
         break;
     }
@@ -317,7 +347,9 @@ void PlayerControlsBar::setMiniMode(bool mini) {
     m_speedCombo->setVisible(!mini);
     m_eqBtn->setVisible(!mini);
     m_fxBtn->setVisible(!mini);
-    m_abBtn->setVisible(!mini);
+    m_loopABtn->setVisible(!mini);
+    m_loopBBtn->setVisible(!mini);
+    m_bookmarkBtn->setVisible(!mini);
     m_clipBtn->setVisible(!mini);
     m_convertBtn->setVisible(!mini);
     m_playlistBtn->setVisible(!mini);
@@ -331,19 +363,32 @@ void PlayerControlsBar::setPipMode(bool pip) {
 }
 
 void PlayerControlsBar::setAbLoopState(bool hasA, bool hasB, const QString& summary) {
-    m_abBtn->setChecked(hasA);
-    if (!hasA) {
-        m_abBtn->setText(QStringLiteral("A-B"));
-    } else if (!hasB) {
-        m_abBtn->setText(QStringLiteral("A→…"));
-    } else {
-        m_abBtn->setText(QStringLiteral("A↔B"));
+    m_hasLoopA = hasA;
+    m_loopABtn->setChecked(hasA);
+    m_loopBBtn->setChecked(hasB);
+    m_loopBBtn->setEnabled(m_mediaAvailable && hasA);
+    if (m_i18n) {
+        const QString stateTip = hasB ? summary : QString();
+        const QString aTip =
+            stateTip.isEmpty() ? m_i18n->trKey(QStringLiteral("action.ab_set_a")) : stateTip;
+        const QString bTip =
+            stateTip.isEmpty() ? m_i18n->trKey(QStringLiteral("action.ab_set_b")) : stateTip;
+        m_loopABtn->setToolTip(aTip);
+        m_loopABtn->setAccessibleName(aTip);
+        m_loopBBtn->setToolTip(bTip);
+        m_loopBBtn->setAccessibleName(bTip);
     }
-    if (!summary.isEmpty()) {
-        m_abBtn->setToolTip(summary);
-    } else if (m_i18n) {
-        m_abBtn->setToolTip(m_i18n->trKey(QStringLiteral("ctrl.ab_loop")));
-    }
+}
+
+void PlayerControlsBar::setMediaAvailable(bool available) {
+    m_mediaAvailable = available;
+    m_bookmarkBtn->setEnabled(available);
+    m_loopABtn->setEnabled(available);
+    m_loopBBtn->setEnabled(available && m_hasLoopA);
+}
+
+void PlayerControlsBar::setBookmarksMenu(QMenu* menu) {
+    m_bookmarkBtn->setMenu(menu);
 }
 
 void PlayerControlsBar::setAlwaysOnTop(bool onTop) {
@@ -389,8 +434,13 @@ void PlayerControlsBar::retranslate() {
     m_eqBtn->setAccessibleName(m_eqBtn->toolTip());
     m_fxBtn->setToolTip(m_i18n->trKey(QStringLiteral("action.video_effects")));
     m_fxBtn->setAccessibleName(m_fxBtn->toolTip());
-    m_abBtn->setToolTip(m_i18n->trKey(QStringLiteral("ctrl.ab_loop")));
-    m_abBtn->setAccessibleName(m_abBtn->toolTip());
+    m_loopABtn->setToolTip(m_i18n->trKey(QStringLiteral("action.ab_set_a")));
+    m_loopABtn->setAccessibleName(m_loopABtn->toolTip());
+    m_loopBBtn->setToolTip(m_i18n->trKey(QStringLiteral("action.ab_set_b")));
+    m_loopBBtn->setAccessibleName(m_loopBBtn->toolTip());
+    m_bookmarkBtn->setText(m_i18n->trKey(QStringLiteral("ctrl.bookmark")));
+    m_bookmarkBtn->setToolTip(m_i18n->trKey(QStringLiteral("ctrl.bookmark_tooltip")));
+    m_bookmarkBtn->setAccessibleName(m_bookmarkBtn->toolTip());
     m_clipBtn->setToolTip(m_i18n->trKey(QStringLiteral("ctrl.export_clip")));
     m_clipBtn->setAccessibleName(m_clipBtn->toolTip());
     m_convertBtn->setToolTip(m_i18n->trKey(QStringLiteral("action.convert")));
@@ -409,6 +459,11 @@ void PlayerControlsBar::retranslate() {
     m_subtitleBtn->setAccessibleName(m_subtitleBtn->toolTip());
     m_screenshotBtn->setToolTip(m_i18n->trKey(QStringLiteral("action.screenshot")));
     m_screenshotBtn->setAccessibleName(m_screenshotBtn->toolTip());
+    m_muteBtn->setToolTip(
+        m_i18n->trKey(m_muted ? QStringLiteral("ctrl.unmute") : QStringLiteral("ctrl.mute")));
+    m_muteBtn->setAccessibleName(m_muteBtn->toolTip());
+    m_volumeSlider->setAccessibleName(m_i18n->trKey(QStringLiteral("ctrl.volume")));
+    m_speedCombo->setAccessibleName(m_i18n->trKey(QStringLiteral("ctrl.speed")));
 }
 
 } // namespace memi::ui

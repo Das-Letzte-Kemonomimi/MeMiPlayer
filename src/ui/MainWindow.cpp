@@ -13,6 +13,7 @@
 #include "ui/RemoteMediaDialog.h"
 #include "ui/SettingsDialog.h"
 #include "ui/SubtitleSettingsDialog.h"
+#include "ui/UiIcons.h"
 #include "ui/VideoEffectsDialog.h"
 #include "ui/YouTubeSearchDialog.h"
 
@@ -43,6 +44,130 @@
 #include <cmath>
 
 namespace memi::ui {
+
+namespace {
+
+QString trackPreferenceFolderForSource(const QString& source) {
+    QFileInfo sourceInfo(source);
+    QString path;
+    if (sourceInfo.exists() && sourceInfo.isFile()) {
+        path = sourceInfo.absoluteFilePath();
+    } else {
+        const QUrl url(source);
+        if (!url.isLocalFile()) {
+            return {};
+        }
+        path = url.toLocalFile();
+    }
+
+    const QFileInfo fileInfo(path);
+    if (!fileInfo.exists() || !fileInfo.isFile()) {
+        return {};
+    }
+    const QString canonicalFolder = fileInfo.canonicalPath();
+    return QDir::cleanPath(canonicalFolder.isEmpty() ? fileInfo.absolutePath() : canonicalFolder);
+}
+
+QString normalizedTrackValue(const QString& value) {
+    return value.trimmed().toCaseFolded();
+}
+
+const engine::TrackInfo* findPreferredTrack(const settings::TrackPreferenceSelection& preference,
+                                            engine::TrackType type,
+                                            const QList<engine::TrackInfo>& tracks) {
+    const QString language = normalizedTrackValue(preference.language);
+    const QString title = normalizedTrackValue(preference.title);
+    const QString codec = normalizedTrackValue(preference.codec);
+    const auto find = [&tracks, type](const auto& matches) -> const engine::TrackInfo* {
+        for (const engine::TrackInfo& track : tracks) {
+            if (track.type == type && matches(track)) {
+                return &track;
+            }
+        }
+        return nullptr;
+    };
+
+    if (!language.isEmpty() && !title.isEmpty()) {
+        if (const auto* track = find([&](const engine::TrackInfo& candidate) {
+                return normalizedTrackValue(candidate.lang) == language &&
+                       normalizedTrackValue(candidate.title) == title;
+            })) {
+            return track;
+        }
+    }
+    if (!language.isEmpty() && !codec.isEmpty()) {
+        if (const auto* track = find([&](const engine::TrackInfo& candidate) {
+                return normalizedTrackValue(candidate.lang) == language &&
+                       normalizedTrackValue(candidate.codec) == codec;
+            })) {
+            return track;
+        }
+    }
+    if (!language.isEmpty()) {
+        if (const auto* track = find([&](const engine::TrackInfo& candidate) {
+                return normalizedTrackValue(candidate.lang) == language;
+            })) {
+            return track;
+        }
+    }
+    if (!title.isEmpty() && !codec.isEmpty()) {
+        if (const auto* track = find([&](const engine::TrackInfo& candidate) {
+                return normalizedTrackValue(candidate.title) == title &&
+                       normalizedTrackValue(candidate.codec) == codec;
+            })) {
+            return track;
+        }
+    }
+    if (!title.isEmpty()) {
+        if (const auto* track = find([&](const engine::TrackInfo& candidate) {
+                return normalizedTrackValue(candidate.title) == title;
+            })) {
+            return track;
+        }
+    }
+    if (language.isEmpty() && title.isEmpty() && preference.ordinal >= 0) {
+        int ordinal = 0;
+        for (const engine::TrackInfo& track : tracks) {
+            if (track.type != type) {
+                continue;
+            }
+            if (ordinal++ == preference.ordinal) {
+                return codec.isEmpty() || normalizedTrackValue(track.codec) == codec ? &track
+                                                                                     : nullptr;
+            }
+        }
+    }
+    return nullptr;
+}
+
+settings::TrackPreferenceSelection makeTrackPreference(const engine::TrackInfo& selected,
+                                                       const QList<engine::TrackInfo>& tracks) {
+    settings::TrackPreferenceSelection preference;
+    preference.configured = true;
+    preference.language = selected.lang;
+    preference.title = selected.title;
+    preference.codec = selected.codec;
+    preference.ordinal = 0;
+    for (const engine::TrackInfo& track : tracks) {
+        if (track.type != selected.type) {
+            continue;
+        }
+        if (track.id == selected.id) {
+            break;
+        }
+        ++preference.ordinal;
+    }
+    return preference;
+}
+
+settings::TrackPreferenceSelection disabledTrackPreference() {
+    settings::TrackPreferenceSelection preference;
+    preference.configured = true;
+    preference.disabled = true;
+    return preference;
+}
+
+} // namespace
 
 using namespace std::chrono_literals;
 
@@ -81,20 +206,27 @@ MainWindow::MainWindow(const app::CliOptions& cliOpts, QWidget* parent)
     hdrLay->setSpacing(6);
 
     m_brandIconLbl = new QLabel(m_topHeaderCard);
-    m_brandIconLbl->setFixedSize(24, 24);
+    m_brandIconLbl->setObjectName(QStringLiteral("brandIconBadge"));
+    m_brandIconLbl->setAttribute(Qt::WA_StyledBackground, true);
+    m_brandIconLbl->setFixedSize(34, 34);
+    m_brandIconLbl->setAlignment(Qt::AlignCenter);
     m_brandTitleLbl = new QLabel(QStringLiteral("MeMiPlayer"), m_topHeaderCard);
     m_brandTitleLbl->setObjectName(QStringLiteral("brandTitle"));
     m_versionBadge = new QLabel(m_topHeaderCard);
     m_versionBadge->setObjectName(QStringLiteral("versionBadge"));
+    m_versionBadge->setFixedHeight(22);
     m_devBadge = new QLabel(QStringLiteral("DEV"), m_topHeaderCard);
     m_devBadge->setObjectName(QStringLiteral("devBadge"));
+    m_devBadge->setFixedHeight(22);
 
     auto makeHeaderPill = [this](bool checkable = false) {
         auto* btn = new QToolButton(m_topHeaderCard);
         btn->setObjectName(QStringLiteral("navPill"));
         btn->setCheckable(checkable);
         btn->setCursor(Qt::PointingHandCursor);
-        btn->setFocusPolicy(Qt::NoFocus);
+        btn->setFocusPolicy(Qt::StrongFocus);
+        btn->setIconSize(QSize(16, 16));
+        btn->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
         return btn;
     };
 
@@ -107,16 +239,18 @@ MainWindow::MainWindow(const app::CliOptions& cliOpts, QWidget* parent)
 
     m_navOpenBtn = makeHeaderPill(false);
     m_navFullscreenBtn = makeHeaderPill(false);
-    m_navFullscreenBtn->setText(QStringLiteral("⛶"));
+    m_navFullscreenBtn->setIcon(icons::make(icons::Name::Fullscreen));
+    m_navFullscreenBtn->setToolButtonStyle(Qt::ToolButtonIconOnly);
     m_navMiniBtn = makeHeaderPill(true);
-    m_navMiniBtn->setText(QStringLiteral("❐"));
+    m_navMiniBtn->setIcon(icons::make(icons::Name::MiniPlayer));
+    m_navMiniBtn->setToolButtonStyle(Qt::ToolButtonIconOnly);
 
     m_updateBtn = new QToolButton(m_topHeaderCard);
     m_updateBtn->setObjectName(QStringLiteral("updateBtn"));
     m_updateBtn->setCursor(Qt::PointingHandCursor);
-    m_updateBtn->setFocusPolicy(Qt::NoFocus);
+    m_updateBtn->setFocusPolicy(Qt::StrongFocus);
 
-    m_navSettingsBtn = makeHeaderPill(false);
+    m_navSettingsBtn = makeHeaderPill(true);
 
     hdrLay->addWidget(m_brandIconLbl);
     hdrLay->addWidget(m_brandTitleLbl);
@@ -137,7 +271,14 @@ MainWindow::MainWindow(const app::CliOptions& cliOpts, QWidget* parent)
 
     m_centralLayout->addWidget(m_topHeaderCard);
 
-    m_splitter = new QSplitter(Qt::Horizontal, central);
+    m_mainPageStack = new QStackedWidget(central);
+    m_playerPage = new QWidget(m_mainPageStack);
+    auto* playerLayout = new QVBoxLayout(m_playerPage);
+    playerLayout->setContentsMargins(0, 0, 0, 0);
+    playerLayout->setSpacing(7);
+    m_mainPageStack->addWidget(m_playerPage);
+
+    m_splitter = new QSplitter(Qt::Horizontal, m_playerPage);
     m_splitter->setHandleWidth(8);
     m_viewportStack = new QStackedWidget(m_splitter);
     m_viewportStack->setObjectName(QStringLiteral("viewportSurface"));
@@ -161,9 +302,10 @@ MainWindow::MainWindow(const app::CliOptions& cliOpts, QWidget* parent)
     m_splitter->setStretchFactor(0, 1);
     m_splitter->setStretchFactor(1, 0);
 
-    m_controlsBar = new PlayerControlsBar(m_i18n, central);
-    m_centralLayout->addWidget(m_splitter, 1);
-    m_centralLayout->addWidget(m_controlsBar);
+    m_controlsBar = new PlayerControlsBar(m_i18n, m_playerPage);
+    playerLayout->addWidget(m_splitter, 1);
+    playerLayout->addWidget(m_controlsBar);
+    m_centralLayout->addWidget(m_mainPageStack, 1);
     setCentralWidget(central);
 
     createMenusAndActions();
@@ -418,6 +560,7 @@ void MainWindow::setupConnections() {
     connect(m_exportClipAct, &QAction::triggered, this, &MainWindow::onExportAbClip);
     connect(m_addBookmarkAct, &QAction::triggered, this, &MainWindow::onAddBookmark);
     connect(m_bookmarksMenu, &QMenu::aboutToShow, this, &MainWindow::rebuildBookmarksMenu);
+    m_controlsBar->setBookmarksMenu(m_bookmarksMenu);
     connect(m_searchSubtitlesAct, &QAction::triggered, this, &MainWindow::onSearchSubtitles);
     connect(m_subDelayDownAct, &QAction::triggered, this,
             [this]() { onAdjustSubtitleDelay(-0.1); });
@@ -471,6 +614,11 @@ void MainWindow::setupConnections() {
     // Auralune top header pills
     connect(m_navNowPlayingBtn, &QToolButton::clicked, this, [this]() {
         m_navNowPlayingBtn->setChecked(true);
+        if (m_settingsPage) {
+            m_settingsPage->reject();
+        }
+        m_mainPageStack->setCurrentWidget(m_playerPage);
+        m_navSettingsBtn->setChecked(false);
         if (m_engine->state() == engine::PlaybackState::Stopped && m_playlist->count() == 0) {
             onOpenFiles();
         } else {
@@ -576,7 +724,9 @@ void MainWindow::setupConnections() {
             &MainWindow::onShowEqualizer);
     connect(m_controlsBar, &PlayerControlsBar::videoEffectsClicked, this,
             &MainWindow::onShowVideoEffects);
-    connect(m_controlsBar, &PlayerControlsBar::abLoopClicked, this, &MainWindow::onCycleAbLoop);
+    connect(m_controlsBar, &PlayerControlsBar::loopPointAClicked, this, &MainWindow::onSetLoopA);
+    connect(m_controlsBar, &PlayerControlsBar::loopPointBClicked, this, &MainWindow::onSetLoopB);
+    connect(m_controlsBar, &PlayerControlsBar::bookmarkClicked, this, &MainWindow::onQuickBookmark);
     connect(m_controlsBar, &PlayerControlsBar::exportClipClicked, this,
             &MainWindow::onExportAbClip);
     connect(m_controlsBar, &PlayerControlsBar::convertClicked, this,
@@ -950,15 +1100,18 @@ void MainWindow::retranslateUi() {
     m_aboutAct->setText(m_i18n->trKey(QStringLiteral("action.about")));
 
     if (m_navNowPlayingBtn) {
-        m_navNowPlayingBtn->setText(QStringLiteral("▶  ") +
-                                    m_i18n->trKey(QStringLiteral("nav.now_playing")));
-        m_navEqBtn->setText(QStringLiteral("🎛  ") + m_i18n->trKey(QStringLiteral("nav.eq_dsp")));
-        m_navFxBtn->setText(QStringLiteral("🎞  ") + m_i18n->trKey(QStringLiteral("nav.video_fx")));
-        m_navConvertBtn->setText(QStringLiteral("⇄  ") +
-                                 m_i18n->trKey(QStringLiteral("nav.convert")));
-        m_navOpenBtn->setText(QStringLiteral("📂  ") + m_i18n->trKey(QStringLiteral("nav.open")));
-        m_navSettingsBtn->setText(QStringLiteral("⚙  ") +
-                                  m_i18n->trKey(QStringLiteral("nav.settings")));
+        m_navNowPlayingBtn->setIcon(icons::make(icons::Name::Playback));
+        m_navNowPlayingBtn->setText(m_i18n->trKey(QStringLiteral("nav.now_playing")));
+        m_navEqBtn->setIcon(icons::make(icons::Name::Equalizer));
+        m_navEqBtn->setText(m_i18n->trKey(QStringLiteral("nav.eq_dsp")));
+        m_navFxBtn->setIcon(icons::make(icons::Name::Effects));
+        m_navFxBtn->setText(m_i18n->trKey(QStringLiteral("nav.video_fx")));
+        m_navConvertBtn->setIcon(icons::make(icons::Name::Convert));
+        m_navConvertBtn->setText(m_i18n->trKey(QStringLiteral("nav.convert")));
+        m_navOpenBtn->setIcon(icons::make(icons::Name::FolderOpen));
+        m_navOpenBtn->setText(m_i18n->trKey(QStringLiteral("nav.open")));
+        m_navSettingsBtn->setIcon(icons::make(icons::Name::Settings));
+        m_navSettingsBtn->setText(m_i18n->trKey(QStringLiteral("nav.settings")));
         m_navFullscreenBtn->setToolTip(m_i18n->trKey(QStringLiteral("ctrl.fullscreen")));
         m_navMiniBtn->setToolTip(m_i18n->trKey(QStringLiteral("ctrl.mini")));
     }
@@ -993,8 +1146,20 @@ void MainWindow::openSources(const QStringList& sources, OpenMode openMode,
 void MainWindow::onCurrentPlaylistItemChanged(int index, const playlist::MediaItem& item) {
     Q_UNUSED(index);
     if (item.source.isEmpty()) {
+        const bool available = !m_engine->currentSource().isEmpty();
+        m_controlsBar->setMediaAvailable(available);
+        if (!available) {
+            m_loopA.reset();
+            m_loopB.reset();
+            m_controlsBar->setAbLoopState(false, false);
+        }
         return;
     }
+    updateTrackPreferenceContext(item.source, true);
+    m_controlsBar->setMediaAvailable(true);
+    m_loopA.reset();
+    m_loopB.reset();
+    m_controlsBar->setAbLoopState(false, false);
 
     if (m_suppressNextEngineLoad) {
         m_suppressNextEngineLoad = false;
@@ -1018,9 +1183,6 @@ void MainWindow::onCurrentPlaylistItemChanged(int index, const playlist::MediaIt
     m_framePreviewer->setSource(item.source);
     m_spectrumExtractor->clear();
     m_spectrumSource.clear();
-    m_loopA.reset();
-    m_loopB.reset();
-    m_controlsBar->setAbLoopState(false, false);
     m_engine->load(item.source, startPos);
     syncNextGaplessTrack();
 
@@ -1060,9 +1222,11 @@ void MainWindow::syncNextGaplessTrack() {
 }
 
 void MainWindow::onMediaLoaded(const QString& source) {
-    Q_UNUSED(source);
+    updateTrackPreferenceContext(source, false);
+    m_controlsBar->setMediaAvailable(!source.isEmpty());
     updateWindowTitle();
     updateViewportMode();
+    applyTrackPreferences(m_engine->tracks());
 }
 
 void MainWindow::onMetadataChanged(const engine::MediaMetadata& meta) {
@@ -1099,8 +1263,9 @@ void MainWindow::onMetadataChanged(const engine::MediaMetadata& meta) {
 }
 
 void MainWindow::onTracksChanged(const QList<engine::TrackInfo>& tracks) {
-    Q_UNUSED(tracks);
+    updateTrackPreferenceContext(m_engine->currentSource(), false);
     rebuildTrackAndChapterMenus();
+    applyTrackPreferences(tracks);
 }
 
 void MainWindow::onChaptersChanged(const QList<engine::ChapterInfo>& chapters) {
@@ -1115,10 +1280,16 @@ void MainWindow::rebuildTrackAndChapterMenus() {
 
     QAction* audioOff =
         m_audioTrackMenu->addAction(m_i18n->trKey(QStringLiteral("action.audio_off")));
-    connect(audioOff, &QAction::triggered, this, [this]() { m_engine->setAudioTrack(0); });
+    connect(audioOff, &QAction::triggered, this, [this]() {
+        saveTrackPreference(engine::TrackType::Audio, 0);
+        m_engine->setAudioTrack(0);
+    });
 
     QAction* subOff = m_subTrackMenu->addAction(m_i18n->trKey(QStringLiteral("action.sub_off")));
-    connect(subOff, &QAction::triggered, this, [this]() { m_engine->setSubtitleTrack(0); });
+    connect(subOff, &QAction::triggered, this, [this]() {
+        saveTrackPreference(engine::TrackType::Subtitle, 0);
+        m_engine->setSubtitleTrack(0);
+    });
 
     for (const auto& t : m_engine->tracks()) {
         const QString label =
@@ -1128,18 +1299,23 @@ void MainWindow::rebuildTrackAndChapterMenus() {
             QAction* act = m_audioTrackMenu->addAction(label);
             act->setCheckable(true);
             act->setChecked(t.selected);
-            connect(act, &QAction::triggered, this,
-                    [this, id = t.id]() { m_engine->setAudioTrack(id); });
+            connect(act, &QAction::triggered, this, [this, id = t.id]() {
+                saveTrackPreference(engine::TrackType::Audio, id);
+                m_engine->setAudioTrack(id);
+            });
             break;
         }
         case engine::TrackType::Subtitle: {
             QAction* act = m_subTrackMenu->addAction(label);
             act->setCheckable(true);
             act->setChecked(t.selected);
-            connect(act, &QAction::triggered, this,
-                    [this, id = t.id]() { m_engine->setSubtitleTrack(id); });
+            connect(act, &QAction::triggered, this, [this, id = t.id]() {
+                saveTrackPreference(engine::TrackType::Subtitle, id);
+                m_engine->setSubtitleTrack(id);
+            });
             break;
         }
+
         case engine::TrackType::Video:
         case engine::TrackType::Unknown:
             break;
@@ -1160,6 +1336,104 @@ void MainWindow::rebuildTrackAndChapterMenus() {
                     [this, idx = ch.index]() { m_engine->setChapter(idx); });
         }
     }
+}
+
+void MainWindow::updateTrackPreferenceContext(const QString& source, bool reset) {
+    const QString folder = trackPreferenceFolderForSource(source);
+    if (reset || folder != m_trackPreferenceFolder) {
+        m_trackPreferenceFolder = folder;
+        m_audioTrackPreferenceApplied = false;
+        m_subtitleTrackPreferenceApplied = false;
+    }
+}
+
+void MainWindow::applyTrackPreferences(const QList<engine::TrackInfo>& tracks) {
+    if (!m_settings->rememberTrackPreferencesEnabled() || m_trackPreferenceFolder.isEmpty()) {
+        return;
+    }
+
+    const settings::MediaTrackPreferences preferences =
+        m_settings->trackPreferencesForFolder(m_trackPreferenceFolder);
+    const auto hasTrackType = [&tracks](engine::TrackType type) {
+        return std::any_of(tracks.cbegin(), tracks.cend(),
+                           [type](const engine::TrackInfo& track) { return track.type == type; });
+    };
+    const auto hasSelectedTrack = [&tracks](engine::TrackType type) {
+        return std::any_of(tracks.cbegin(), tracks.cend(), [type](const engine::TrackInfo& track) {
+            return track.type == type && track.selected;
+        });
+    };
+
+    if (!m_audioTrackPreferenceApplied && preferences.audio.configured &&
+        hasTrackType(engine::TrackType::Audio)) {
+        if (preferences.audio.disabled) {
+            m_audioTrackPreferenceApplied = true;
+            if (hasSelectedTrack(engine::TrackType::Audio)) {
+                m_engine->setAudioTrack(0);
+            }
+        } else if (const auto* track =
+                       findPreferredTrack(preferences.audio, engine::TrackType::Audio, tracks)) {
+            m_audioTrackPreferenceApplied = true;
+            if (!track->selected) {
+                m_engine->setAudioTrack(track->id);
+            }
+        }
+    }
+
+    if (!m_subtitleTrackPreferenceApplied && preferences.subtitle.configured &&
+        hasTrackType(engine::TrackType::Subtitle)) {
+        if (preferences.subtitle.disabled) {
+            m_subtitleTrackPreferenceApplied = true;
+            if (hasSelectedTrack(engine::TrackType::Subtitle)) {
+                m_engine->setSubtitleTrack(0);
+            }
+        } else if (const auto* track = findPreferredTrack(preferences.subtitle,
+                                                          engine::TrackType::Subtitle, tracks)) {
+            m_subtitleTrackPreferenceApplied = true;
+            if (!track->selected) {
+                m_engine->setSubtitleTrack(track->id);
+            }
+        }
+    }
+}
+
+void MainWindow::saveTrackPreference(engine::TrackType type, int trackId) {
+    if (!m_settings->rememberTrackPreferencesEnabled()) {
+        return;
+    }
+
+    updateTrackPreferenceContext(m_engine->currentSource(), false);
+    if (m_trackPreferenceFolder.isEmpty()) {
+        return;
+    }
+
+    settings::MediaTrackPreferences preferences =
+        m_settings->trackPreferencesForFolder(m_trackPreferenceFolder);
+    settings::TrackPreferenceSelection selection;
+    if (trackId <= 0) {
+        selection = disabledTrackPreference();
+    } else {
+        const QList<engine::TrackInfo> tracks = m_engine->tracks();
+        const auto track = std::find_if(
+            tracks.cbegin(), tracks.cend(), [type, trackId](const engine::TrackInfo& candidate) {
+                return candidate.type == type && candidate.id == trackId;
+            });
+        if (track == tracks.cend()) {
+            return;
+        }
+        selection = makeTrackPreference(*track, tracks);
+    }
+
+    if (type == engine::TrackType::Audio) {
+        preferences.audio = selection;
+        m_audioTrackPreferenceApplied = true;
+    } else if (type == engine::TrackType::Subtitle) {
+        preferences.subtitle = selection;
+        m_subtitleTrackPreferenceApplied = true;
+    } else {
+        return;
+    }
+    m_settings->setTrackPreferencesForFolder(m_trackPreferenceFolder, preferences);
 }
 
 void MainWindow::rebuildRecentMenu() {
@@ -1317,6 +1591,21 @@ void MainWindow::onAddBookmark() {
         return;
     }
     m_settings->addPlaybackBookmark(source, {m_engine->position(), label});
+    m_settings->sync();
+    showToast(m_i18n->trKey(QStringLiteral("bookmark.saved")));
+}
+
+void MainWindow::onQuickBookmark() {
+    const QString source = m_engine->currentSource();
+    if (source.isEmpty()) {
+        showToast(m_i18n->trKey(QStringLiteral("bookmark.no_media")));
+        return;
+    }
+
+    const double position = m_engine->position();
+    const QString label = m_i18n->trKey(QStringLiteral("bookmark.default_label"))
+                              .arg(playlist::PlaylistModel::formatDuration(position));
+    m_settings->addPlaybackBookmark(source, {position, label});
     m_settings->sync();
     showToast(m_i18n->trKey(QStringLiteral("bookmark.saved")));
 }
@@ -1548,29 +1837,32 @@ void MainWindow::onTogglePictureInPicture() {
 }
 
 void MainWindow::onSetLoopA() {
+    if (m_engine->currentSource().isEmpty()) {
+        showToast(m_i18n->trKey(QStringLiteral("bookmark.no_media")));
+        return;
+    }
+
     m_loopA = m_engine->position();
-    if (m_loopB && *m_loopB <= *m_loopA) {
-        m_loopB.reset();
-    }
+    m_loopB.reset();
     const QString aStr = playlist::PlaylistModel::formatDuration(*m_loopA);
-    if (m_loopB) {
-        const QString bStr = playlist::PlaylistModel::formatDuration(*m_loopB);
-        const QString msg = m_i18n->trKey(QStringLiteral("status.ab_loop_active")).arg(aStr, bStr);
-        m_controlsBar->setAbLoopState(true, true, msg);
-        showToast(msg);
-    } else {
-        const QString msg = m_i18n->trKey(QStringLiteral("status.ab_set_a")).arg(aStr);
-        m_controlsBar->setAbLoopState(true, false, msg);
-        showToast(msg);
-    }
+    const QString msg = m_i18n->trKey(QStringLiteral("status.ab_set_a")).arg(aStr);
+    m_controlsBar->setAbLoopState(true, false, msg);
+    showToast(msg);
 }
 
 void MainWindow::onSetLoopB() {
-    const double pos = m_engine->position();
-    if (!m_loopA) {
-        m_loopA = 0.0;
+    if (m_engine->currentSource().isEmpty()) {
+        showToast(m_i18n->trKey(QStringLiteral("bookmark.no_media")));
+        return;
     }
+    if (!m_loopA) {
+        showToast(m_i18n->trKey(QStringLiteral("status.ab_set_a_first")));
+        return;
+    }
+
+    const double pos = m_engine->position();
     if (pos <= *m_loopA + 0.1) {
+        showToast(m_i18n->trKey(QStringLiteral("status.ab_set_b_after_a")));
         return;
     }
     m_loopB = pos;
@@ -1587,16 +1879,6 @@ void MainWindow::onClearAbLoop() {
     m_loopB.reset();
     m_controlsBar->setAbLoopState(false, false);
     showToast(m_i18n->trKey(QStringLiteral("status.ab_cleared")));
-}
-
-void MainWindow::onCycleAbLoop() {
-    if (!m_loopA) {
-        onSetLoopA();
-    } else if (!m_loopB) {
-        onSetLoopB();
-    } else {
-        onClearAbLoop();
-    }
 }
 
 void MainWindow::onExportAbClip() {
@@ -1680,29 +1962,52 @@ void MainWindow::onShowConvertDialog() {
 }
 
 void MainWindow::openSettingsAtTab(int tabIndex) {
-    SettingsDialog dlg(m_settings, m_shortcuts, m_i18n, this, m_updater);
-    dlg.setCurrentTab(tabIndex);
-    connect(&dlg, &SettingsDialog::formatsRequested, this, &MainWindow::onShowFormats);
-    connect(&dlg, &SettingsDialog::settingsApplied, this, [this]() {
-        m_i18n->setLanguage(m_settings->language());
-        settings::ThemeManager::applyTheme(*qApp, m_settings->themePreset());
-        m_engine->setHwAccelMode(m_settings->hwAccelMode());
-        m_engine->setGaplessEnabled(m_settings->gaplessPlaybackEnabled());
-        refreshBranding();
-        refreshDspBadges();
-        applyLayoutMode();
-        syncNextGaplessTrack();
-        updateViewportMode();
-    });
-    dlg.exec();
-    refreshUpdateButton();
+    if (!m_settingsPage) {
+        m_settingsPage =
+            new SettingsDialog(m_settings, m_shortcuts, m_i18n, m_mainPageStack, m_updater);
+        m_settingsPage->setWindowFlags(Qt::Widget);
+        m_settingsPage->setModal(false);
+        m_mainPageStack->addWidget(m_settingsPage);
+
+        connect(m_settingsPage, &SettingsDialog::formatsRequested, this,
+                &MainWindow::onShowFormats);
+        connect(m_settingsPage, &SettingsDialog::settingsApplied, this, [this]() {
+            m_i18n->setLanguage(m_settings->language());
+            settings::ThemeManager::applyTheme(*qApp, m_settings->themePreset());
+            m_engine->setHwAccelMode(m_settings->hwAccelMode());
+            m_engine->setGaplessEnabled(m_settings->gaplessPlaybackEnabled());
+            m_audioTrackPreferenceApplied = false;
+            m_subtitleTrackPreferenceApplied = false;
+            updateTrackPreferenceContext(m_engine->currentSource(), false);
+            applyTrackPreferences(m_engine->tracks());
+            refreshBranding();
+            refreshDspBadges();
+            applyLayoutMode();
+            syncNextGaplessTrack();
+            updateViewportMode();
+        });
+        connect(m_settingsPage, &QDialog::finished, this, [this]() {
+            m_mainPageStack->setCurrentWidget(m_playerPage);
+            m_navSettingsBtn->setChecked(false);
+            if (m_settingsPage) {
+                m_mainPageStack->removeWidget(m_settingsPage);
+                m_settingsPage->deleteLater();
+                m_settingsPage = nullptr;
+            }
+            refreshUpdateButton();
+        });
+    }
+
+    m_settingsPage->setCurrentTab(tabIndex);
+    m_mainPageStack->setCurrentWidget(m_settingsPage);
+    m_navSettingsBtn->setChecked(true);
 }
 
 void MainWindow::refreshBranding() {
     const QString iconRes = settings::AppSettings::iconResourcePath(m_settings->iconStyle());
     setWindowIcon(QIcon(iconRes));
     if (m_brandIconLbl) {
-        m_brandIconLbl->setPixmap(QIcon(iconRes).pixmap(24, 24));
+        m_brandIconLbl->setPixmap(QIcon(iconRes).pixmap(30, 30));
     }
     if (m_updater && m_versionBadge && m_devBadge) {
         const auto build = m_updater->buildInfo();
@@ -1733,8 +2038,9 @@ void MainWindow::refreshHeaderQueueLabel() {
         return;
     }
     const int n = m_playlist ? m_playlist->count() : 0;
+    m_navQueueBtn->setIcon(icons::make(icons::Name::Queue));
     m_navQueueBtn->setText(
-        QStringLiteral("☰  %1 (%2)").arg(m_i18n->trKey(QStringLiteral("nav.queue"))).arg(n));
+        QStringLiteral("%1 (%2)").arg(m_i18n->trKey(QStringLiteral("nav.queue"))).arg(n));
 }
 
 void MainWindow::applyLayoutMode() {
@@ -1795,22 +2101,23 @@ void MainWindow::refreshUpdateButton() {
         return;
     }
     QString stateProp = QStringLiteral("idle");
-    QString iconGlyph = QStringLiteral("⟳");
+    icons::Name icon = icons::Name::Refresh;
     QString tooltip = m_i18n->trKey(QStringLiteral("updates.btn_tooltip_idle"));
 
     if (m_updater->isInstalledReady()) {
         stateProp = QStringLiteral("ready");
-        iconGlyph = QStringLiteral("↻");
+        icon = icons::Name::Check;
         tooltip = m_i18n->trKey(QStringLiteral("updates.btn_tooltip_ready"));
     } else if (m_updater->hasActionableUpdate()) {
         stateProp = QStringLiteral("available");
-        iconGlyph = QStringLiteral("⬇");
+        icon = icons::Name::Download;
         const auto info = m_updater->latestInfo();
         const QString ver = info ? info->latestVersion : QString();
         tooltip = m_i18n->trKey(QStringLiteral("updates.btn_tooltip_available")).arg(ver);
     }
 
-    m_updateBtn->setText(iconGlyph);
+    m_updateBtn->setIcon(icons::make(icon));
+    m_updateBtn->setIconSize(QSize(18, 18));
     m_updateBtn->setToolTip(tooltip);
     if (m_updateBtn->property("updateState").toString() != stateProp) {
         m_updateBtn->setProperty("updateState", stateProp);

@@ -403,6 +403,7 @@ QList<ChangelogEntryView> AppUpdater::loadChangelog(const QString& resourceOrFil
         entry.version = obj.value(QStringLiteral("version")).toString();
         entry.codename = obj.value(QStringLiteral("codename")).toString();
         entry.date = obj.value(QStringLiteral("date")).toString();
+        entry.author = obj.value(QStringLiteral("author")).toString();
         entry.isDev = isDev;
 
         auto readList = [&langKey](const QJsonArray& arr) {

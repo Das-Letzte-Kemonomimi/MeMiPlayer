@@ -293,10 +293,11 @@ QString renderStyleSheet(const ThemePalette& p) {
         }
         QLabel#sidebarSectionHeader {
             color: {{TEXT_MUTED}};
-            font-size: 11px;
+            font-family: Georgia, "Noto Serif", serif;
+            font-size: 12px;
             font-weight: 700;
-            letter-spacing: 0.8px;
-            padding: 8px 10px 2px 10px;
+            letter-spacing: 1px;
+            padding: 9px 10px 3px 10px;
         }
         QWidget#glassPanel, QFrame#glassCard, QFrame#topHeaderCard {
             background-color: {{GLASS_PANEL_BG}};
@@ -318,7 +319,8 @@ QString renderStyleSheet(const ThemePalette& p) {
         }
         QFrame#settingsSidebar {
             background-color: {{SIDEBAR_BG}};
-            border-right: 1px solid {{GLASS_BORDER}};
+            border: 1px solid {{GLASS_BORDER}};
+            border-radius: 16px;
         }
         QFrame#settingsHeaderBar {
             background-color: {{SIDEBAR_BG}};
@@ -402,24 +404,19 @@ QString renderStyleSheet(const ThemePalette& p) {
         QPushButton:pressed, QToolButton:pressed {
             background-color: {{BTN_PRESSED_BG}};
         }
-        QToolButton#transportUtilityBtn {
-            min-width: 34px;
-            max-width: 34px;
-            min-height: 32px;
-            max-height: 32px;
-            padding: 4px;
-            border-radius: 16px;
-            font-size: 12px;
-            font-weight: 800;
-        }
         QPushButton#sidebarNavBtn {
             background-color: transparent;
             border: 1px solid transparent;
-            border-radius: 10px;
-            padding: 8px 12px;
+            border-radius: 12px;
+            padding: 9px 12px;
             text-align: left;
+            font-family: Georgia, "Noto Serif", serif;
+            font-size: 14px;
             font-weight: 600;
             color: {{TEXT_MUTED}};
+        }
+        QToolButton#updateBtn:focus {
+            border-color: {{ACCENT_MID}};
         }
         QPushButton#sidebarNavBtn:hover {
             background-color: {{BTN_BG}};
@@ -438,6 +435,56 @@ QString renderStyleSheet(const ThemePalette& p) {
             font-size: 12px;
             font-weight: 600;
         }
+        QToolButton#transportControlBtn {
+            background-color: {{BTN_BG}};
+            border: 1px solid {{GLASS_BORDER}};
+            border-radius: 12px;
+            padding: 5px;
+        }
+        QToolButton#transportControlBtn:hover {
+            background-color: {{BTN_HOVER_BG}};
+            border-color: {{GLASS_HOVER_BORDER}};
+        }
+        QToolButton#transportControlBtn:checked {
+            background-color: {{CARD_SELECTED_BG}};
+            border-color: {{CARD_SELECTED_BORDER}};
+        }
+        QToolButton#bookmarkBtn {
+            background-color: {{BTN_BG}};
+            color: {{TEXT_PRIMARY}};
+            border: 1px solid rgba(245, 158, 11, 120);
+            border-radius: 11px;
+            padding: 5px 10px;
+            font-weight: 600;
+        }
+        QToolButton#bookmarkBtn:hover {
+            background-color: {{BTN_HOVER_BG}};
+            border-color: rgba(245, 158, 11, 210);
+        }
+        QToolButton#bookmarkBtn::menu-button {
+            border-left: 1px solid rgba(245, 158, 11, 100);
+            width: 18px;
+        }
+        QToolButton#loopPointA, QToolButton#loopPointB {
+            background-color: {{BTN_BG}};
+            color: {{TEXT_PRIMARY}};
+            border: 1px solid {{BTN_BORDER}};
+            border-radius: 10px;
+            font-weight: 700;
+        }
+        QToolButton#loopPointA:checked {
+            background-color: {{CARD_SELECTED_BG}};
+            border-color: {{ACCENT_START}};
+            color: {{TEXT_PRIMARY}};
+        }
+        QToolButton#loopPointB:checked {
+            background-color: {{CARD_SELECTED_BG}};
+            border-color: {{ACCENT_END}};
+            color: {{TEXT_PRIMARY}};
+        }
+        QToolButton:focus, QPushButton:focus, QComboBox:focus, QSlider:focus {
+            border-color: {{ACCENT_MID}};
+        }
         QToolButton#navPill:checked, QToolButton:checked, QToolButton#formatChip:checked {
             background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 {{ACCENT_START}}, stop:1 {{ACCENT_MID}});
             color: #ffffff;
@@ -453,6 +500,7 @@ QString renderStyleSheet(const ThemePalette& p) {
             font-weight: 700;
             min-width: 44px;
             min-height: 36px;
+            border-radius: 16px;
         }
         QToolButton#primaryPlayBtn:hover {
             border-color: #ffffff;
@@ -506,11 +554,51 @@ QString renderStyleSheet(const ThemePalette& p) {
             border: 1px solid rgba(244, 63, 94, 120);
             border-radius: 10px;
         }
+        QFrame#updateErrCard[status="success"] {
+            background-color: rgba(16, 185, 129, 30);
+            border-color: rgba(16, 185, 129, 110);
+        }
         QFrame#changelogBannerCard {
             background-color: {{GLASS_CARD_BG}};
             border: 1px solid {{GLASS_BORDER}};
-            border-left: 3px solid {{ACCENT_MID}};
             border-radius: 12px;
+        }
+        QFrame#changelogPaginationCard {
+            background-color: {{GLASS_CARD_BG}};
+            border: 1px solid {{GLASS_BORDER}};
+            border-radius: 11px;
+        }
+        QLabel#latestReleaseBadge {
+            background-color: {{BADGE_BG}};
+            color: {{BADGE_TEXT}};
+            border: 1px solid {{BADGE_BORDER}};
+            border-radius: 9px;
+            padding: 5px 10px;
+            font-size: 11px;
+            font-weight: 700;
+        }
+        QPushButton#changelogPageArrow {
+            background-color: transparent;
+            border: 1px solid transparent;
+            border-radius: 7px;
+            padding: 2px;
+        }
+        QPushButton#changelogPageArrow:hover {
+            background-color: {{BTN_HOVER_BG}};
+            border-color: {{GLASS_HOVER_BORDER}};
+        }
+        QPushButton#changelogPageSize {
+            background-color: transparent;
+            border: 1px solid transparent;
+            border-radius: 7px;
+            padding: 2px 6px;
+            font-size: 11px;
+        }
+        QPushButton#changelogPageSize:checked {
+            background-color: {{CARD_SELECTED_BG}};
+            border-color: {{CARD_SELECTED_BORDER}};
+            color: {{TEXT_PRIMARY}};
+            font-weight: 700;
         }
         QLabel#buildMetaLabel {
             color: {{TEXT_MUTED}};
@@ -535,42 +623,35 @@ QString renderStyleSheet(const ThemePalette& p) {
             min-width: 1px;
             border: none;
         }
-        QCheckBox#pillSwitch {
-            spacing: 0px;
-        }
-        QCheckBox#pillSwitch::indicator {
-            width: 40px;
-            height: 22px;
-            border-radius: 11px;
-            background-color: {{GROOVE_BG}};
-            border: 1px solid {{GLASS_BORDER}};
-        }
-        QCheckBox#pillSwitch::indicator:checked {
-            background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 {{ACCENT_START}}, stop:1 {{ACCENT_MID}});
-            border: 1px solid rgba(255, 255, 255, 120);
-        }
         QLabel#versionBadge {
             background-color: {{BADGE_BG}};
             border: 1px solid {{BADGE_BORDER}};
             border-radius: 7px;
-            padding: 2px 7px;
+            padding: 1px 6px;
             color: {{BADGE_TEXT}};
             font-family: monospace;
-            font-size: 11px;
+            font-size: 10px;
             font-weight: 700;
         }
         QLabel#devBadge {
             background-color: {{DEV_BADGE_BG}};
             border: 1px solid {{DEV_BADGE_BORDER}};
             border-radius: 7px;
-            padding: 2px 6px;
+            padding: 1px 5px;
             color: {{DEV_BADGE_TEXT}};
-            font-size: 10px;
+            font-size: 9px;
             font-weight: 800;
         }
+        QLabel#brandIconBadge {
+            background-color: rgba(168, 85, 247, 34);
+            border: 1px solid {{BADGE_BORDER}};
+            border-radius: 12px;
+        }
         QLabel#brandTitle {
+            font-family: Georgia, "Noto Serif", serif;
             font-weight: 700;
-            font-size: 15px;
+            font-size: 19px;
+            letter-spacing: 0.2px;
             color: {{TEXT_PRIMARY}};
         }
         QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox, QListView, QListWidget, QTableWidget,

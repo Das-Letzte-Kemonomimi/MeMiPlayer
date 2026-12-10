@@ -203,6 +203,8 @@ set(MEMIPLAYER_APP_SOURCES
     src/ui/AudioVisualizerWidget.cpp
     src/ui/SeekPreviewSlider.h
     src/ui/SeekPreviewSlider.cpp
+    src/ui/UiIcons.h
+    src/ui/UiIcons.cpp
     src/ui/PlayerControlsBar.h
     src/ui/PlayerControlsBar.cpp
     src/ui/PlaylistPanel.h

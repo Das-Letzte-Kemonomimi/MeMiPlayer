@@ -47,6 +47,20 @@ struct PlaybackBookmark {
     QString label;
 };
 
+struct TrackPreferenceSelection {
+    bool configured = false;
+    bool disabled = false;
+    QString language;
+    QString title;
+    QString codec;
+    int ordinal = -1;
+};
+
+struct MediaTrackPreferences {
+    TrackPreferenceSelection audio;
+    TrackPreferenceSelection subtitle;
+};
+
 /**
  * @brief Persistent application configuration backed by QSettings.
  */
@@ -99,6 +113,12 @@ class AppSettings final : public QObject {
 
     [[nodiscard]] bool gaplessPlaybackEnabled() const;
     void setGaplessPlaybackEnabled(bool enabled);
+
+    [[nodiscard]] bool rememberTrackPreferencesEnabled() const;
+    void setRememberTrackPreferencesEnabled(bool enabled);
+    [[nodiscard]] MediaTrackPreferences trackPreferencesForFolder(const QString& folder) const;
+    void setTrackPreferencesForFolder(const QString& folder,
+                                      const MediaTrackPreferences& preferences);
 
     [[nodiscard]] bool audioVisualizerEnabled() const;
     void setAudioVisualizerEnabled(bool enabled);

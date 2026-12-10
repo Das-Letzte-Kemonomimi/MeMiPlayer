@@ -30,12 +30,20 @@
       {
         "en": "Added in-app YouTube video search through yt-dlp with selectable playback quality and direct playback or queueing in libmpv.",
         "pl": "Dodano wyszukiwanie filmów YouTube w aplikacji przez yt-dlp z wyborem jakości oraz bezpośrednim odtwarzaniem lub dodaniem do kolejki libmpv."
+      },
+      {
+        "en": "Added folder-based audio and subtitle track preferences that restore matching tracks across local episodes.",
+        "pl": "Dodano zapamiętywanie ścieżek audio i napisów dla folderu, przywracane dla pasujących ścieżek w lokalnych odcinkach."
       }
     ],
     "changed": [
       {
         "en": "Unified the player chrome around a stronger glassmorphism surface system and added directly accessible subtitle and screenshot controls to the transport deck.",
         "pl": "Ujednolicono wygląd odtwarzacza w bardziej spójnym stylu glassmorphism i dodano bezpośrednie przyciski napisów oraz zrzutu ekranu na panel sterowania."
+      },
+      {
+        "en": "Reworked player and Settings icons as crisp colored vectors, embedded Settings in the main window, and added one-click bookmarks with separate A/B loop markers and paginated release notes.",
+        "pl": "Przebudowano ikony odtwarzacza i Ustawień na wyraźne, kolorowe grafiki wektorowe, osadzono Ustawienia w głównym oknie, dodano szybkie zakładki, osobne punkty pętli A/B i stronicowaną historię wydań."
       }
     ],
     "fixed": [

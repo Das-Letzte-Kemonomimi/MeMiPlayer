@@ -35,6 +35,7 @@
 namespace memi::ui {
 
 class DlnaCastController;
+class SettingsDialog;
 
 enum class OpenMode : uint8_t {
     Replace = 0,
@@ -82,6 +83,7 @@ class MainWindow final : public QMainWindow {
     void onSearchSubtitles();
     void onCastToDlna();
     void onAddBookmark();
+    void onQuickBookmark();
     void onAdjustSubtitleDelay(double deltaSeconds);
     void onLoadPlaylist();
     void onSavePlaylist();
@@ -93,7 +95,6 @@ class MainWindow final : public QMainWindow {
     void onSetLoopA();
     void onSetLoopB();
     void onClearAbLoop();
-    void onCycleAbLoop();
     void onExportAbClip();
     void onTogglePlaylist();
     void onToggleVisualizer();
@@ -137,6 +138,9 @@ class MainWindow final : public QMainWindow {
     void applyLayoutMode();
     void syncMediaSession();
     void syncNextGaplessTrack();
+    void updateTrackPreferenceContext(const QString& source, bool reset);
+    void applyTrackPreferences(const QList<engine::TrackInfo>& tracks);
+    void saveTrackPreference(engine::TrackType type, int trackId);
 
     settings::AppSettings* m_settings = nullptr;
     settings::ResumeHistoryStore m_resumeStore;
@@ -152,6 +156,9 @@ class MainWindow final : public QMainWindow {
     DlnaCastController* m_dlnaCastController = nullptr;
 
     QVBoxLayout* m_centralLayout = nullptr;
+    QStackedWidget* m_mainPageStack = nullptr;
+    QWidget* m_playerPage = nullptr;
+    SettingsDialog* m_settingsPage = nullptr;
     QFrame* m_topHeaderCard = nullptr;
     QToolButton* m_navNowPlayingBtn = nullptr;
     QToolButton* m_navEqBtn = nullptr;
@@ -265,6 +272,9 @@ class MainWindow final : public QMainWindow {
     double m_audioDelaySec = 0.0;
     std::optional<double> m_loopA;
     std::optional<double> m_loopB;
+    QString m_trackPreferenceFolder;
+    bool m_audioTrackPreferenceApplied = false;
+    bool m_subtitleTrackPreferenceApplied = false;
     QByteArray m_preMiniGeometry;
     bool m_preMiniPlaylistVisible = true;
     QByteArray m_prePipGeometry;
