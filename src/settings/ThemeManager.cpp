@@ -516,6 +516,9 @@ QString renderStyleSheet(const ThemePalette& p) {
         QPushButton#primaryCta:hover {
             border-color: #ffffff;
         }
+)QSS");
+
+    qss += QStringLiteral(R"QSS(
         QToolButton#updateBtn {
             background-color: {{BTN_BG}};
             border: 1px solid {{BTN_BORDER}};
