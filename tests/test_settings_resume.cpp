@@ -266,8 +266,8 @@ class TestSettingsResume : public QObject {
         const auto devEntries =
             AppUpdater::loadChangelog(changelogPath, true, memi::settings::AppLanguage::English);
         QVERIFY(devEntries.size() >= stableEntries.size());
+        QVERIFY(devEntries.first().isDev);
         QCOMPARE(devEntries.first().author, QStringLiteral("Das Letzte Kemonomimi"));
-        QVERIFY(!devEntries.first().changed.isEmpty());
 
         QTemporaryDir elfTmp;
         QVERIFY(elfTmp.isValid());
