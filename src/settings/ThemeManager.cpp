@@ -449,6 +449,16 @@ QString renderStyleSheet(const ThemePalette& p) {
             background-color: {{CARD_SELECTED_BG}};
             border-color: {{CARD_SELECTED_BORDER}};
         }
+        QFrame#volumeOsd {
+            background-color: {{GLASS_PANEL_BG}};
+            border: 1px solid {{ACCENT_MID}};
+            border-radius: 16px;
+        }
+        QLabel#volumeOsdPercent {
+            color: {{TEXT_PRIMARY}};
+            font-size: 16px;
+            font-weight: 700;
+        }
         QToolButton#bookmarkBtn {
             background-color: {{BTN_BG}};
             color: {{TEXT_PRIMARY}};

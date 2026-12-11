@@ -138,6 +138,8 @@ class MainWindow final : public QMainWindow {
     void applyLayoutMode();
     void syncMediaSession();
     void syncNextGaplessTrack();
+    void applyVolumeChange(int volume);
+    void showVolumeOsd(int volume);
     void updateTrackPreferenceContext(const QString& source, bool reset);
     void applyTrackPreferences(const QList<engine::TrackInfo>& tracks);
     void saveTrackPreference(engine::TrackType type, int trackId);
@@ -178,7 +180,11 @@ class MainWindow final : public QMainWindow {
     PlayerControlsBar* m_controlsBar = nullptr;
 
     QLabel* m_toastLabel = nullptr;
+    QFrame* m_volumeOsd = nullptr;
+    QLabel* m_volumeOsdIcon = nullptr;
+    QLabel* m_volumeOsdPercent = nullptr;
     QTimer m_toastTimer;
+    QTimer m_volumeOsdTimer;
     QTimer m_resumeSaveTimer;
     QTimer m_fullscreenHideTimer;
     QTimer m_sleepTimer;

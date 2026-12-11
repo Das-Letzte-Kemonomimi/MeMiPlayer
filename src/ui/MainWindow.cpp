@@ -296,6 +296,29 @@ MainWindow::MainWindow(const app::CliOptions& cliOpts, QWidget* parent)
     m_toastLabel->hide();
     m_toastLabel->move(16, 16);
 
+    m_volumeOsd = new QFrame(m_viewportStack);
+    m_volumeOsd->setObjectName(QStringLiteral("volumeOsd"));
+    m_volumeOsd->setAttribute(Qt::WA_StyledBackground, true);
+    m_volumeOsd->setAttribute(Qt::WA_TransparentForMouseEvents, true);
+    m_volumeOsd->setFocusPolicy(Qt::NoFocus);
+    auto* volumeOsdLayout = new QHBoxLayout(m_volumeOsd);
+    volumeOsdLayout->setContentsMargins(14, 9, 14, 9);
+    volumeOsdLayout->setSpacing(8);
+
+    m_volumeOsdIcon = new QLabel(m_volumeOsd);
+    m_volumeOsdIcon->setPixmap(icons::make(icons::Name::Volume).pixmap(22, 22));
+    m_volumeOsdIcon->setAlignment(Qt::AlignCenter);
+    m_volumeOsdIcon->setFixedSize(24, 24);
+    m_volumeOsdIcon->setAccessibleName(m_i18n->trKey(QStringLiteral("ctrl.volume")));
+    volumeOsdLayout->addWidget(m_volumeOsdIcon);
+
+    m_volumeOsdPercent = new QLabel(QStringLiteral("100%"), m_volumeOsd);
+    m_volumeOsdPercent->setObjectName(QStringLiteral("volumeOsdPercent"));
+    m_volumeOsdPercent->setAlignment(Qt::AlignCenter);
+    volumeOsdLayout->addWidget(m_volumeOsdPercent);
+    m_volumeOsd->adjustSize();
+    m_volumeOsd->hide();
+
     m_playlistPanel = new PlaylistPanel(m_playlist, m_i18n, m_splitter);
     m_splitter->addWidget(m_viewportStack);
     m_splitter->addWidget(m_playlistPanel);
@@ -318,6 +341,9 @@ MainWindow::MainWindow(const app::CliOptions& cliOpts, QWidget* parent)
     m_toastTimer.setSingleShot(true);
     m_toastTimer.setInterval(3800ms);
     connect(&m_toastTimer, &QTimer::timeout, m_toastLabel, &QLabel::hide);
+    m_volumeOsdTimer.setSingleShot(true);
+    m_volumeOsdTimer.setInterval(1200ms);
+    connect(&m_volumeOsdTimer, &QTimer::timeout, m_volumeOsd, &QWidget::hide);
 
     m_resumeSaveTimer.setInterval(5000ms);
     connect(&m_resumeSaveTimer, &QTimer::timeout, this, &MainWindow::saveCurrentResumePosition);
@@ -666,8 +692,7 @@ void MainWindow::setupConnections() {
     connect(m_mediaSession, &platform::MediaSessionBridge::volumeChangeRequested, this,
             [this](double normVol) {
                 const int vol = std::clamp(static_cast<int>(std::lround(normVol * 100.0)), 0, 150);
-                m_engine->setVolume(vol);
-                m_settings->setVolume(vol);
+                applyVolumeChange(vol);
             });
     connect(m_mediaSession, &platform::MediaSessionBridge::loopModeRequested, m_playlist,
             &playlist::PlaylistManager::setRepeatMode);
@@ -701,14 +726,13 @@ void MainWindow::setupConnections() {
             &engine::MpvPlayerEngine::seekAbsolute);
     connect(m_controlsBar, &PlayerControlsBar::hoverTimeChanged, m_framePreviewer,
             &engine::FramePreviewer::requestFrame);
-    connect(m_controlsBar, &PlayerControlsBar::volumeChanged, this, [this](int vol) {
-        m_engine->setVolume(vol);
-        m_settings->setVolume(vol);
-    });
+    connect(m_controlsBar, &PlayerControlsBar::volumeChanged, this,
+            [this](int vol) { applyVolumeChange(vol); });
     connect(m_controlsBar, &PlayerControlsBar::muteToggled, this, [this]() {
         const bool next = !m_engine->isMuted();
         m_engine->setMuted(next);
         m_settings->setMuted(next);
+        showVolumeOsd(m_engine->volume());
     });
     connect(m_controlsBar, &PlayerControlsBar::speedSelected, this, [this](double rate) {
         m_engine->setSpeed(rate);
@@ -768,9 +792,7 @@ void MainWindow::setupConnections() {
                 } else {
                     const int step = (dy > 0) ? 5 : -5;
                     const int vol = std::clamp(m_engine->volume() + step, 0, 150);
-                    m_engine->setVolume(vol);
-                    m_settings->setVolume(vol);
-                    showToast(QStringLiteral("%1%").arg(vol));
+                    applyVolumeChange(vol);
                 }
             });
     connect(m_videoWidget, &engine::VideoWidget::dragMoveRequested, this,
@@ -957,15 +979,11 @@ void MainWindow::applyShortcuts() {
     });
     bindExtra(QStringLiteral("volume_up"), [this]() {
         const int v = std::min(150, m_engine->volume() + 5);
-        m_engine->setVolume(v);
-        m_settings->setVolume(v);
-        showToast(QStringLiteral("%1%").arg(v));
+        applyVolumeChange(v);
     });
     bindExtra(QStringLiteral("volume_down"), [this]() {
         const int v = std::max(0, m_engine->volume() - 5);
-        m_engine->setVolume(v);
-        m_settings->setVolume(v);
-        showToast(QStringLiteral("%1%").arg(v));
+        applyVolumeChange(v);
     });
     bindExtra(QStringLiteral("speed_up"), [this]() {
         const double s = std::min(4.0, m_engine->speed() + 0.25);
@@ -2194,6 +2212,59 @@ void MainWindow::showToast(const QString& message, ToastLevel level) {
     m_toastLabel->raise();
     m_toastLabel->show();
     m_toastTimer.start();
+}
+
+void MainWindow::applyVolumeChange(int volume) {
+    const int clampedVolume = std::clamp(volume, 0, 150);
+    m_engine->setVolume(clampedVolume);
+    m_settings->setVolume(clampedVolume);
+    showVolumeOsd(clampedVolume);
+}
+
+void MainWindow::showVolumeOsd(int volume) {
+    if (!m_volumeOsd || !m_volumeOsdIcon || !m_volumeOsdPercent || !m_viewportStack) {
+        return;
+    }
+
+    const bool muted = m_engine->isMuted();
+    const int displayedVolume = muted ? 0 : volume;
+    m_volumeOsdIcon->setPixmap(
+        icons::make(muted ? icons::Name::Muted : icons::Name::Volume).pixmap(22, 22));
+    m_volumeOsdPercent->setText(QStringLiteral("%1%").arg(displayedVolume));
+    m_volumeOsd->setAccessibleName(
+        m_i18n->trKey(QStringLiteral("ctrl.volume_osd_accessible")).arg(displayedVolume));
+    m_volumeOsd->adjustSize();
+
+    constexpr int margin = 18;
+    const int maxX = (std::max)(margin, m_viewportStack->width() - m_volumeOsd->width() - margin);
+    const int maxY = (std::max)(margin, m_viewportStack->height() - m_volumeOsd->height() - margin);
+    int x = maxX;
+    int y = margin;
+    switch (m_settings->volumeOsdPosition()) {
+    case settings::VolumeOsdPosition::TopLeft:
+        x = margin;
+        y = margin;
+        break;
+    case settings::VolumeOsdPosition::TopRight:
+        break;
+    case settings::VolumeOsdPosition::Center:
+        x = (m_viewportStack->width() - m_volumeOsd->width()) / 2;
+        y = (m_viewportStack->height() - m_volumeOsd->height()) / 2;
+        break;
+    case settings::VolumeOsdPosition::BottomLeft:
+        x = margin;
+        y = maxY;
+        break;
+    case settings::VolumeOsdPosition::BottomRight:
+        y = maxY;
+        break;
+    }
+    x = std::clamp(x, margin, maxX);
+    y = std::clamp(y, margin, maxY);
+    m_volumeOsd->move(x, y);
+    m_volumeOsd->raise();
+    m_volumeOsd->show();
+    m_volumeOsdTimer.start();
 }
 
 void MainWindow::saveCurrentResumePosition() {

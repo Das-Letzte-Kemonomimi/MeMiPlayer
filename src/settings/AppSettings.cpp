@@ -163,6 +163,21 @@ void AppSettings::setVolume(int volume) {
     m_settings->setValue(QStringLiteral("playback/volume"), (std::clamp)(volume, 0, 150));
 }
 
+VolumeOsdPosition AppSettings::volumeOsdPosition() const {
+    const int value = m_settings
+                          ->value(QStringLiteral("ui/volume_osd_position"),
+                                  static_cast<int>(VolumeOsdPosition::TopRight))
+                          .toInt();
+    if (value < 0 || value > static_cast<int>(VolumeOsdPosition::BottomRight)) {
+        return VolumeOsdPosition::TopRight;
+    }
+    return static_cast<VolumeOsdPosition>(value);
+}
+
+void AppSettings::setVolumeOsdPosition(VolumeOsdPosition position) {
+    m_settings->setValue(QStringLiteral("ui/volume_osd_position"), static_cast<int>(position));
+}
+
 bool AppSettings::isMuted() const {
     return m_settings->value(QStringLiteral("playback/muted"), false).toBool();
 }

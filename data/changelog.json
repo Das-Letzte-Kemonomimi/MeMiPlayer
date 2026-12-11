@@ -37,6 +37,10 @@
       {
         "en": "Added a quick A/B loop clear button, timeline markers for A and B, and the loop duration.",
         "pl": "Dodano szybki przycisk czyszczenia pętli A/B, znaczniki A i B na osi czasu oraz długość pętli."
+      },
+      {
+        "en": "Added a configurable in-app volume OSD showing the current percentage at a chosen position.",
+        "pl": "Dodano konfigurowalne, wbudowane OSD głośności pokazujące aktualny poziom procentowy w wybranym miejscu."
       }
     ],
     "changed": [

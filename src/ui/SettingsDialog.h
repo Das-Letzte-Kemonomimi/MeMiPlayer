@@ -87,6 +87,7 @@ class SettingsDialog final : public QDialog {
     // General & Playback controls
     QComboBox* m_langCombo = nullptr;
     QComboBox* m_hwdecCombo = nullptr;
+    QComboBox* m_volumeOsdPositionCombo = nullptr;
     QCheckBox* m_resumeCheck = nullptr;
     QCheckBox* m_gaplessCheck = nullptr;
     QCheckBox* m_rememberTracksCheck = nullptr;

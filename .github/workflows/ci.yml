@@ -257,17 +257,14 @@ jobs:
     if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/dev'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    outputs:
+      dev_build: ${{ steps.version.outputs.dev_build }}
 
     steps:
       - name: Checkout source code
         uses: actions/checkout@v5
 
-      - name: Install build dependencies
-        uses: ./.github/actions/setup-system-deps
-        with:
-          extra-packages: file patchelf desktop-file-utils libfuse2t64
-
-      - name: Verify dev version suffix
+      - name: Detect dev or stable release-candidate version
         id: version
         run: |
           set -euo pipefail
@@ -276,13 +273,26 @@ jobs:
             echo "::error::Could not determine version from VERSION."
             exit 1
           fi
+          if [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "dev_build=false" >> "$GITHUB_OUTPUT"
+            echo "Stable release candidate '$VERSION' on dev; skipping rolling dev assets."
+            exit 0
+          fi
           if [[ "$VERSION" != *-dev ]]; then
-            echo "::error::dev branch VERSION '$VERSION' does not end with -dev."
+            echo "::error::dev branch VERSION '$VERSION' must be stable X.Y.Z or end with -dev."
             exit 1
           fi
+          echo "dev_build=true" >> "$GITHUB_OUTPUT"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
+      - name: Install build dependencies
+        if: steps.version.outputs.dev_build == 'true'
+        uses: ./.github/actions/setup-system-deps
+        with:
+          extra-packages: file patchelf desktop-file-utils libfuse2t64
+
       - name: Download linuxdeploy & Qt plugin
+        if: steps.version.outputs.dev_build == 'true'
         run: |
           mkdir -p tools/bin
           curl -fsSL -o tools/linuxdeploy-x86_64.AppImage https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
@@ -294,6 +304,7 @@ jobs:
           ln -sf "$PWD/tools/linuxdeploy-plugin-qt/AppRun" tools/bin/linuxdeploy-plugin-qt
 
       - name: Build AppImage & portable tarball
+        if: steps.version.outputs.dev_build == 'true'
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
@@ -310,6 +321,7 @@ jobs:
           (cd staged-dev-release && sha256sum -- *.AppImage *.tar.gz > SHA256SUMS && cat SHA256SUMS)
 
       - name: Upload rolling dev AppImage artifact
+        if: steps.version.outputs.dev_build == 'true'
         uses: actions/upload-artifact@v6
         with:
           name: release-bundle-dev
@@ -325,7 +337,7 @@ jobs:
       - cpp-build-test-windows
       - cpp-build-test-macos
       - build-dev-appimage
-    if: ${{ !cancelled() && needs.lint-and-validate.result == 'success' && needs.cpp-build-test.result == 'success' && needs.cpp-build-test-windows.result == 'success' && needs.cpp-build-test-macos.result == 'success' && needs.build-dev-appimage.result == 'success' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/dev' }}
+    if: ${{ !cancelled() && needs.lint-and-validate.result == 'success' && needs.cpp-build-test.result == 'success' && needs.cpp-build-test-windows.result == 'success' && needs.cpp-build-test-macos.result == 'success' && needs.build-dev-appimage.result == 'success' && needs.build-dev-appimage.outputs.dev_build == 'true' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/dev' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

@@ -39,6 +39,7 @@ class TestSettingsResume : public QObject {
             AppSettings defaults(tmp.filePath(QStringLiteral("defaults.ini")));
             QCOMPARE(defaults.language(), AppLanguage::English);
             QCOMPARE(defaults.iconStyle(), AppIconStyle::LineArt);
+            QCOMPARE(defaults.volumeOsdPosition(), VolumeOsdPosition::TopRight);
             QVERIFY(defaults.rememberTrackPreferencesEnabled());
             QCOMPARE(AppSettings::iconResourcePath(AppIconStyle::LineArt),
                      QStringLiteral(":/icons/memiplayer_lineout.svg"));
@@ -54,6 +55,7 @@ class TestSettingsResume : public QObject {
             s.setIconStyle(AppIconStyle::NeonGlow);
             s.setLanguage(AppLanguage::Polish);
             s.setVolume(85);
+            s.setVolumeOsdPosition(VolumeOsdPosition::BottomLeft);
             s.setSpeed(1.5);
             s.setHwAccelMode(HwAccelMode::Vaapi);
             s.setLibraryFolders(
@@ -100,6 +102,7 @@ class TestSettingsResume : public QObject {
         QCOMPARE(reloaded.iconStyle(), AppIconStyle::NeonGlow);
         QCOMPARE(reloaded.language(), AppLanguage::Polish);
         QCOMPARE(reloaded.volume(), 85);
+        QCOMPARE(reloaded.volumeOsdPosition(), VolumeOsdPosition::BottomLeft);
         QCOMPARE(reloaded.speed(), 1.5);
         QCOMPARE(reloaded.hwAccelMode(), HwAccelMode::Vaapi);
         QCOMPARE(reloaded.libraryFolders(), QStringList({tmp.filePath(QStringLiteral("Music")),

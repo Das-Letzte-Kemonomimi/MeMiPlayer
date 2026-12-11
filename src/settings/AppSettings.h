@@ -42,6 +42,14 @@ enum class AppIconStyle : uint8_t {
     NeonGlow,
 };
 
+enum class VolumeOsdPosition : uint8_t {
+    TopLeft = 0,
+    TopRight,
+    Center,
+    BottomLeft,
+    BottomRight,
+};
+
 struct PlaybackBookmark {
     double positionSeconds = 0.0;
     QString label;
@@ -90,6 +98,8 @@ class AppSettings final : public QObject {
 
     [[nodiscard]] int volume() const;
     void setVolume(int volume);
+    [[nodiscard]] VolumeOsdPosition volumeOsdPosition() const;
+    void setVolumeOsdPosition(VolumeOsdPosition position);
 
     [[nodiscard]] bool isMuted() const;
     void setMuted(bool muted);

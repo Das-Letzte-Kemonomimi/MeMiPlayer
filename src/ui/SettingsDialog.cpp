@@ -368,6 +368,48 @@ QWidget* SettingsDialog::buildGeneralPage() {
         }
     });
 
+    auto* volumeOsdCard = makeSectionCard(page);
+    auto* volumeOsdLayout = new QVBoxLayout(volumeOsdCard);
+    volumeOsdLayout->setContentsMargins(18, 16, 18, 16);
+    volumeOsdLayout->setSpacing(10);
+
+    auto* volumeOsdTitle =
+        new QLabel(m_i18n->trKey(QStringLiteral("dlg.settings.volume_osd_title")), volumeOsdCard);
+    volumeOsdTitle->setStyleSheet(
+        QStringLiteral("font-weight: 700; font-size: 12px; letter-spacing: 0.6px;"));
+    auto* volumeOsdDescription =
+        new QLabel(m_i18n->trKey(QStringLiteral("dlg.settings.volume_osd_desc")), volumeOsdCard);
+    volumeOsdDescription->setObjectName(QStringLiteral("mutedSubtitle"));
+    volumeOsdDescription->setWordWrap(true);
+    volumeOsdLayout->addWidget(volumeOsdTitle);
+    volumeOsdLayout->addWidget(volumeOsdDescription);
+
+    auto* volumeOsdForm = new QFormLayout();
+    volumeOsdForm->setSpacing(12);
+    m_volumeOsdPositionCombo = new QComboBox(volumeOsdCard);
+    const std::array<std::pair<settings::VolumeOsdPosition, QString>, 5> volumeOsdPositions{{
+        {settings::VolumeOsdPosition::TopLeft,
+         m_i18n->trKey(QStringLiteral("dlg.settings.volume_osd_top_left"))},
+        {settings::VolumeOsdPosition::TopRight,
+         m_i18n->trKey(QStringLiteral("dlg.settings.volume_osd_top_right"))},
+        {settings::VolumeOsdPosition::Center,
+         m_i18n->trKey(QStringLiteral("dlg.settings.volume_osd_center"))},
+        {settings::VolumeOsdPosition::BottomLeft,
+         m_i18n->trKey(QStringLiteral("dlg.settings.volume_osd_bottom_left"))},
+        {settings::VolumeOsdPosition::BottomRight,
+         m_i18n->trKey(QStringLiteral("dlg.settings.volume_osd_bottom_right"))},
+    }};
+    for (const auto& [position, label] : volumeOsdPositions) {
+        m_volumeOsdPositionCombo->addItem(label, static_cast<int>(position));
+    }
+    const int volumeOsdIndex =
+        m_volumeOsdPositionCombo->findData(static_cast<int>(m_appSettings->volumeOsdPosition()));
+    m_volumeOsdPositionCombo->setCurrentIndex(volumeOsdIndex >= 0 ? volumeOsdIndex : 1);
+    volumeOsdForm->addRow(m_i18n->trKey(QStringLiteral("dlg.settings.volume_osd_position")),
+                          m_volumeOsdPositionCombo);
+    volumeOsdLayout->addLayout(volumeOsdForm);
+    lay->addWidget(volumeOsdCard);
+
     // App Icon Style card selector
     auto* iconCard = makeSectionCard(page);
     auto* iconCardLay = new QVBoxLayout(iconCard);
@@ -1397,6 +1439,8 @@ void SettingsDialog::populateShortcutsTable() {
 void SettingsDialog::applyAndSave() {
     m_appSettings->setLanguage(
         static_cast<settings::AppLanguage>(m_langCombo->currentData().toInt()));
+    m_appSettings->setVolumeOsdPosition(
+        static_cast<settings::VolumeOsdPosition>(m_volumeOsdPositionCombo->currentData().toInt()));
     m_appSettings->setThemePreset(m_selectedPreset);
     m_appSettings->setIconStyle(m_selectedIconStyle);
     m_appSettings->setLayoutMode(m_selectedLayoutMode);
