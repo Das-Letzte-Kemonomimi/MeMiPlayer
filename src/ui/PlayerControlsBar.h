@@ -11,6 +11,8 @@
 #include <QToolButton>
 #include <QWidget>
 
+#include <optional>
+
 class QMenu;
 
 namespace memi::ui {
@@ -39,7 +41,7 @@ class PlayerControlsBar final : public QWidget {
     void setMiniMode(bool mini);
     void setPipMode(bool pip);
     void setAlwaysOnTop(bool onTop);
-    void setAbLoopState(bool hasA, bool hasB, const QString& summary = {});
+    void setAbLoopState(std::optional<double> pointA, std::optional<double> pointB);
     void setMediaAvailable(bool available);
     void setBookmarksMenu(QMenu* menu);
     void setMediaInfo(const QString& title, const QString& detailTag = {});
@@ -62,6 +64,7 @@ class PlayerControlsBar final : public QWidget {
     void videoEffectsClicked();
     void loopPointAClicked();
     void loopPointBClicked();
+    void loopClearClicked();
     void bookmarkClicked();
     void exportClipClicked();
     void convertClicked();
@@ -101,6 +104,7 @@ class PlayerControlsBar final : public QWidget {
     QToolButton* m_fxBtn = nullptr;
     QToolButton* m_loopABtn = nullptr;
     QToolButton* m_loopBBtn = nullptr;
+    QToolButton* m_loopClearBtn = nullptr;
     QToolButton* m_bookmarkBtn = nullptr;
     QToolButton* m_clipBtn = nullptr;
     QToolButton* m_convertBtn = nullptr;
@@ -114,9 +118,10 @@ class PlayerControlsBar final : public QWidget {
 
     engine::PlaybackState m_state = engine::PlaybackState::Stopped;
     playlist::RepeatMode m_repeatMode = playlist::RepeatMode::Off;
+    std::optional<double> m_loopPointA;
+    std::optional<double> m_loopPointB;
     QString m_mediaTitle;
     bool m_mediaAvailable = false;
-    bool m_hasLoopA = false;
     bool m_muted = false;
     bool m_miniMode = false;
 };

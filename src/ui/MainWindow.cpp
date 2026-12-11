@@ -726,6 +726,7 @@ void MainWindow::setupConnections() {
             &MainWindow::onShowVideoEffects);
     connect(m_controlsBar, &PlayerControlsBar::loopPointAClicked, this, &MainWindow::onSetLoopA);
     connect(m_controlsBar, &PlayerControlsBar::loopPointBClicked, this, &MainWindow::onSetLoopB);
+    connect(m_controlsBar, &PlayerControlsBar::loopClearClicked, this, &MainWindow::onClearAbLoop);
     connect(m_controlsBar, &PlayerControlsBar::bookmarkClicked, this, &MainWindow::onQuickBookmark);
     connect(m_controlsBar, &PlayerControlsBar::exportClipClicked, this,
             &MainWindow::onExportAbClip);
@@ -1151,7 +1152,7 @@ void MainWindow::onCurrentPlaylistItemChanged(int index, const playlist::MediaIt
         if (!available) {
             m_loopA.reset();
             m_loopB.reset();
-            m_controlsBar->setAbLoopState(false, false);
+            m_controlsBar->setAbLoopState({}, {});
         }
         return;
     }
@@ -1159,7 +1160,7 @@ void MainWindow::onCurrentPlaylistItemChanged(int index, const playlist::MediaIt
     m_controlsBar->setMediaAvailable(true);
     m_loopA.reset();
     m_loopB.reset();
-    m_controlsBar->setAbLoopState(false, false);
+    m_controlsBar->setAbLoopState({}, {});
 
     if (m_suppressNextEngineLoad) {
         m_suppressNextEngineLoad = false;
@@ -1846,7 +1847,7 @@ void MainWindow::onSetLoopA() {
     m_loopB.reset();
     const QString aStr = playlist::PlaylistModel::formatDuration(*m_loopA);
     const QString msg = m_i18n->trKey(QStringLiteral("status.ab_set_a")).arg(aStr);
-    m_controlsBar->setAbLoopState(true, false, msg);
+    m_controlsBar->setAbLoopState(m_loopA, m_loopB);
     showToast(msg);
 }
 
@@ -1869,7 +1870,7 @@ void MainWindow::onSetLoopB() {
     const QString aStr = playlist::PlaylistModel::formatDuration(*m_loopA);
     const QString bStr = playlist::PlaylistModel::formatDuration(*m_loopB);
     const QString msg = m_i18n->trKey(QStringLiteral("status.ab_loop_active")).arg(aStr, bStr);
-    m_controlsBar->setAbLoopState(true, true, msg);
+    m_controlsBar->setAbLoopState(m_loopA, m_loopB);
     showToast(msg);
     m_engine->seekAbsolute(*m_loopA);
 }
@@ -1877,7 +1878,7 @@ void MainWindow::onSetLoopB() {
 void MainWindow::onClearAbLoop() {
     m_loopA.reset();
     m_loopB.reset();
-    m_controlsBar->setAbLoopState(false, false);
+    m_controlsBar->setAbLoopState({}, {});
     showToast(m_i18n->trKey(QStringLiteral("status.ab_cleared")));
 }
 

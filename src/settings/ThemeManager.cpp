@@ -482,6 +482,15 @@ QString renderStyleSheet(const ThemePalette& p) {
             border-color: {{ACCENT_END}};
             color: {{TEXT_PRIMARY}};
         }
+        QToolButton#loopClearBtn {
+            background-color: {{BTN_BG}};
+            border: 1px solid {{BTN_BORDER}};
+            border-radius: 10px;
+        }
+        QToolButton#loopClearBtn:hover {
+            border-color: {{ACCENT_END}};
+            background-color: {{BTN_HOVER_BG}};
+        }
         QToolButton:focus, QPushButton:focus, QComboBox:focus, QSlider:focus {
             border-color: {{ACCENT_MID}};
         }

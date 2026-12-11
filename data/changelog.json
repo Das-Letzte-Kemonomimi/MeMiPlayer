@@ -33,6 +33,10 @@
       {
         "en": "Added folder-based audio and subtitle track preferences that restore matching tracks across local episodes.",
         "pl": "Dodano zapamiętywanie ścieżek audio i napisów dla folderu, przywracane dla pasujących ścieżek w lokalnych odcinkach."
+      },
+      {
+        "en": "Added a quick A/B loop clear button, timeline markers for A and B, and the loop duration.",
+        "pl": "Dodano szybki przycisk czyszczenia pętli A/B, znaczniki A i B na osi czasu oraz długość pętli."
       }
     ],
     "changed": [

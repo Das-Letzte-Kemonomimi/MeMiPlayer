@@ -7,8 +7,10 @@
 #include <QLabel>
 #include <QList>
 #include <QSlider>
+#include <QString>
 
 #include <memory>
+#include <optional>
 
 namespace memi::ui {
 
@@ -25,6 +27,8 @@ class SeekPreviewSlider final : public QSlider {
 
     void setDurationSeconds(double duration);
     void setChapters(const QList<engine::ChapterInfo>& chapters);
+    void setLoopPoints(std::optional<double> pointA, std::optional<double> pointB,
+                       const QString& summary);
     void showPreviewFrame(int bucketSec, const QImage& image);
 
   signals:
@@ -45,6 +49,9 @@ class SeekPreviewSlider final : public QSlider {
 
     double m_durationSeconds = 0.0;
     QList<engine::ChapterInfo> m_chapters;
+    std::optional<double> m_loopPointA;
+    std::optional<double> m_loopPointB;
+    QString m_loopSummary;
     bool m_dragging = false;
 
     std::unique_ptr<QFrame> m_popup;

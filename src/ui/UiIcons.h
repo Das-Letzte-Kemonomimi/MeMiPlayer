@@ -36,6 +36,7 @@ enum class Name {
     PictureInPicture,
     Subtitles,
     Screenshot,
+    Close,
     Refresh,
     Download,
     Check,

@@ -112,6 +112,8 @@ QString pathsFor(Name name) {
         return QStringLiteral("<path d='M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 "
                               "0 0 1-1-1V9a1 1 0 0 1 1-1Z'/>"
                               "<circle cx='12' cy='13' r='3.2'/>");
+    case Name::Close:
+        return QStringLiteral("<path d='m6 6 12 12M18 6 6 18'/>");
     case Name::Refresh:
         return QStringLiteral("<path d='M20 7v5h-5M4 17v-5h5'/>"
                               "<path d='M5.6 9A7 7 0 0 1 18 6l2 2M4 16l2 2a7 7 0 0 0 12.4-3'/>");
@@ -167,6 +169,7 @@ QColor colorFor(Name name) {
     case Name::Subtitles:
         return QColor(103, 232, 249);
     case Name::Stop:
+    case Name::Close:
     case Name::Warning:
         return QColor(251, 113, 133);
     case Name::Updates:

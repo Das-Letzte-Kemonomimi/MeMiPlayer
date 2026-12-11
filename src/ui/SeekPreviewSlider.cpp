@@ -20,6 +20,7 @@ SeekPreviewSlider::SeekPreviewSlider(QWidget* parent)
     setRange(0, 10000);
     setSingleStep(50);
     setPageStep(250);
+    setMinimumHeight(32);
 
     m_popup->setStyleSheet(
         QStringLiteral("QFrame { background-color: rgba(18, 20, 36, 232); "
@@ -54,6 +55,19 @@ void SeekPreviewSlider::setDurationSeconds(double duration) {
 
 void SeekPreviewSlider::setChapters(const QList<engine::ChapterInfo>& chapters) {
     m_chapters = chapters;
+    update();
+}
+
+void SeekPreviewSlider::setLoopPoints(std::optional<double> pointA, std::optional<double> pointB,
+                                      const QString& summary) {
+    if (!pointA) {
+        pointB.reset();
+    }
+    m_loopPointA = pointA;
+    m_loopPointB = pointB;
+    m_loopSummary = pointA ? summary : QString();
+    setToolTip(m_loopSummary);
+    setAccessibleDescription(m_loopSummary);
     update();
 }
 
@@ -126,20 +140,70 @@ void SeekPreviewSlider::updatePopup(int mouseX, double seconds) {
 void SeekPreviewSlider::paintEvent(QPaintEvent* event) {
     QSlider::paintEvent(event);
 
-    if (m_durationSeconds <= 0.0 || m_chapters.isEmpty()) {
+    if (m_durationSeconds <= 0.0) {
         return;
     }
 
     QPainter p(this);
     p.setPen(Qt::NoPen);
-    p.setBrush(QColor(250, 204, 21, 190));
+    if (!m_loopSummary.isEmpty()) {
+        QFont labelFont = p.font();
+        labelFont.setPointSize(8);
+        labelFont.setBold(true);
+        p.setFont(labelFont);
+        p.setPen(palette().color(QPalette::Text));
+        p.drawText(QRect(0, 0, width() - 4, 11), Qt::AlignRight | Qt::AlignVCenter, m_loopSummary);
+        p.setPen(Qt::NoPen);
+    }
 
-    for (const auto& ch : m_chapters) {
-        if (ch.timeSeconds <= 0.0 || ch.timeSeconds >= m_durationSeconds) {
-            continue;
+    const auto xForTime = [this](double seconds) {
+        const double ratio = std::clamp(seconds / m_durationSeconds, 0.0, 1.0);
+        return static_cast<int>(ratio * static_cast<double>(width()));
+    };
+    const int markerY = height() / 2;
+    const QColor markerColor = palette().color(QPalette::Highlight);
+    if (m_loopPointA && m_loopPointB && *m_loopPointB > *m_loopPointA) {
+        QColor loopColor = markerColor;
+        loopColor.setAlpha(72);
+        p.setBrush(loopColor);
+        p.drawRoundedRect(QRect(xForTime(*m_loopPointA), markerY - 2,
+                                xForTime(*m_loopPointB) - xForTime(*m_loopPointA), 4),
+                          2, 2);
+    }
+
+    const auto drawLoopMarker = [&p, markerY, markerColor, this](int x, int labelCenter,
+                                                                 const QString& label) {
+        p.setPen(QPen(markerColor, 2));
+        p.drawLine(x, markerY - 5, x, markerY + 5);
+        QFont labelFont = p.font();
+        labelFont.setPointSize(8);
+        labelFont.setBold(true);
+        p.setFont(labelFont);
+        p.setPen(markerColor);
+        const int labelX = std::clamp(labelCenter - 5, 0, (std::max)(0, width() - 10));
+        p.drawText(QRect(labelX, height() - 10, 10, 10), Qt::AlignCenter, label);
+    };
+    if (m_loopPointA && m_loopPointB) {
+        const int pointAX = xForTime(*m_loopPointA);
+        const int pointBX = xForTime(*m_loopPointB);
+        const bool pointsAreClose = std::abs(pointBX - pointAX) < 14;
+        drawLoopMarker(pointAX, pointAX - (pointsAreClose ? 6 : 0), QStringLiteral("A"));
+        drawLoopMarker(pointBX, pointBX + (pointsAreClose ? 6 : 0), QStringLiteral("B"));
+    } else if (m_loopPointA) {
+        const int pointAX = xForTime(*m_loopPointA);
+        drawLoopMarker(pointAX, pointAX, QStringLiteral("A"));
+    }
+
+    if (!m_chapters.isEmpty()) {
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(250, 204, 21, 190));
+        for (const auto& ch : m_chapters) {
+            if (ch.timeSeconds <= 0.0 || ch.timeSeconds >= m_durationSeconds) {
+                continue;
+            }
+            const int x = static_cast<int>((ch.timeSeconds / m_durationSeconds) * width());
+            p.drawRect(x - 1, markerY - 5, 2, 10);
         }
-        const int x = static_cast<int>((ch.timeSeconds / m_durationSeconds) * width());
-        p.drawRect(x - 1, height() / 2 - 5, 2, 10);
     }
 }
 

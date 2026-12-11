@@ -118,6 +118,11 @@ PlayerControlsBar::PlayerControlsBar(settings::I18nManager* i18n, QWidget* paren
     m_loopABtn = makeLoopPointBtn(QStringLiteral("A"), QStringLiteral("loopPointA"));
     m_loopBBtn = makeLoopPointBtn(QStringLiteral("B"), QStringLiteral("loopPointB"));
     m_loopBBtn->setEnabled(false);
+    m_loopClearBtn = makeBtn(icons::Name::Close);
+    m_loopClearBtn->setObjectName(QStringLiteral("loopClearBtn"));
+    m_loopClearBtn->setFixedSize(30, 34);
+    m_loopClearBtn->setIconSize(QSize(14, 14));
+    m_loopClearBtn->hide();
     m_bookmarkBtn = new QToolButton(this);
     m_bookmarkBtn->setObjectName(QStringLiteral("bookmarkBtn"));
     m_bookmarkBtn->setIcon(icons::make(icons::Name::Bookmark));
@@ -153,6 +158,7 @@ PlayerControlsBar::PlayerControlsBar(settings::I18nManager* i18n, QWidget* paren
     btnRow->addWidget(m_bookmarkBtn);
     btnRow->addWidget(m_loopABtn);
     btnRow->addWidget(m_loopBBtn);
+    btnRow->addWidget(m_loopClearBtn);
     btnRow->addWidget(m_eqBtn);
     btnRow->addWidget(m_fxBtn);
     btnRow->addWidget(m_clipBtn);
@@ -188,6 +194,7 @@ PlayerControlsBar::PlayerControlsBar(settings::I18nManager* i18n, QWidget* paren
     connect(m_fxBtn, &QToolButton::clicked, this, &PlayerControlsBar::videoEffectsClicked);
     connect(m_loopABtn, &QToolButton::clicked, this, &PlayerControlsBar::loopPointAClicked);
     connect(m_loopBBtn, &QToolButton::clicked, this, &PlayerControlsBar::loopPointBClicked);
+    connect(m_loopClearBtn, &QToolButton::clicked, this, &PlayerControlsBar::loopClearClicked);
     connect(m_bookmarkBtn, &QToolButton::clicked, this, &PlayerControlsBar::bookmarkClicked);
     connect(m_clipBtn, &QToolButton::clicked, this, &PlayerControlsBar::exportClipClicked);
     connect(m_convertBtn, &QToolButton::clicked, this, &PlayerControlsBar::convertClicked);
@@ -349,6 +356,7 @@ void PlayerControlsBar::setMiniMode(bool mini) {
     m_fxBtn->setVisible(!mini);
     m_loopABtn->setVisible(!mini);
     m_loopBBtn->setVisible(!mini);
+    m_loopClearBtn->setVisible(!mini && m_loopPointA.has_value());
     m_bookmarkBtn->setVisible(!mini);
     m_clipBtn->setVisible(!mini);
     m_convertBtn->setVisible(!mini);
@@ -362,29 +370,60 @@ void PlayerControlsBar::setPipMode(bool pip) {
     m_pipBtn->setChecked(pip);
 }
 
-void PlayerControlsBar::setAbLoopState(bool hasA, bool hasB, const QString& summary) {
-    m_hasLoopA = hasA;
+void PlayerControlsBar::setAbLoopState(std::optional<double> pointA, std::optional<double> pointB) {
+    if (!pointA) {
+        pointB.reset();
+    }
+    if (pointA && pointB && *pointB <= *pointA) {
+        pointB.reset();
+    }
+
+    m_loopPointA = pointA;
+    m_loopPointB = pointB;
+    const bool hasA = m_loopPointA.has_value();
+    const bool hasB = m_loopPointB.has_value();
     m_loopABtn->setChecked(hasA);
     m_loopBBtn->setChecked(hasB);
     m_loopBBtn->setEnabled(m_mediaAvailable && hasA);
+    m_loopClearBtn->setVisible(!m_miniMode && hasA);
+    m_loopClearBtn->setEnabled(m_mediaAvailable && hasA);
+
+    QString loopSummary;
     if (m_i18n) {
-        const QString stateTip = hasB ? summary : QString();
-        const QString aTip =
-            stateTip.isEmpty() ? m_i18n->trKey(QStringLiteral("action.ab_set_a")) : stateTip;
-        const QString bTip =
-            stateTip.isEmpty() ? m_i18n->trKey(QStringLiteral("action.ab_set_b")) : stateTip;
+        const auto formatTime = [](double seconds) {
+            const QString value = playlist::PlaylistModel::formatDuration(seconds);
+            return value.isEmpty() ? QStringLiteral("00:00") : value;
+        };
+        const QString aTime = hasA ? formatTime(*m_loopPointA) : QString();
+        const QString bTime = hasB ? formatTime(*m_loopPointB) : QString();
+        if (hasB) {
+            loopSummary = m_i18n->trKey(QStringLiteral("ctrl.ab_loop_status"))
+                              .arg(aTime, bTime, formatTime(*m_loopPointB - *m_loopPointA));
+        } else if (hasA) {
+            loopSummary = m_i18n->trKey(QStringLiteral("ctrl.ab_loop_pending")).arg(aTime);
+        }
+
+        const QString aTip = hasA ? m_i18n->trKey(QStringLiteral("ctrl.ab_point_a")).arg(aTime)
+                                  : m_i18n->trKey(QStringLiteral("action.ab_set_a"));
+        const QString bTip = hasB ? m_i18n->trKey(QStringLiteral("ctrl.ab_point_b")).arg(bTime)
+                                  : m_i18n->trKey(QStringLiteral("action.ab_set_b"));
         m_loopABtn->setToolTip(aTip);
         m_loopABtn->setAccessibleName(aTip);
         m_loopBBtn->setToolTip(bTip);
         m_loopBBtn->setAccessibleName(bTip);
+        const QString clearTip = m_i18n->trKey(QStringLiteral("action.ab_clear_loop"));
+        m_loopClearBtn->setToolTip(clearTip);
+        m_loopClearBtn->setAccessibleName(clearTip);
     }
+    m_seekSlider->setLoopPoints(m_loopPointA, m_loopPointB, loopSummary);
 }
 
 void PlayerControlsBar::setMediaAvailable(bool available) {
     m_mediaAvailable = available;
     m_bookmarkBtn->setEnabled(available);
     m_loopABtn->setEnabled(available);
-    m_loopBBtn->setEnabled(available && m_hasLoopA);
+    m_loopBBtn->setEnabled(available && m_loopPointA.has_value());
+    m_loopClearBtn->setEnabled(available && m_loopPointA.has_value());
 }
 
 void PlayerControlsBar::setBookmarksMenu(QMenu* menu) {
@@ -438,6 +477,8 @@ void PlayerControlsBar::retranslate() {
     m_loopABtn->setAccessibleName(m_loopABtn->toolTip());
     m_loopBBtn->setToolTip(m_i18n->trKey(QStringLiteral("action.ab_set_b")));
     m_loopBBtn->setAccessibleName(m_loopBBtn->toolTip());
+    m_loopClearBtn->setToolTip(m_i18n->trKey(QStringLiteral("action.ab_clear_loop")));
+    m_loopClearBtn->setAccessibleName(m_loopClearBtn->toolTip());
     m_bookmarkBtn->setText(m_i18n->trKey(QStringLiteral("ctrl.bookmark")));
     m_bookmarkBtn->setToolTip(m_i18n->trKey(QStringLiteral("ctrl.bookmark_tooltip")));
     m_bookmarkBtn->setAccessibleName(m_bookmarkBtn->toolTip());
@@ -464,6 +505,7 @@ void PlayerControlsBar::retranslate() {
     m_muteBtn->setAccessibleName(m_muteBtn->toolTip());
     m_volumeSlider->setAccessibleName(m_i18n->trKey(QStringLiteral("ctrl.volume")));
     m_speedCombo->setAccessibleName(m_i18n->trKey(QStringLiteral("ctrl.speed")));
+    setAbLoopState(m_loopPointA, m_loopPointB);
 }
 
 } // namespace memi::ui
