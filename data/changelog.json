@@ -53,6 +53,10 @@
       {
         "en": "Made update checks install-aware across restarts: cached update results now include the checked build commit, so a newly installed development build cannot keep showing the previous update.",
         "pl": "Dostosowano sprawdzanie aktualizacji do aktualnie zainstalowanej kompilacji: zapisane wyniki zawierają teraz commit sprawdzanej wersji, więc nowa wersja deweloperska nie wyświetla starej aktualizacji."
+      },
+      {
+        "en": "Changed file drag-and-drop to copy media into the player instead of accepting a move action that could remove the source file.",
+        "pl": "Zmieniono przeciąganie plików tak, aby dodawało multimedia do odtwarzacza przez kopiowanie, a nie akcję przenoszenia, która mogła usunąć plik źródłowy."
       }
     ]
   },

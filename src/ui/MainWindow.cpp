@@ -2219,8 +2219,10 @@ void MainWindow::closeEvent(QCloseEvent* event) {
 }
 
 void MainWindow::dragEnterEvent(QDragEnterEvent* event) {
-    if (event->mimeData()->hasUrls() || event->mimeData()->hasText()) {
-        event->acceptProposedAction();
+    const bool hasMedia = event->mimeData()->hasUrls() || event->mimeData()->hasText();
+    if (hasMedia && (event->possibleActions() & Qt::CopyAction)) {
+        event->setDropAction(Qt::CopyAction);
+        event->accept();
     }
 }
 
@@ -2235,7 +2237,8 @@ void MainWindow::dropEvent(QDropEvent* event) {
     }
     if (!paths.isEmpty()) {
         openSources(paths, OpenMode::Replace);
-        event->acceptProposedAction();
+        event->setDropAction(Qt::CopyAction);
+        event->accept();
     }
 }
 

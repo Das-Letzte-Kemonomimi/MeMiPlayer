@@ -131,8 +131,10 @@ void VideoWidget::contextMenuEvent(QContextMenuEvent* event) {
 }
 
 void VideoWidget::dragEnterEvent(QDragEnterEvent* event) {
-    if (event->mimeData()->hasUrls() || event->mimeData()->hasText()) {
-        event->acceptProposedAction();
+    const bool hasMedia = event->mimeData()->hasUrls() || event->mimeData()->hasText();
+    if (hasMedia && (event->possibleActions() & Qt::CopyAction)) {
+        event->setDropAction(Qt::CopyAction);
+        event->accept();
     }
 }
 
@@ -148,7 +150,8 @@ void VideoWidget::dropEvent(QDropEvent* event) {
 
     if (!paths.isEmpty()) {
         emit filesDropped(paths);
-        event->acceptProposedAction();
+        event->setDropAction(Qt::CopyAction);
+        event->accept();
     }
 }
 
