@@ -1,11 +1,10 @@
 [
   {
-    "version": "1.1.0-dev",
-    "codename": "Development Channel",
+    "version": "1.1.0",
+    "codename": "Kitsune Playback",
     "date": "2026-12-11",
     "author": "Das Letzte Kemonomimi",
-    "isDev": true,
-    "isLatest": false,
+    "isLatest": true,
     "added": [
       {
         "en": "Added a searchable local media library with saved folder roots, FFprobe metadata, and locally sourced cover art.",
@@ -58,7 +57,7 @@
     "codename": "Glassmorphism & Multiplatform Core",
     "date": "2026-12-07",
     "author": "Das Letzte Kemonomimi",
-    "isLatest": true,
+    "isLatest": false,
     "added": [
       {
         "en": "Added OS media session integration (Linux D-Bus MPRIS2, Windows WM_APPCOMMAND/media keys, macOS Now Playing), Picture-in-Picture (PiP) floating mode, mouse/touchpad scroll & middle-click gestures, A-B loop with FFmpeg segment clip export, external JSON translation files (resources/i18n/en.json & pl.json), and Windows (MSVC + NSIS) / macOS (DMG) CI packaging.",

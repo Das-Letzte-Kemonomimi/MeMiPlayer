@@ -11,7 +11,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd || echo "")
 REPO="Das-Letzte-Kemonomimi/MeMiPlayer"
 GITHUB_API="https://api.github.com/repos/${REPO}/releases"
 
-VERSION="1.0.1"
+VERSION="1.1.0"
 if [[ -n "$SCRIPT_DIR" && -f "$SCRIPT_DIR/VERSION" ]]; then
     DETECTED_VER="$(tr -d '[:space:]' < "$SCRIPT_DIR/VERSION" || true)"
     if [[ -n "$DETECTED_VER" ]]; then

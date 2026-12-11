@@ -9,7 +9,7 @@
   <p><strong>A lightweight, fast, cross-platform universal media player (Windows, Linux, macOS) powered by C++20, Qt 6, and libmpv/FFmpeg — plays virtually every audio, video, disc, subtitle, and network stream out of the box.</strong></p>
 
   <p>
-    <a href="https://github.com/Das-Letzte-Kemonomimi/MeMiPlayer/releases/tag/v1.0.1"><img src="https://img.shields.io/badge/release-v1.0.1-7c5cff.svg?style=for-the-badge" alt="Release v1.0.1" /></a>
+    <a href="https://github.com/Das-Letzte-Kemonomimi/MeMiPlayer/releases/tag/v1.1.0"><img src="https://img.shields.io/badge/release-v1.1.0-7c5cff.svg?style=for-the-badge" alt="Release v1.1.0" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--or--later-38bdf8.svg?style=for-the-badge" alt="License GPL-3.0-or-later" /></a>
     <a href="#"><img src="https://img.shields.io/badge/platform-Windows_%7C_Linux_%7C_macOS-34d399.svg?style=for-the-badge" alt="Platform" /></a>
     <a href="#"><img src="https://img.shields.io/badge/stack-C%2B%2B20_%7C_Qt_6-41cd52.svg?style=for-the-badge" alt="C++20 Qt 6" /></a>
